@@ -2,6 +2,8 @@
 
 Official Cursor plugins for popular developer tools, frameworks, and SaaS products. Each plugin is a standalone directory at the repository root with its own `.cursor-plugin/plugin.json` manifest.
 
+This fork also packages [pstack for Codex](harness/pstack/codex/README.md), with installation instructions and examples for the Codex CLI.
+
 ## Plugins
 
 | `name` | Plugin | Author | Category | `description` (from marketplace) |

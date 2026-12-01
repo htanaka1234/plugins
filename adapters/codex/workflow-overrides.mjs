@@ -1,0 +1,121 @@
+const POTETO = "skills/poteto-mode";
+
+const notes = new Map([
+  ["skills/ketchup-video/SKILL.md", "Use this run's supplied evidence and only a rendering environment available in this session. Report unavailable rendering as unverified."],
+  ["skills/recall/SKILL.md", "Use run records, evidence paths, and sessions exposed by Codex's public interface or supplied by the user. Report missing history."],
+  ["skills/reflect/SKILL.md", "Use the current conversation and this run's own evidence. Stop the transcript-based portion when the relevant record is unavailable."],
+  ["skills/automate-me/SKILL.md", "Use history explicitly available in this session. For authoring use `$skill-creator`, when available, or the project skill instructions. Write project skills in `.agents/skills` and publish only with authorization."],
+  ["skills/statechart/SKILL.md", "Run the bundled script with an installed compatible toolchain. On Windows use the native launcher described below and an existing Lean v4.34.1 installation for Lean work. Report the actual command and any unavailable checker or renderer."],
+  ["skills/poteto-help/SKILL.md", "Use the package README for Codex installation and model setup. This catalog and its linked upstream guide use Cursor as their original host. Apply the Codex guide when they describe installation, tools, or background features."],
+  [`${POTETO}/playbooks/authoring-a-skill.md`, "Use `$skill-creator` when available or the project skill instructions. Save project skills in `.agents/skills`."],
+  [`${POTETO}/playbooks/opening-a-pr.md`, "Apply PR write steps only when the user authorized them. An implementation request alone can end with local verification and the reviewed diff."],
+  [`${POTETO}/playbooks/worktree-cleanup.md`, "Use `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>` to list worktrees. Inspect the intended worktree and recover changes before any cleanup. Leave dirty worktrees intact and use only Git's non-forced remove for an authorized, reviewed, clean worktree."],
+  ["skills/create-verification-skill/SKILL.md", "Create the project-local skill under `.agents/skills`. Use the bundled local harness skills and prove the real user-facing behavior. Report any manual step or inaccessible control surface as unverified."],
+  ["skills/maintain-verification-skill/SKILL.md", "Find the project's verification skill under `.agents/skills` or in its documented location. Use the currently available local harness and retain actual evidence."],
+  ["skills/create-formal-verification-skill/SKILL.md", "Follow the installed `$skill-creator` when available or the project's own authoring instructions. Put project skills under `.agents/skills` and state the evidence from the actual model checker or proof tool."],
+  ["skills/control-cli/SKILL.md", "On native Windows, prefer the project's PTY/ConPTY harness or an available Codex shell PTY with a session handle and stdin. Use `tmux` or the Python `pty` harness on Linux/WSL with the target running there. Put temporary evidence in a writable project or system temp directory."],
+  ["skills/control-ui/SKILL.md", "Use the project harness, an available Codex browser controller, or its existing Playwright or CDP setup. On Windows use a writable native output path for screenshots. If you cannot operate the real UI, record the gap."],
+]);
+
+const replacements = new Map([
+  [`${POTETO}/SKILL.md`, (text) => text.replace(/## Autonomy\n[\s\S]*?(?=## Writing the reply)/, `## Autonomy
+
+Work through reversible in-scope steps. Ask the user when a consequential choice needs their decision. Perform external writes, publication, merges, deployment, and destructive actions only with authorization. Take the scope and verification requirements from the current task.
+
+## Subagents
+
+Follow the Codex worker kickoff and model mapping in the adapter. Use native subagents for independent exploration and isolated Git worktree sessions for concurrent editing or enforced read-only review. A worker should read the same package's worker instructions, adapter, poteto-mode skill, relevant playbook, and agent instructions. Give it its exact scope and verification bar. Decide how each result is verified and integrated in the parent session. Report unavailable workers or models.
+
+`) ],
+  [`${POTETO}/worker.md`, (text) => text
+    .replace(/^You are working for the operator[^\n]+/, "Follow the current repository and task instructions. Use the absolute package path and worktree in the kickoff. The parent owns scope, authorization, and integration.")
+    .replace(/^- Never call a tool[^\n]+/m, "- Resolve reversible choices within scope and report them. Tell the parent when an operation requires user authorization or a decision.")
+    .replace(/^- Open every PR[^\n]+/m, "- For an authorized PR, follow the requested draft or review-ready state.")],
+  [`${POTETO}/playbooks/bug-fix.md`, (text) => text
+    .replace("Drive a long or stubborn hunt with Cursor's `/loop` command. ", "For a long hunt, make each foreground iteration check a specific hypothesis and keep the evidence. ")
+    .replace("using your configured bug-fix model (default `claude-opus-5-5-xhigh-fast`)", "using the configured Codex model")
+    .replace("6. Run **Opening a PR**.", "6. Run **Opening a PR** if the user authorized it.")],
+  [`${POTETO}/playbooks/visual-parity.md`, (text) => text.replace(/Cursor's `\/loop` command|`\/loop`/g, "the foreground verification cycle")],
+  [`${POTETO}/playbooks/eval.md`, (text) => text.replace(/^6\. \*\*Verify the chain from transcripts[^\n]+/m,
+    "6. **Verify the chain from evidence.** Read the candidate's event log and saved evidence to see which files it opened and what commands ran against its version. Mark chain-following unverified when the harness did not capture enough information.")],
+  [`${POTETO}/playbooks/babysit.md`, (text) => text.replace(/(^### Babysit\n\n)[\s\S]*/m, `$1Confirm the pull request and current head through the connected GitHub tools or an authenticated gh CLI. Review merge conflicts, actionable review threads, and the required checks for that head. Poll in the foreground when the user asks to wait. Re-check the head after any change and tie verification to the head it actually ran against.
+
+Examine review findings against the code and rerun applicable checks before reporting them. File changes, pushes, replies, and merges must fit the user's authorization. The bundled Cursor watch-pr runner is upstream reference material and needs its own future setup.
+`)],
+  [`${POTETO}/playbooks/session-pickup.md`, (text) => text
+    .replace(/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. Read its scope, decision points, run status, and evidence. Report missing records and leave them unresolved.")],
+  [`${POTETO}/playbooks/shipping.md`, (text) => text.replace(/(^### Shipping\n\n)[\s\S]*/m, `$1Confirm the repository, PR or stack, actual remote head, required checks, and unresolved review threads with the connected GitHub tools or an authenticated gh CLI. Report anything that could not be checked. If the task requires waiting for a PR state, poll in the foreground for the requested condition.
+
+Obtain the user's authorization before any merge, PR publication, or external notification. Verify the resulting state through the forge when a write was authorized. This adapter has no managed watcher for the merge queue or stacked pull requests.
+`)],
+  [`${POTETO}/playbooks/worktree-cleanup.md`, (text) => text.replace(/(^### Worktree and simulator cleanup\n\n)[\s\S]*/m, `$1Inspect the worktree list and the target's Git status, branch, and evidence. Unknown session liveness leaves the worktree in place. Preserve tracked and untracked changes and recover them before cleanup.
+
+When cleanup is authorized, use Git's non-forced worktree remove on the identified, clean worktree. If Git refuses, report its reason and leave that worktree intact.
+`)],
+  ["agents/poteto-agent.md", (text) => text.replace(/(^# Poteto subagent\n\n)[\s\S]*/m, `$1You work on a scoped part of the parent session's task. Before starting, read the specified package's worker instructions, Codex adapter, poteto-mode skill, and relevant playbook. Use the absolute paths from your parent and report any missing file. For a principle you apply, read its leaf skill.
+
+Keep edits inside your assigned worktree. Report the changed files, commands and evidence, and any criterion you could not verify. Leave integration and external writes to the parent.
+`)],
+  ["skills/setup-pstack/SKILL.md", (text) => text.replace(/(^# Setup pstack\n\n)[\s\S]*/m, `$1Run the packaged environment diagnostic, \`node <pstack>/runtime/doctor.mjs\`, from the target repository. Identify the Codex CLI, configured model and reasoning effort, and any capability this task needs.
+
+When the user asks to configure models, use the options available in their current Codex account. Follow the settings format in the [package README](../../README.md) and update the project's \`.codex/pstack.json\` while preserving other pstack settings. Use the Codex configuration defaults when there is no explicit choice. Run the diagnostic again and report any model, reasoning effort, or tool that could not be verified.
+`)],
+  ["skills/interrogate/SKILL.md", (text) => text
+    .replace(/(## Fan out\n\n)[^\n]+/, "$1Choose the target merge base when the review spans a branch. Use the adapter's independent review sessions so each reviews the same committed, staged, unstaged, and unignored untracked scope with a read-only sandbox. Give each session a Codex model available in the current account or leave the configured default. Give each adversary the scope, intent, and this brief:")
+    .replace("Keep repros in your own worktree.", "Use commands that can run in the read-only sandbox. Return checks that need to write to the parent for verification in a separate writable worktree. Report unrun checks as unverified.")],
+  ["skills/recall/SKILL.md", (text) => text.replace(/^Transcripts live at [\s\S]*?(?=## Output contract)/m, `Read only the in-scope Codex sessions and run records available through the current session or supplied by the user. State the topic, workspace, and date range. Check branches and related records through read-only project tools. Distinguish past claims from current status, and cite the record or verified command that supports each claim. When history is unavailable, report its absence and use the verified project state.
+
+`)],
+  ["skills/reflect/SKILL.md", (text) => text.replace("Read the whole transcript.", "Read the available conversation and run evidence. If the source is incomplete, acknowledge the scope before summarizing it.")],
+  ["skills/ketchup/SKILL.md", (text) => text.replaceAll("`/visualize`", "`$visualize` when available, or a small Mermaid diagram")],
+  ["skills/swarm/SKILL.md", (text) => text
+    .replace(/^3\. Pick the worker model[^\n]+/m, "3. Use available Codex models with the documented adapter settings or leave the model override unset. For a model comparison, state the model configured for each arm.")
+    .replace(/(## Phase B: Fan out\n\n)[\s\S]*?(?=Every brief stands alone\.)/, "$1Start native Codex subagents for disjoint read-only exploration or runtime workers for worktree isolation. For a specific starting commit, pass `--base` to the independent runtime. Give every writer its own worktree. Wait for and collect every result.\n\n")],
+  ["skills/no-comments/SKILL.md", (text) => text
+    .replace(/^1\. Spawn `Task`[^\n]+/m, "1. Start a fresh native Codex subagent with the absolute path to this package's `agents/comment-sicko.md` and the scope. Ask for a read-only list of findings. Review the proposed deletions and edits in the parent session.")],
+  ["skills/poteto-help/SKILL.md", (text) => text
+    .replace(", and mention once that a Custom Mode keeps it on", "")
+    .replace(/^- No `~\/\.cursor\/rules\/pstack-models\.mdc`[^\n]+\n/m, "- Without a `.codex/pstack.json` override, independent runs use the Codex configuration default.\n")
+    .replace(/## Get set up\n[\s\S]*?(?=## Pick a skill)/, "## Get set up\n\nFollow the [Codex package README](../../README.md) to install pstack. Run `$setup-pstack` for diagnostics and model settings. In the CLI, type `$` and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$poteto-mode` if you want to use the workflow.\n\n")
+    .replace("- `/deslop`, `control-cli`, and `control-ui` ship in the `cursor-team-kit` plugin.", "- `$deslop`, `$control-cli`, and `$control-ui` are bundled in this plugin.")
+    .replace("- `/loop` and `/create-skill` are Cursor built-ins.", "- Use `$skill-creator` when available for skill authoring. The adapter has no unattended loop.")
+    .replace(/^\| The mode stopped applying[^\n]+/m, "| The workflow stopped applying | Select `$poteto-mode` at the start of the task. |")
+    .replace(/^\| A new model choice[^\n]+/m, "| A new model choice had no effect | Check the target project's `.codex/pstack.json` and the settings accepted by the run. |")],
+  ["skills/automate-me/SKILL.md", (text) => text
+    .replace("Cursor's built-in `create-skill`", "Codex's `skill-creator`, when available")
+    .replace(/(### 1\. Mine their history\n\n)[\s\S]*?(?=### 2\.)/, "$1Use the history explicitly supplied for this project and the active conversation. Look for recurring preferences in delegation, verification, response style, tooling, and process. If there is no relevant history, use the user's stated preferences.\n\n")
+    .replace("Frontmatter `disable-model-invocation: true` by default.", "Write `policy.allow_implicit_invocation: false` in `agents/openai.yaml` by default.")
+    .replace("Work in a worktree off main. Commit and open a PR. Don't push to main directly.", "Leave the reviewed draft in the chosen skill directory. Use a worktree and open a PR only if the user authorized that delivery path.")],
+  ["skills/make-bot-ui/SKILL.md", (text) => text.replace(/(^# How to make a bot UI\n\n)[\s\S]*/m, "$1This upstream workflow depends on Cursor Automations, webhooks, and a sender key. The Codex adapter has no replacement for these services. Stop before provisioning a routine, requesting a secret, or exposing a local server.\n")],
+  ["skills/show-me-your-work/SKILL.md", (text) => text
+    .replace("Use the helper `scripts/log.sh <logfile> <phase> <decision> <why> <evidence> <result>`.", "Use `node <pstack>/runtime/log.mjs <logfile> <phase> <decision> <why> <evidence> <result>` in the owning session. Give concurrent workers separate logs.")
+    .replace(/Read this run's transcript [\s\S]*?(?= Walk this run's rows)/, "Use this run's available event log, result records, and evidence files.")
+    .replace("Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute.", "Before handing back, request an independent review if an appropriate worker is available. Record the model and say if the required cross-vendor review did not run.")],
+  ["skills/arena/SKILL.md", (text) => text
+    .replace(/^3\. Pick the runners[^\n]+/m, "3. Pick at least two candidates using models available to Codex and independent session contexts. Record the model used for each candidate.")
+    .replace(/^4\. Give each candidate[^\n]+/m, "4. Give each candidate its own Git worktree with the adapter's worker runtime. Begin each worker at the same chosen base and keep its changes there until the parent integrates them.")
+    .replace(/^Spawn all N subagents[^\n]+/m, "Launch the isolated candidates with the task, the path to shared grounding, and instructions to produce the artifact and a short rationale naming the alternatives they considered. Wait for and collect each result.")
+    .replace(/(## Phase C: Cross-judge\n\n)[\s\S]*?(?=## Phase D)/, "$1This adapter can compare independent Codex outputs but has no cross-vendor runner. For a Codex-only comparison, state that the required cross-vendor evaluation did not run. If the user requested strict cross-vendor evaluation, report the requirement as blocked.\n\n")],
+]);
+
+for (const workflow of ["autonomous-run", "autopilot-full", "autopilot-stack"]) {
+  replacements.set(`${POTETO}/playbooks/${workflow}.md`, (text) => text.replace(/(^### .+\n\n)[\s\S]*/m, "$1This adapter has no unattended scheduler or persisted auto-resume. For a foreground task, state the objective and checkable completion condition, pick the relevant work playbook, and record each checkpoint. Report any unattended or post-restart requirement as unavailable.\n"));
+}
+
+export function codexWorkflow(path, text) {
+  const rewrite = replacements.get(path);
+  const adapted = rewrite ? rewrite(text) : text;
+  if (rewrite && adapted === text) throw new Error(`The Codex override cannot find its source in ${path}`);
+  const note = notes.get(path);
+  const entry = /^(?:skills\/[^/]+\/SKILL\.md|agents\/[^/]+\.md)$/.test(path);
+  if (!entry && !note) return adapted;
+
+  const guide = path.startsWith("agents/") ? "../docs/harness/codex.md" : "../../docs/harness/codex.md";
+  const preface = [
+    entry ? `In Codex, first read [the Codex adapter](${guide}) from this package. Its host mappings govern the workflow below.` : "",
+    note ? `**Codex:** ${note}` : "",
+  ].filter(Boolean).join("\n\n");
+  const heading = /^(#{1,3} .*)\n+/m;
+  if (heading.test(adapted)) return adapted.replace(heading, (_, title) => `${title}\n\n${preface}\n\n`);
+  return adapted.replace(/^(---\n[\s\S]+?\n---)\n*/, (_, metadata) => `${metadata}\n\n${preface}\n\n`);
+}

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, relative } from "node:path";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderCodex, updateCodexLock } from "../adapters/codex/generate.mjs";
+import { file, relativePath, textFile, walk } from "./lib/pstack-harness-files.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PSTACK = join(ROOT, "pstack");
 const SKILLS = join(PSTACK, "skills");
 // Outside pstack/ so Cursor, which copies the whole plugin folder, does not install this tree too.
 const OUT = join(ROOT, "harness", "pstack");
-const TREE = "claude-code";
+const CLAUDE_TREE = "claude-code";
 const ADAPTER = "docs/harness/claude-code.md";
 const GUIDE = "docs/guide";
 const MANIFESTS = ["plugin.json", ".claude-plugin/plugin.json"];
@@ -18,9 +20,9 @@ const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
 const README = `# pstack harness tree
 
-This folder is generated from \`pstack/skills\`, \`pstack/agents\`, \`pstack/${GUIDE}\`, \`pstack/${ADAPTER}\`, \`pstack/README.md\`, \`pstack/LICENSE\`, and \`pstack/plugin.json\`. Do not edit it by hand.
+This folder is generated from \`pstack/\` and the Codex adapter sources in \`adapters/codex/\`. Do not edit it by hand.
 
-Cursor uses \`pstack/\` directly, and Claude Code installs \`${TREE}/\`. The tree leaves out the rest of \`pstack/\`, such as \`pstack/automations\` and \`pstack/assets\`. A relative link to a pstack file that the tree leaves out points at that file on GitHub \`main\` instead.
+Cursor uses \`pstack/\` directly. Claude Code installs \`${CLAUDE_TREE}/\` and Codex installs \`codex/\`. Each tree contains the skills and runtime files for its host. See the [Codex package README](codex/README.md) for install and compatibility details.
 
 After editing those sources, run \`${COMMAND}\` from the repository root and commit the result.
 `;
@@ -52,18 +54,6 @@ const TERMS = [
 const ROUTE_KEY = "Run another pstack skill";
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function walk(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    if (name === ".DS_Store" || name === "node_modules") return [];
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : [path];
-  });
-}
-
-function file(path) {
-  return { bytes: readFileSync(path), executable: (statSync(path).mode & 0o111) !== 0 };
-}
-
 const skills = readdirSync(SKILLS).filter((name) => existsSync(join(SKILLS, name, "SKILL.md")));
 
 function classify(skill) {
@@ -75,11 +65,11 @@ function classify(skill) {
     [...line.matchAll(route)].some(({ groups }) => !linksToSkill(line, groups.bold ?? groups.command));
   const usesCursorNames = new Set();
   for (const path of walk(dir).filter((path) => path.endsWith(".md"))) {
-    const text = readFileSync(path, "utf8");
+    const text = textFile(path);
     for (const term of TERMS) if (term.re.test(text)) usesCursorNames.add(term.key);
     if (text.split("\n").some(namesBareSkill)) usesCursorNames.add(ROUTE_KEY);
   }
-  const text = readFileSync(join(dir, "SKILL.md"), "utf8");
+  const text = textFile(join(dir, "SKILL.md"));
   const wrap = usesCursorNames.size > 0 && /^# /m.test(text);
   return { usesCursorNames, wrap };
 }
@@ -91,12 +81,12 @@ for (const [skill, { usesCursorNames, wrap }] of classes) {
   if (usesCursorNames.size > 0 && !wrap) problems.push(`skills/${skill}/SKILL.md uses Cursor names but has no H1`);
   for (const key of usesCursorNames) users.set(key, [...(users.get(key) ?? []), skill]);
   // Cursor runs a skill by its folder name and Claude Code lists it by its frontmatter `name`, so the two must match. The Agent Skills spec limits both to SKILL_NAME.
-  const frontmatter = readFileSync(join(SKILLS, skill, "SKILL.md"), "utf8").match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+  const frontmatter = textFile(join(SKILLS, skill, "SKILL.md")).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
   const name = frontmatter.match(/^name:(.*)$/m)?.[1].trim().replace(/^(["'])(.*)\1$/, "$2");
   if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
   if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
 }
-const adapter = readFileSync(join(PSTACK, ADAPTER), "utf8");
+const adapter = textFile(join(PSTACK, ADAPTER));
 for (const [key, using] of users) {
   if (!adapter.includes(key)) problems.push(`Claude Code adapter has no row for ${key}, used by ${using.join(", ")}`);
 }
@@ -115,7 +105,7 @@ function has(files, path) {
   return files.has(path) || [...files.keys()].some((key) => key.startsWith(`${path}/`));
 }
 
-function render() {
+function renderClaudeCode() {
   // Skills read the adapter, the guide, and the README at runtime, so Claude Code never fetches them.
   const copies = [
     ...walk(SKILLS),
@@ -124,7 +114,7 @@ function render() {
     join(PSTACK, ADAPTER),
     join(PSTACK, "README.md"),
   ];
-  const files = new Map(copies.map((path) => [relative(PSTACK, path), file(path)]));
+  const files = new Map(copies.map((path) => [relativePath(PSTACK, path), file(path)]));
   const line =
     `In Claude Code, read [the Claude Code adapter](../../${ADAPTER}) once per session before you follow this skill. ` +
     "It maps the Cursor names in pstack skills to Claude Code.";
@@ -150,26 +140,46 @@ function render() {
 
 // Claude Code installs only the tree, so a relative link that works from pstack/ has to work inside the tree too.
 // Links to pstack files that the tree leaves out already point at GitHub, so a failure here is a link that leaves pstack/.
-const files = render();
-const rendered = new Map([["README.md", { bytes: Buffer.from(README), executable: false }]]);
+const files = renderClaudeCode();
 const dangling = [];
 for (const [path, entry] of files) {
-  rendered.set(`${TREE}/${path}`, entry);
   if (!path.endsWith(".md")) continue;
   for (const [, href] of entry.bytes.toString("utf8").matchAll(LINK)) {
     const target = resolve(path, href);
-    if (target && !has(files, target)) dangling.push(`harness/pstack/${TREE}/${path} links to ${href}, which is not in the tree`);
+    if (target && !has(files, target)) dangling.push(`harness/pstack/${CLAUDE_TREE}/${path} links to ${href}, which is not in the tree`);
   }
 }
 for (const link of dangling) console.log(`FAIL ${link}`);
 if (dangling.length > 0) process.exit(1);
 
-if (process.argv.includes("--check")) {
-  const onDisk = new Map(existsSync(OUT) ? walk(OUT).map((path) => [relative(OUT, path), file(path)]) : []);
-  const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filter((path) => {
-    const [want, have] = [rendered.get(path), onDisk.get(path)];
-    return !want || !have || !want.bytes.equals(have.bytes) || want.executable !== have.executable;
-  });
+const [, , option, revision, ...extra] = process.argv;
+if (option === "--update-codex-lock" && revision && extra.length === 0) {
+  updateCodexLock(ROOT, revision);
+  process.exit(0);
+} else if ((option && option !== "--check") || revision) {
+  console.error(`Usage: ${COMMAND} [--check | --update-codex-lock <full-commit>]`);
+  process.exit(1);
+}
+
+const trees = new Map([[CLAUDE_TREE, files], ["codex", renderCodex(ROOT)]]);
+const rendered = new Map([["README.md", { bytes: Buffer.from(README), executable: false }]]);
+const onDisk = new Map();
+for (const [tree, entries] of trees) {
+  for (const [path, entry] of entries) rendered.set(`${tree}/${path}`, entry);
+  const directory = join(OUT, tree);
+  if (!existsSync(directory)) continue;
+  if (!lstatSync(directory).isDirectory()) throw new Error(`Expected a generated directory: ${directory}`);
+  for (const path of walk(directory)) onDisk.set(relativePath(OUT, path), file(path));
+}
+const readme = join(OUT, "README.md");
+if (existsSync(readme)) onDisk.set("README.md", file(readme));
+
+const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filter((path) => {
+  const [want, have] = [rendered.get(path), onDisk.get(path)];
+  return !want || !have || !want.bytes.equals(have.bytes)
+    || (process.platform !== "win32" && want.executable !== have.executable);
+});
+if (option === "--check") {
   for (const path of drifted.slice(0, 20)) console.log(`harness/pstack/${path}`);
   if (drifted.length > 0) {
     console.log(`harness/pstack is out of date. Run \`${COMMAND}\` and commit the result.`);
@@ -177,12 +187,18 @@ if (process.argv.includes("--check")) {
   }
   console.log("harness/pstack is up to date.");
 } else {
-  rmSync(OUT, { recursive: true, force: true });
-  for (const [path, { bytes, executable }] of rendered) {
-    mkdirSync(dirname(join(OUT, path)), { recursive: true });
-    writeFileSync(join(OUT, path), bytes);
-    chmodSync(join(OUT, path), executable ? 0o755 : 0o644);
+  for (const path of drifted) {
+    const destination = join(OUT, path);
+    const entry = rendered.get(path);
+    if (!entry) {
+      rmSync(destination, { force: true });
+      continue;
+    }
+    mkdirSync(dirname(destination), { recursive: true });
+    writeFileSync(destination, entry.bytes);
+    if (process.platform !== "win32") chmodSync(destination, entry.executable ? 0o755 : 0o644);
   }
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} skills, ${wrapped} SKILL.md files with the adapter line`);
+  const codexSkillCount = [...trees.get("codex").keys()].filter((path) => /^skills\/[^/]+\/SKILL\.md$/.test(path)).length;
+  console.log(`${skills.length} Claude Code skills (${wrapped} with the adapter line), ${codexSkillCount} Codex skills`);
 }

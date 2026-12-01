@@ -1,0 +1,70 @@
+# pstack for Codex
+
+pstack brings evidence-driven investigation, bug fixes, and independent review to the Codex CLI. This package contains the 59 regular pstack skills and the `deslop`, `control-cli`, and `control-ui` dependencies from Cursor's team kit. The [Codex harness mapping](./docs/harness/codex.md) describes the execution paths and feature limits.
+
+## Install from this checkout
+
+Use Git, Node.js 22 or later, and a Codex CLI with the `plugin` subcommands and non-interactive `exec --json` support. The adapter was tested with Codex CLI 0.169.0. On Windows, use `codex.exe` in place of `codex` if a PowerShell script shim is blocked. For WSL2, run the commands inside the distro with Node.js, Git, and Codex installed there.
+
+Run these commands at the root of the fork. Start a new Codex session in the repository you want to work on.
+
+```sh
+codex plugin marketplace add .
+codex plugin add pstack@pstack-codex --json
+codex plugin list --json
+```
+
+The installation result reports the `installedPath`. Use that absolute path as `<pstack>` in the commands below. In a build or when developing the adapter, you can instead use the absolute path to `harness/pstack/codex` and run its tools directly. [Codex plugin commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-plugin)
+
+```text
+node "<pstack>/runtime/doctor.mjs" --cwd "<target-repo>"
+```
+
+The doctor reports `ready`, `prepare`, or `unsupported` for each capability. Use `--json` to capture its report. CLI and configuration probes show which operations the installation accepts. A completed run is the evidence that a model and its provider worked for this account.
+
+Type `$` in Codex and select the skill from pstack. Try `$pstack:poteto-help` for an overview or `$pstack:poteto-mode` with a concrete goal. Explicit-only workflows keep their upstream invocation policy. If a skill calls another workflow, it loads its local `SKILL.md` from the same plugin.
+
+## Workflows
+
+| Example | What it covers |
+| --- | --- |
+| [Read-only investigation](./examples/research.md) | Trace a behavior through its callers and cite the source and observations. |
+| [Fix a regression](./examples/bug-fix.md) | Reproduce an observable bug, fix it in an isolated worktree, and rerun the same command. |
+| [Parallel review](./examples/parallel-review.md) | Run two independent readers over the same branch and working changes, then rerun their evidence. |
+
+The adapter uses Git worktrees to isolate parallel writes and independent read-only sessions to review checked-out changes. It runs Codex from the target worktree and supplies the selected skill, adapter mapping, and worker instructions from this installed release. See the [upstream pstack guide](./upstream-readme.md) for the broader set of workflows.
+
+## Model and effort
+
+To select a model for independent runs, create `.codex/pstack.json` in the target Git repository. Replace `your-model-id` with an ID supported by your account and listed in `codex debug models --bundled`. Select a corresponding effort from the model's `supported_reasoning_levels`.
+
+```json
+{
+  "model": "your-model-id",
+  "effort": "medium"
+}
+```
+
+Both keys are optional. Setting an effort requires an explicit model. The equivalent command-line options `--model` and `--effort` take precedence. With no override, the runtime uses Codex defaults. An unavailable model or incompatible effort produces an error. Upstream `arena` requires a separate model vendor for its cross-judgment pass.
+
+## Run records
+
+Run `node "<pstack>/runtime/pstack.mjs" --help` for the worker interface. The runtime stores distinct worktrees and run records under `$CODEX_HOME/pstack/runs` or `~/.codex/pstack/runs` by default. `--state-dir` selects another directory outside the target checkout. The records contain worktree paths and verification evidence, which may include project content.
+
+The run times out after 1,800 seconds by default. Set `--timeout-seconds` to change the limit or interrupt the foreground process to stop. Inspect `result.json` for the outcome and `events.jsonl` for the Codex CLI evidence before integrating changes.
+
+Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
+
+To remove the CLI installation, run `codex plugin remove pstack@pstack-codex`. To remove its locally configured marketplace entry as well, run `codex plugin marketplace remove pstack-codex`. The worker records and Git worktrees are managed separately.
+
+## Compatibility
+
+| Workflow | Status |
+| --- | --- |
+| Investigation, bug fix, evidence review, parallel local workers | Supported by the Codex CLI adapter with project-specific verification tools as needed. |
+| UI, interactive CLI, formal verification, video | Conditional on an available project harness, PTY, browser controller, or toolchain. See the [dependency list](./dependencies.json). |
+| Manual PR actions | Conditional on the connected GitHub plugin or an authenticated `gh` installation and permission for the action. |
+| Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
+| Managed `watch-pr`, unattended continuation and resume, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
+
+The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`.

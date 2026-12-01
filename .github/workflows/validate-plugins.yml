@@ -5,7 +5,9 @@ on:
     paths:
       - ".cursor-plugin/marketplace.json"
       - ".claude-plugin/marketplace.json"
+      - ".agents/plugins/marketplace.json"
       - "**/plugin.json"
+      - "adapters/codex/**"
       - "schemas/**"
       - "pstack/**"
       - "harness/**"
@@ -33,3 +35,21 @@ jobs:
 
       - name: Test pstack skill scripts
         run: node --disable-warning=ExperimentalWarning --test pstack/skills/*/scripts/test/*.test.ts
+
+  pstack-codex:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check generated harness trees
+        run: node scripts/generate-pstack-harness-trees.mjs --check
+
+      - name: Test the Codex adapter
+        run: node --test "adapters/codex/tests/*.test.mjs"

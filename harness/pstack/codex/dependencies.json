@@ -1,0 +1,28 @@
+{
+  "bundledSkills": {
+    "control-cli": "cursor-team-kit/skills/control-cli",
+    "control-ui": "cursor-team-kit/skills/control-ui",
+    "deslop": "cursor-team-kit/skills/deslop"
+  },
+  "requirements": {
+    "core": {
+      "codex-cli": "Portable plugin manifest and non-interactive exec with JSON events, --cd, and --sandbox",
+      "git": "Repository history, worktrees, and binary diff support",
+      "node": ">=22"
+    },
+    "conditional": {
+      "pull-request": ["Authorized GitHub connector or authenticated gh CLI"],
+      "interactive-cli": ["Project harness, Codex PTY, or tmux where installed"],
+      "browser-ui": ["Project browser or Electron harness, Codex browser, or Playwright where installed"],
+      "statechart": ["Bun", "TLC 1.7.4 and Java for TLA+", "Lean v4.34.1 for Lean", "Pele 1.9.0 for rendering"],
+      "skill-authoring": ["skill-creator when available, or project-local authoring instructions"],
+      "video": ["Toolchain required by the selected recording and rendering workflow"]
+    },
+    "upstreamOnly": {
+      "watch-pr": ["Bun", "commander 14.0.0", "Git", "gh"],
+      "benny": ["Cursor Automations", "Slack", "Configured issue service"],
+      "make-bot-ui": ["Cursor routine and webhook services"]
+    },
+    "development": ["Node.js >=22", "Git for source pin updates"]
+  }
+}

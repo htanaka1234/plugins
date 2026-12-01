@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+
+import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from "./common.mjs";
+import { projectRoot, resolveStateDirectory } from "./worktree.mjs";
+
+const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--json]";
+
+function nearestDirectory(path) {
+  let parent = path;
+  while (!existsSync(parent)) {
+    const next = dirname(parent);
+    if (next === parent) throw new Error(`No existing parent for ${path}`);
+    parent = next;
+  }
+  if (!statSync(parent).isDirectory()) throw new Error(`${parent} is not a directory`);
+  return parent;
+}
+
+function writable(path) {
+  const probe = mkdtempSync(join(nearestDirectory(path), ".pstack-doctor-"));
+  rmdirSync(probe);
+  return path;
+}
+
+function check({ cwd, stateDir }) {
+  const checks = [];
+  const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
+  const probe = (id, required, action) => {
+    try {
+      record(id, "ready", action(), required);
+    } catch (error) {
+      record(id, "prepare", error.message, required);
+    }
+  };
+  const command = (spec, args) => {
+    const result = runCommand(spec, args, { cwd, timeout: 5000 });
+    if (result.error || result.status !== 0) {
+      const detail = String(result.stderr ?? "").trim().split(/\r?\n/).at(-1);
+      throw new Error(result.error?.message || detail || `${spec.command} exited with ${result.status}`);
+    }
+    return String(result.stdout ?? "").trim();
+  };
+  const executable = (name) => ({ command: name, args: [] });
+  const codex = codexCommand();
+  const git = executable("git");
+
+  probe("node", true, () => {
+    if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Node.js 22 or newer is required.");
+    return process.version;
+  });
+  probe("codex", true, () => {
+    const version = command(codex, ["--version"]);
+    verifyExec(codex, cwd);
+    return version;
+  });
+  probe("plugin-cli", true, () => {
+    command(codex, ["plugin", "add", "--help"]);
+    command(codex, ["plugin", "marketplace", "add", "--help"]);
+    return "Local marketplace and plugin installation commands are available.";
+  });
+  probe("codex-login", true, () => {
+    command(codex, ["login", "status"]);
+    return "Codex reports an active login.";
+  });
+  probe("git", true, () => command(git, ["--version"]));
+  probe("git-worktree", true, () => {
+    const root = command(git, ["rev-parse", "--show-toplevel"]);
+    command(git, ["rev-parse", "--verify", "HEAD"]);
+    command(git, ["worktree", "list", "--porcelain", "-z"]);
+    return root;
+  });
+  probe("model-config", true, () => {
+    const root = command(git, ["rev-parse", "--show-toplevel"]);
+    const config = readConfig(root);
+    if (!config.model && !config.effort) return "Codex defaults (no pstack override).";
+    verifySelection(codex, config, root);
+    return `${config.model ?? "Codex default"} / ${config.effort ?? "Codex default"} (catalog checked; service access is tested at execution).`;
+  });
+  probe("bundle", true, () => {
+    const { bundledSkills } = JSON.parse(readFileSync(join(packageRoot, "dependencies.json"), "utf8"));
+    const files = ["plugin.json", "upstream.lock.json", "docs/harness/codex.md",
+      "agents/poteto-agent.md", "agents/comment-sicko.md",
+      ...["poteto-mode", "interrogate", ...Object.keys(bundledSkills)].map((skill) => `skills/${skill}/SKILL.md`)];
+    const missing = files.filter((path) => !existsSync(join(packageRoot, path)));
+    if (missing.length) throw new Error(`Incomplete package: ${missing.join(", ")}. Run this command from the generated Codex package.`);
+    return "Bundled workflow, agent instructions, and all three dependency skills are present.";
+  });
+  probe("state-directory", true, () => writable(resolveStateDirectory(projectRoot(cwd), stateDir ?? stateDirectory())));
+
+  const terminal = process.platform === "win32" ? ["pwsh", ["--version"]] : ["tmux", ["-V"]];
+  for (const [name, args] of [["gh", ["--version"]], ["bun", ["--version"]], terminal,
+    ["java", ["--version"]], ["lean", ["--version"]], ["pele", ["--version"]]]) {
+    probe(name, false, () => command(executable(name), args).split(/\r?\n/)[0]);
+  }
+  record("project-verification", "prepare", "Confirm the target project's tests and browser or terminal driver when needed.");
+  record("watch-pr", "unsupported", "The managed PR watcher is outside the initial adapter.");
+  record("autonomous-resume", "unsupported", "Durable pstack continuation is outside the initial adapter.");
+  record("cross-vendor", "unsupported", "Workers use Codex sessions. Cross-vendor judging requires another runner.");
+  record("cursor-services", "unsupported", "Cursor transcript access, Automations, Cloud Agents, and routines require separate adapters.");
+  return checks;
+}
+
+try {
+  const { values } = parseArgs({ options: { cwd: { type: "string" }, "state-dir": { type: "string" },
+    json: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
+  if (values.help) console.log(usage);
+  else {
+    const cwd = resolve(values.cwd ?? process.cwd());
+    const stateDir = values["state-dir"] && resolve(values["state-dir"]);
+    const checks = check({ cwd, stateDir });
+    if (values.json) console.log(JSON.stringify({ cwd, checks }, null, 2));
+    else for (const { id, status, detail } of checks) console.log(`${status.padEnd(11)} ${id}: ${detail}`);
+    if (checks.some(({ required, status }) => required && status !== "ready")) process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(error.message);
+  console.error(usage);
+  process.exitCode = 2;
+}

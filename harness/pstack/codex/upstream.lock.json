@@ -1,0 +1,33 @@
+{
+  "repository": "https://github.com/cursor/plugins.git",
+  "commit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+  "digest": "sha256-path-content-v1",
+  "packages": {
+    "pstack": {
+      "version": "0.15.50",
+      "license": "MIT",
+      "licensePath": "pstack/LICENSE",
+      "inputs": {
+        "pstack/plugin.json": "20628bcdb9334ac95978775b8dea4e1c0d735ce2b374486a335397c2d9c2f3b5",
+        "pstack/LICENSE": "99f881dda2ac545f99c7f84273a0a07ef4676fa7fe75720098bfc1e13028b8cc",
+        "pstack/README.md": "433db9064ebe63c4e4828042d963732d22bf8cf884144f953384a8bcb4bda6f5",
+        "pstack/assets/logo.png": "b3efeb343153b6f4262ca9a69c925825fe22e5d0980ec64bb4713d40df000ffa",
+        "pstack/skills": "f16e3b54157c23dca9182ea61dba858914638c505a8d6a5a12229d8c5857de46",
+        "pstack/agents": "eeea72f036eaa5c69196136905ad8d8737666ef5561f09c7a015f8dbff1b750d",
+        "pstack/docs/guide": "c96035a9202b43aa40eed23620f7ce4e19c734bc91a9bb80899507ec4176afec"
+      }
+    },
+    "cursor-team-kit": {
+      "version": "1.2.0",
+      "license": "MIT",
+      "licensePath": "cursor-team-kit/LICENSE",
+      "inputs": {
+        "cursor-team-kit/.cursor-plugin/plugin.json": "4655a42f36002be2ff0945ba5b9b9ce3dddfd17a17e23e0c821c0c22b53bbdf8",
+        "cursor-team-kit/LICENSE": "4d5b28718bb9bc38e0c2bccc6e2c216d46afed38d9812cff8450e4a8fb664e72",
+        "cursor-team-kit/skills/control-cli": "6dd24b8153b7e08ce6eb0aebccdad0f1b3c8681bda5a599945147e679acd38e3",
+        "cursor-team-kit/skills/control-ui": "6f90a6663704a95b20ace3cf02024eaea3721b66cdbc955a21af75bf078567e0",
+        "cursor-team-kit/skills/deslop": "fc6483f45184aee416b6fb85936d7174a449ce10f828f27a0812924f3209058b"
+      }
+    }
+  }
+}
