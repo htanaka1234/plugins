@@ -1,4 +1,3 @@
-import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
@@ -6,6 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { runManagedProcess } from './process.mjs';
 import { resolveStateDirectory } from './worktree.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
@@ -150,52 +150,21 @@ async function acquireSetupLock(prepared) {
   }
 }
 
-function executeBun(args, cwd, env = process.env) {
-  const bun = bunCommand();
-  return new Promise((finish, reject) => {
-    const child = spawn(bun.command, [...bun.args, ...args], { cwd, env, stdio: 'inherit', windowsHide: true, detached: true });
-    let interrupted;
-    let forceStop;
-    function signalGroup(signal) {
-      try {
-        process.kill(-child.pid, signal);
-        return true;
-      } catch (error) {
-        return error.code !== 'ESRCH' && child.kill(signal);
-      }
-    }
-    function interrupt(signal, code) {
-      if (interrupted || !child.pid || child.exitCode !== null) {
-        return;
-      }
-      interrupted = code;
-      if (process.platform === 'win32') {
-        const killed = spawnSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
-          windowsHide: true, stdio: 'ignore', timeout: 5_000,
-        });
-        if (killed.status !== 0) {
-          child.kill();
-        }
-      } else {
-        signalGroup(signal);
-        forceStop = setTimeout(() => signalGroup('SIGKILL'), 1_500);
-      }
-    }
-    const onInterrupt = () => interrupt('SIGINT', 130);
-    const onTerminate = () => interrupt('SIGTERM', 143);
-    process.on('SIGINT', onInterrupt);
-    process.on('SIGTERM', onTerminate);
-    child.once('error', (error) => reject(new Error(`Cannot start Bun: ${error.message}`)));
-    child.once('close', async (code, signal) => {
-      process.off('SIGINT', onInterrupt);
-      process.off('SIGTERM', onTerminate);
-      if (forceStop && signalGroup(0)) {
-        await wait(1_500);
-      }
-      clearTimeout(forceStop);
-      finish(interrupted ?? code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
-    });
-  });
+async function executeBun(args, cwd, env = process.env) {
+  let result;
+  try {
+    result = await runManagedProcess(bunCommand(), args, { cwd, env, stdio: 'inherit' });
+  } catch (error) {
+    throw new Error(`Cannot start Bun: ${error.message}`);
+  }
+  if (result.stopError) {
+    console.error(result.stopError);
+  }
+  const signal = result.stopSignal ?? result.signal;
+  if (result.stopped || result.code === null) {
+    return signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1;
+  }
+  return result.code;
 }
 
 function removeScratch(state, scratch) {

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from "./common.mjs";
 import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
-import { projectRoot, resolveStateDirectory } from "./worktree.mjs";
+import { commitAt, listWorktrees, projectRoot, resolveStateDirectory } from "./worktree.mjs";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--json]";
@@ -49,6 +49,7 @@ function check({ cwd, stateDir, watchPrStateDir }) {
   const executable = (name) => ({ command: name, args: [] });
   const codex = codexCommand();
   const git = executable("git");
+  const gh = executable("gh");
 
   probe("node", true, () => {
     if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Node.js 22 or newer is required.");
@@ -70,13 +71,13 @@ function check({ cwd, stateDir, watchPrStateDir }) {
   });
   probe("git", true, () => command(git, ["--version"]));
   probe("git-worktree", true, () => {
-    const root = command(git, ["rev-parse", "--show-toplevel"]);
-    command(git, ["rev-parse", "--verify", "HEAD"]);
-    command(git, ["worktree", "list", "--porcelain", "-z"]);
+    const root = projectRoot(cwd);
+    commitAt(root, "HEAD");
+    listWorktrees(root);
     return root;
   });
   probe("model-config", true, () => {
-    const root = command(git, ["rev-parse", "--show-toplevel"]);
+    const root = projectRoot(cwd);
     const config = readConfig(root);
     if (!config.model && !config.effort) return "Codex defaults (no pstack override).";
     verifySelection(codex, config, root);
@@ -93,17 +94,35 @@ function check({ cwd, stateDir, watchPrStateDir }) {
   });
   probe("state-directory", true, () => writable(resolveStateDirectory(projectRoot(cwd), stateDir ?? stateDirectory())));
 
-  const terminal = process.platform === "win32" ? ["pwsh", ["--version"]] : ["tmux", ["-V"]];
-  for (const [name, args] of [["gh", ["--version"]], terminal,
+  const windows = process.platform === "win32";
+  for (const [name, args] of [[gh.command, ["--version"]],
     ["java", ["--version"]], ["lean", ["--version"]], ["pele", ["--version"]]]) {
     probe(name, false, () => command(executable(name), args).split(/\r?\n/)[0]);
   }
+  if (windows) {
+    probe("powershell", false, () => {
+      try {
+        return command(executable("pwsh.exe"), ["--version"]);
+      } catch {
+        const version = command(executable("powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command",
+          "$PSVersionTable.PSVersion.ToString()"]);
+        return `Windows PowerShell ${version}`;
+      }
+    });
+  } else {
+    probe("tmux", false, () => command(executable("tmux"), ["-V"]));
+  }
+  record("terminal-driver", "prepare", windows
+    ? "Run runtime/tty-probe.mjs in the active native PTY or the project's ConPTY harness before an interactive check."
+    : "Run runtime/tty-probe.mjs inside the selected PTY or tmux session before an interactive check.");
   probe("bun", false, () => command(bunCommand(), ["--version"]));
   probe("watch-pr", false, () => {
     const prepared = watchPrReadiness({ stateDir: watchPrStateDir });
     if (!prepared.ready) throw new Error(prepared.reason);
     command(bunCommand(), ["--version"]);
-    command(executable("gh"), ["auth", "status", "--hostname", "github.com", "--active"]);
+    const auth = ["auth", "status", "--hostname", "github.com"];
+    if (/(?:^|[,\s])--active(?:[,\s]|$)/.test(command(gh, ["auth", "status", "--help"]))) auth.push("--active");
+    command(gh, auth);
     return `GitHub CLI is authenticated and the watcher is prepared at ${prepared.cacheDir}.`;
   });
   record("project-verification", "prepare", "Confirm the target project's tests and browser or terminal driver when needed.");

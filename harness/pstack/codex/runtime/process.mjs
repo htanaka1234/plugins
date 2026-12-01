@@ -1,0 +1,93 @@
+import { execFile, spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { promisify } from 'node:util';
+
+const exec = promisify(execFile);
+const gracePeriod = 1_500;
+const windowsStopTimeout = 5_000;
+
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH') {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function stopTree(child, signal) {
+  if (process.platform === 'win32') {
+    const taskkill = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+    try {
+      await exec(taskkill, ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: windowsStopTimeout });
+      return;
+    } catch (error) {
+      child.kill('SIGKILL');
+      const detail = error.killed ? `taskkill did not finish within ${windowsStopTimeout / 1_000} seconds.`
+        : error.stderr?.trim() || error.message;
+      throw new Error(`Could not confirm that the Windows process tree stopped: ${detail}`);
+    }
+  }
+
+  if (!signalGroup(child.pid, signal)) {
+    return;
+  }
+  const deadline = performance.now() + gracePeriod;
+  while (performance.now() < deadline) {
+    await wait(50);
+    if (!signalGroup(child.pid, 0)) {
+      return;
+    }
+  }
+  signalGroup(child.pid, 'SIGKILL');
+}
+
+export function runManagedProcess(spec, args, { input, timeoutMs, ...options } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(spec.command, [...spec.args, ...args], { ...options, detached: true, windowsHide: true });
+    let abnormalExit;
+    let stopped;
+    let stopSignal;
+    let stopping;
+
+    function stop(reason, signal) {
+      if (stopped || !child.pid || child.exitCode !== null || child.signalCode !== null) {
+        return;
+      }
+      stopped = reason;
+      stopSignal = signal;
+      stopping = stopTree(child, signal).catch((error) => error.message);
+    }
+
+    const interrupt = () => stop('interrupted', 'SIGINT');
+    const terminate = () => stop('interrupted', 'SIGTERM');
+    process.on('SIGINT', interrupt);
+    process.on('SIGTERM', terminate);
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => stop('timeout', 'SIGTERM'), timeoutMs);
+    child.once('error', (error) => { abnormalExit = error; });
+    if (input !== undefined) {
+      // The command can reject its arguments and exit before consuming stdin.
+      child.stdin.on('error', () => {});
+      child.stdin.end(input, 'utf8');
+    }
+    child.once('close', (code, signal) => {
+      clearTimeout(timer);
+      void finish(code, signal);
+    });
+
+    async function finish(code, signal) {
+      const stopError = await stopping;
+      process.off('SIGINT', interrupt);
+      process.off('SIGTERM', terminate);
+      if (abnormalExit && !stopped) {
+        reject(abnormalExit);
+      } else {
+        resolve({ code, signal, stopped, stopSignal, ...(stopError && { stopError }) });
+      }
+    }
+  });
+}

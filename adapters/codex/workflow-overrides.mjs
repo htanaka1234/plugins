@@ -13,7 +13,7 @@ const notes = new Map([
   ["skills/create-verification-skill/SKILL.md", "Create the project-local skill under `.agents/skills`. Use the bundled local harness skills and prove the real user-facing behavior. Report any manual step or inaccessible control surface as unverified."],
   ["skills/maintain-verification-skill/SKILL.md", "Find the project's verification skill under `.agents/skills` or in its documented location. Use the currently available local harness and retain actual evidence."],
   ["skills/create-formal-verification-skill/SKILL.md", "Follow the installed `$skill-creator` when available or the project's own authoring instructions. Put project skills under `.agents/skills` and state the evidence from the actual model checker or proof tool."],
-  ["skills/control-cli/SKILL.md", "On native Windows, prefer the project's PTY/ConPTY harness or an available Codex shell PTY with a session handle and stdin. Use `tmux` or the Python `pty` harness on Linux/WSL with the target running there. Put temporary evidence in a writable project or system temp directory."],
+  ["skills/control-cli/SKILL.md", "Run the target and its terminal driver on the same host. Choose the native Windows or Linux/WSL instructions below."],
   ["skills/control-ui/SKILL.md", "Use the project harness, an available Codex browser controller, or its existing Playwright or CDP setup. On Windows use a writable native output path for screenshots. If you cannot operate the real UI, record the gap."],
 ]);
 
@@ -74,6 +74,20 @@ When the user asks to configure models, use the options available in their curre
 `)],
   ["skills/reflect/SKILL.md", (text) => text.replace("Read the whole transcript.", "Read the available conversation and run evidence. If the source is incomplete, acknowledge the scope before summarizing it.")],
   ["skills/ketchup/SKILL.md", (text) => text.replaceAll("`/visualize`", "`$visualize` when available, or a small Mermaid diagram")],
+  ["skills/control-cli/SKILL.md", (text) => text
+    .replace("## Minimal tmux Harness", `## Native Windows Harness
+
+Prefer the project's ConPTY harness. When using the Codex shell tool, start a session with \`tty: true\` if available. Keep the session handle, inspect its output, and send input through its stdin tool. Verify the session can operate a native Windows process before relying on it:
+
+\`\`\`powershell
+node "<pstack>/runtime/tty-probe.mjs"
+\`\`\`
+
+Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\` contains the exact line and the process exits successfully. Open a new session of the same kind for the actual target and capture its own before/after evidence. If the host cannot supply a PTY with controllable input, describe the missing verification or use the project's available Windows harness.
+
+## Minimal tmux Harness (Linux/WSL)`)
+    .replace("## Minimal PTY Harness", "## Minimal Python PTY Harness (Linux/WSL)")
+    .replace("- Keep the harness in `/tmp` unless the repo already has a testing/demo harness.", "- Keep temporary evidence and harnesses in a writable project or OS temporary directory. On Windows use the path provided by the native shell. On WSL run both the driver and target in the distro with Linux paths.")],
   ["skills/swarm/SKILL.md", (text) => text
     .replace(/^3\. Pick the worker model[^\n]+/m, "3. Use available Codex models with the documented adapter settings or leave the model override unset. For a model comparison, state the model configured for each arm.")
     .replace(/(## Phase B: Fan out\n\n)[\s\S]*?(?=Every brief stands alone\.)/, "$1Start native Codex subagents for disjoint read-only exploration or runtime workers for worktree isolation. For a specific starting commit, pass `--base` to the independent runtime. Give every writer its own worktree. Wait for and collect every result.\n\n")],

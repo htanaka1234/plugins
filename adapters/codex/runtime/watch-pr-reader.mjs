@@ -7,28 +7,42 @@ const fields = [
   'mergeable', 'mergeStateStatus', 'reviewDecision', 'headRefOid', 'headRefName',
   'baseRefName', 'baseRefOid', 'state', 'mergedAt', 'isDraft',
 ];
+// Ask GraphQL directly so the SHA fields are available even on gh versions
+// whose `gh pr view --json` command does not expose baseRefOid.
+const snapshotQuery = `
+query PstackPullRequestSnapshot($owner: String!, $repo: String!, $pr: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $pr) {
+      ${fields.join("\n      ")}
+    }
+  }
+}`;
 
 async function readPullRequest(context) {
   let stdout;
   try {
-    ({ stdout } = await exec('gh', ['pr', 'view', String(context.number), '--repo',
-      `${context.owner}/${context.repo}`, '--json', fields.join(',')], {
+    ({ stdout } = await exec('gh', ['api', 'graphql',
+      '-f', `query=${snapshotQuery}`,
+      '-f', `owner=${context.owner}`,
+      '-f', `repo=${context.repo}`,
+      '-F', `pr=${context.number}`], {
       encoding: 'utf8', timeout: 15_000, windowsHide: true,
     }));
   } catch (error) {
     const detail = error.stderr?.trim().split(/\r?\n/, 1)[0]?.slice(0, 240);
     throw new WatcherQueryError({ kind: 'command-exit', retryable: true,
       code: Number.isInteger(error.code) ? error.code : -1,
-      detail: detail || (error.killed ? 'gh pr view timed out.' : `gh pr view could not run (${error.code ?? 'unknown error'}).`),
+      detail: detail || (error.killed ? 'The GitHub PR snapshot timed out.' : `gh api graphql could not run (${error.code ?? 'unknown error'}).`),
     });
   }
   let response;
   try {
     response = JSON.parse(stdout);
   } catch {
-    throw new WatcherQueryError({ kind: 'json-parse', retryable: true, detail: 'gh pr view returned invalid JSON.' });
+    throw new WatcherQueryError({ kind: 'json-parse', retryable: true, detail: 'The GitHub PR snapshot returned invalid JSON.' });
   }
-  return { ...parsePullRequest(response, context), baseRefOid: response.baseRefOid };
+  const snapshot = response?.data?.repository?.pullRequest;
+  return { ...parsePullRequest(snapshot, context), baseRefOid: snapshot.baseRefOid };
 }
 
 // The upstream reader's check APIs read the moving PR rather than a supplied

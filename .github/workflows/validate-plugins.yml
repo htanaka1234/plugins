@@ -53,3 +53,9 @@ jobs:
 
       - name: Test the Codex adapter
         run: node --test "adapters/codex/tests/*.test.mjs"
+
+      - name: Install the Codex CLI for lifecycle testing
+        run: npm install --global --ignore-scripts @openai/codex@0.169.0
+
+      - name: Test Codex plugin install, update, and removal
+        run: node --test adapters/codex/tests/plugin-lifecycle.mjs

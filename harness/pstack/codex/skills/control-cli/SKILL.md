@@ -7,7 +7,7 @@ description: Build or adapt a local harness to drive, inspect, and profile an in
 
 In Codex, first read [the Codex adapter](../../docs/harness/codex.md) from this package. Its host mappings govern the workflow below.
 
-**Codex:** On native Windows, prefer the project's PTY/ConPTY harness or an available Codex shell PTY with a session handle and stdin. Use `tmux` or the Python `pty` harness on Linux/WSL with the target running there. Put temporary evidence in a writable project or system temp directory.
+**Codex:** Run the target and its terminal driver on the same host. Choose the native Windows or Linux/WSL instructions below.
 
 Use a repeatable local harness to exercise an interactive CLI instead of poking at it manually. First reuse the repo's own test/demo harness if it exists; otherwise assemble a temporary harness from standard local tools.
 
@@ -38,7 +38,17 @@ Use a repeatable local harness to exercise an interactive CLI instead of poking 
 - Runtime inspector: use Node or Bun inspector for CPU profiles, heap snapshots, and live evaluation.
 - Terminal recorder: use repo-local demo tools or asciinema-compatible tools when the user asks for a demo.
 
-## Minimal tmux Harness
+## Native Windows Harness
+
+Prefer the project's ConPTY harness. When using the Codex shell tool, start a session with `tty: true` if available. Keep the session handle, inspect its output, and send input through its stdin tool. Verify the session can operate a native Windows process before relying on it:
+
+```powershell
+node "<pstack>/runtime/tty-probe.mjs"
+```
+
+Wait for `PTY_READY`, send a test line and Enter, then check that `PTY_INPUT` contains the exact line and the process exits successfully. Open a new session of the same kind for the actual target and capture its own before/after evidence. If the host cannot supply a PTY with controllable input, describe the missing verification or use the project's available Windows harness.
+
+## Minimal tmux Harness (Linux/WSL)
 
 ```bash
 SESSION="cli-harness-$(date +%s)"
@@ -57,7 +67,7 @@ NODE_OPTIONS="--inspect=127.0.0.1:0" tmux new-session -d -s "$SESSION" -- <node-
 
 Read the terminal output to find the inspector URL, then use Chrome DevTools-compatible tooling if profiling is needed.
 
-## Minimal PTY Harness
+## Minimal Python PTY Harness (Linux/WSL)
 
 Use a PTY script when you need deterministic waits in a repo that does not have tmux or a demo harness. Keep it temporary unless the user asks to add a reusable test.
 
@@ -108,6 +118,6 @@ If the CLI needs richer terminal control, use `pty.fork()` or an existing PTY li
 
 - Prefer deterministic waits over sleeps. If you must sleep, explain why.
 - Do not send credentials or destructive commands into a controlled session.
-- Keep the harness in `/tmp` unless the repo already has a testing/demo harness.
+- Keep temporary evidence and harnesses in a writable project or OS temporary directory. On Windows use the path provided by the native shell. On WSL run both the driver and target in the distro with Linux paths.
 - Do not hard-code paths from another repository. Adapt commands to the current repo's scripts and runtime.
 - Clean up tmux sessions, temp dirs, inspector processes, and demo artifacts unless the user asks to keep them.

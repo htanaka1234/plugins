@@ -1,4 +1,3 @@
-import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, mkdtempSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -6,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from './common.mjs';
+import { runManagedProcess } from './process.mjs';
 import { addWorktree, commitAt, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, snapshotReview, worktreeStatus } from './worktree.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
@@ -86,68 +86,23 @@ function localToolOptions(codex, cwd) {
   return options;
 }
 
-function executeCodex(codex, args, cwd, prompt, artifacts, timeoutSeconds) {
-  return new Promise((resolveRun, rejectRun) => {
-    const stdout = openSync(artifacts.events, 'wx', 0o600);
-    let stderr;
-    let child;
-    try {
-      stderr = openSync(artifacts.stderr, 'wx', 0o600);
-      child = spawn(codex.command, [...codex.args, ...args], {
-        cwd, env: gitEnvironment(), stdio: ['pipe', stdout, stderr], windowsHide: true, detached: true,
-      });
-    } finally {
-      closeSync(stdout);
-      if (stderr !== undefined) {
-        closeSync(stderr);
-      }
-    }
-    let stopped;
-    let killTimer;
-    function stop(reason) {
-      if (stopped || !child.pid) {
-        return;
-      }
-      stopped = reason;
-      if (process.platform === 'win32') {
-        const killed = spawnSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
-          windowsHide: true, stdio: 'ignore', timeout: 5_000,
-        });
-        if (killed.status !== 0 && child.exitCode === null) {
-          child.kill();
-        }
-      } else {
-        const killGroup = (signal) => {
-          try {
-            process.kill(-child.pid, signal);
-          } catch (error) {
-            if (error.code !== 'ESRCH') {
-              child.kill(signal);
-            }
-          }
-        };
-        killGroup('SIGTERM');
-        killTimer = setTimeout(() => killGroup('SIGKILL'), 1_500);
-      }
-    }
-    const interrupt = () => stop('interrupted');
-    process.on('SIGINT', interrupt);
-    process.on('SIGTERM', interrupt);
-    const timer = setTimeout(() => stop('timeout'), timeoutSeconds * 1_000);
-    child.stdin.on('error', () => {}); // Early CLI failure is reported through its exit and stderr.
-    child.stdin.end(prompt, 'utf8');
-    child.once('error', rejectRun);
-    child.once('close', (code, signal) => {
-      clearTimeout(timer);
-      process.off('SIGINT', interrupt);
-      process.off('SIGTERM', interrupt);
-      // Let a scheduled group kill finish even when the direct child exited first.
-      if (!stopped) {
-        clearTimeout(killTimer);
-      }
-      resolveRun({ code, signal, stopped });
+async function executeCodex(codex, args, cwd, prompt, artifacts, timeoutSeconds) {
+  const stdout = openSync(artifacts.events, 'wx', 0o600);
+  let stderr;
+  let execution;
+  try {
+    stderr = openSync(artifacts.stderr, 'wx', 0o600);
+    execution = runManagedProcess(codex, args, {
+      cwd, env: gitEnvironment(), stdio: ['pipe', stdout, stderr], input: prompt, timeoutMs: timeoutSeconds * 1_000,
     });
-  });
+  } finally {
+    closeSync(stdout);
+    if (stderr !== undefined) {
+      closeSync(stderr);
+    }
+  }
+  const { code, signal, stopped, stopError } = await execution;
+  return { code, signal, stopped, ...(stopError && { stopError }) };
 }
 
 async function readEvents(path) {
@@ -238,12 +193,16 @@ async function run(options) {
     }
     result.sandbox = sandbox;
     result.process = await executeCodex(codex, [...args, '-'], result.worktree, prompt, result.artifacts, timeoutSeconds);
-    result.finalHead = commitAt(result.worktree, 'HEAD');
-    result.gitStatus = worktreeStatus(result.worktree);
     if (result.process.stopped) {
       result.status = result.process.stopped === 'interrupted' ? 'interrupted' : 'failed';
       result.error = `Codex execution stopped: ${result.process.stopped}.`;
-    } else {
+      if (result.process.stopError) {
+        result.error += ` ${result.process.stopError}`;
+      }
+    }
+    result.finalHead = commitAt(result.worktree, 'HEAD');
+    result.gitStatus = worktreeStatus(result.worktree);
+    if (!result.process.stopped) {
       const { sessionId, turn } = await readEvents(result.artifacts.events);
       result.sessionId = sessionId ?? null;
       if (result.process.code !== 0 || turn?.type !== 'turn.completed' || !sessionId) {
@@ -253,8 +212,12 @@ async function run(options) {
       result.status = result.report.status;
     }
   } catch (error) {
-    result.status = 'failed';
-    result.error = error.message;
+    if (result.process?.stopped) {
+      result.error += ` Could not inspect the stopped worktree: ${error.message}`;
+    } else {
+      result.status = 'failed';
+      result.error = error.message;
+    }
   }
   result.finishedAt = new Date().toISOString();
   const json = `${JSON.stringify(result, null, 2)}\n`;

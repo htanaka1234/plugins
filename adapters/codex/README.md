@@ -32,6 +32,18 @@ After installing pstack, open a new chat in the Codex desktop app.
 2. Select `pstack:poteto-mode` from the suggestions.
 3. Send the message with the selected skill. You can include your task in the same message.
 
+## Update or remove
+
+For a local marketplace, first update the fork checkout to the release you want. From any directory, reinstall through the registered marketplace and open a new Codex session.
+
+```sh
+codex plugin add pstack@pstack-codex --json
+```
+
+This refreshes the installed files even when the release uses the same pstack version. Use the returned `installedPath` for subsequent commands. For a Git-backed marketplace, first run `codex plugin marketplace upgrade pstack-codex` to refresh its snapshot.
+
+To remove the plugin, run `codex plugin remove pstack@pstack-codex`. To unregister the marketplace as well, run `codex plugin marketplace remove pstack-codex`. Run records and Git worktrees are managed separately.
+
 ## Workflows
 
 | Example | What it covers |
@@ -79,8 +91,6 @@ The run times out after 1,800 seconds by default. Set `--timeout-seconds` to cha
 
 Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
 
-To remove the CLI installation, run `codex plugin remove pstack@pstack-codex`. To remove its locally configured marketplace entry as well, run `codex plugin marketplace remove pstack-codex`. The worker records and Git worktrees are managed separately.
-
 ## Compatibility
 
 | Workflow | Status |
@@ -92,4 +102,4 @@ To remove the CLI installation, run `codex plugin remove pstack@pstack-codex`. T
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
 | Unattended continuation and resume, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
 
-The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`.
+The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs` to verify install, refresh, and removal against your local Codex CLI in an isolated home.
