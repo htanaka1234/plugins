@@ -56,6 +56,7 @@ For `setup-pstack`, run `node <pstack>/runtime/doctor.mjs` and use the project's
 | `control-cli` | Use a real PTY. Codex's shell tool may supply one with a session handle and stdin support. Existing terminal harnesses and `tmux` where installed are also valid. A noninteractive shell transcript supplies no evidence of interactive input. |
 | `control-ui` | Prefer the project's browser or Electron harness. Use a supported Codex browser or Playwright controller when available. Native Windows UI needs a separate driver. |
 | Built-in PR tool | For an authorized PR task, use the connected GitHub plugin if it supports the operation, or an authenticated `gh` CLI. Opening, posting, or merging requires user authorization. |
+| `watch-pr` | For GitHub, use `node <pstack>/runtime/watch-pr.mjs`. Prepare it explicitly with `setup`, then start `run --cwd <checkout> --` followed by the watcher flags. See the [Babysit playbook](../../skills/poteto-mode/playbooks/babysit.md) for status and polling. |
 
 ## Cursor-only features
 
@@ -66,6 +67,6 @@ If a workflow needs an unavailable capability, name the step and the missing cap
 | Cursor Automations, routines, Benny, `make-bot-ui`, `SendToUser` | Requires the Cursor service or a future Codex implementation. |
 | Bugbot | Existing PR comments can be read as GitHub review evidence. Starting or waiting for Bugbot requires that service. |
 | Cursor's `agent-transcripts`, `recall`, and session pickup | Use this run's result and evidence files or a session supplied through Codex's public interface. The adapter does not scan account-wide transcript stores. |
-| `watch-pr`, automated babysit, persistent autonomous runs, and autopilot | Upstream playbooks describe these workflows. Preparing and coordinating their runtime, including unattended resume, is beyond this release. Keep ordinary tasks foreground. |
+| Persistent autonomous runs and autopilot | Unattended coordination and resume are beyond this release. Keep polling within the current Codex session. |
 | Worktree cleanup | Inspect the runtime's worktree list and use Git's non-forced remove on a reviewed, clean, inactive worktree. Keep worktrees with unknown activity or unrecovered changes. |
 | TLA+, Lean, diagram rendering, and video | Conditional on the corresponding toolchain being installed and an applicable verification command actually running. |

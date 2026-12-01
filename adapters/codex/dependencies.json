@@ -12,6 +12,7 @@
     },
     "conditional": {
       "pull-request": ["Authorized GitHub connector or authenticated gh CLI"],
+      "watch-pr": ["Bun", "commander 14.0.0 prepared by watch-pr setup", "Git", "Authenticated gh CLI for github.com"],
       "interactive-cli": ["Project harness, Codex PTY, or tmux where installed"],
       "browser-ui": ["Project browser or Electron harness, Codex browser, or Playwright where installed"],
       "statechart": ["Bun", "TLC 1.7.4 and Java for TLA+", "Lean v4.34.1 for Lean", "Pele 1.9.0 for rendering"],
@@ -19,7 +20,6 @@
       "video": ["Toolchain required by the selected recording and rendering workflow"]
     },
     "upstreamOnly": {
-      "watch-pr": ["Bun", "commander 14.0.0", "Git", "gh"],
       "benny": ["Cursor Automations", "Slack", "Configured issue service"],
       "make-bot-ui": ["Cursor routine and webhook services"]
     },

@@ -5,10 +5,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from "./common.mjs";
+import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
 import { projectRoot, resolveStateDirectory } from "./worktree.mjs";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--json]";
+const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--json]";
 
 function nearestDirectory(path) {
   let parent = path;
@@ -27,7 +28,7 @@ function writable(path) {
   return path;
 }
 
-function check({ cwd, stateDir }) {
+function check({ cwd, stateDir, watchPrStateDir }) {
   const checks = [];
   const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
   const probe = (id, required, action) => {
@@ -93,12 +94,19 @@ function check({ cwd, stateDir }) {
   probe("state-directory", true, () => writable(resolveStateDirectory(projectRoot(cwd), stateDir ?? stateDirectory())));
 
   const terminal = process.platform === "win32" ? ["pwsh", ["--version"]] : ["tmux", ["-V"]];
-  for (const [name, args] of [["gh", ["--version"]], ["bun", ["--version"]], terminal,
+  for (const [name, args] of [["gh", ["--version"]], terminal,
     ["java", ["--version"]], ["lean", ["--version"]], ["pele", ["--version"]]]) {
     probe(name, false, () => command(executable(name), args).split(/\r?\n/)[0]);
   }
+  probe("bun", false, () => command(bunCommand(), ["--version"]));
+  probe("watch-pr", false, () => {
+    const prepared = watchPrReadiness({ stateDir: watchPrStateDir });
+    if (!prepared.ready) throw new Error(prepared.reason);
+    command(bunCommand(), ["--version"]);
+    command(executable("gh"), ["auth", "status", "--hostname", "github.com", "--active"]);
+    return `GitHub CLI is authenticated and the watcher is prepared at ${prepared.cacheDir}.`;
+  });
   record("project-verification", "prepare", "Confirm the target project's tests and browser or terminal driver when needed.");
-  record("watch-pr", "unsupported", "The managed PR watcher is outside the initial adapter.");
   record("autonomous-resume", "unsupported", "Durable pstack continuation is outside the initial adapter.");
   record("cross-vendor", "unsupported", "Workers use Codex sessions. Cross-vendor judging requires another runner.");
   record("cursor-services", "unsupported", "Cursor transcript access, Automations, Cloud Agents, and routines require separate adapters.");
@@ -107,12 +115,14 @@ function check({ cwd, stateDir }) {
 
 try {
   const { values } = parseArgs({ options: { cwd: { type: "string" }, "state-dir": { type: "string" },
+    "watch-pr-state-dir": { type: "string" },
     json: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
   if (values.help) console.log(usage);
   else {
     const cwd = resolve(values.cwd ?? process.cwd());
     const stateDir = values["state-dir"] && resolve(values["state-dir"]);
-    const checks = check({ cwd, stateDir });
+    const watchPrStateDir = values["watch-pr-state-dir"] && resolve(values["watch-pr-state-dir"]);
+    const checks = check({ cwd, stateDir, watchPrStateDir });
     if (values.json) console.log(JSON.stringify({ cwd, checks }, null, 2));
     else for (const { id, status, detail } of checks) console.log(`${status.padEnd(11)} ${id}: ${detail}`);
     if (checks.some(({ required, status }) => required && status !== "ready")) process.exitCode = 1;

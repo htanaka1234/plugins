@@ -42,6 +42,22 @@ After installing pstack, open a new chat in the Codex desktop app.
 
 The adapter uses Git worktrees to isolate parallel writes and independent read-only sessions to review checked-out changes. It runs Codex from the target worktree and supplies the selected skill, adapter mapping, and worker instructions from this installed release. See the [upstream pstack guide](./upstream-readme.md) for the broader set of workflows.
 
+## Watch a GitHub pull request
+
+Install Bun and [authenticate the GitHub CLI](https://cli.github.com/manual/gh_auth_login) for `github.com`. The watcher was tested with Bun 1.3.14. Run setup once for this package's watcher files. Setup installs the locked production dependency in the Codex state directory. Monitoring reads from that cache and leaves the installed plugin directory untouched.
+
+```sh
+node "<pstack>/runtime/watch-pr.mjs" setup
+node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner OWNER --repo REPO --pr 123 --status-only
+node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner OWNER --repo REPO --pr 123 --interval 60 --timeout 1800
+```
+
+Name the PR's base repository explicitly, especially when the checkout is a fork. If you gave `setup` a custom `--state-dir`, give `run` the same directory before `--`. The default is `$CODEX_HOME/pstack/watch-pr` or `~/.codex/pstack/watch-pr`. Use `runtime/doctor.mjs` to check readiness, with `--watch-pr-state-dir` if you used a custom directory.
+
+The watcher emits newline-delimited JSON by default. `--status-only` returns one `STATUS` snapshot with the PR head SHA, review threads, and checks. A monitoring run polls pending checks and ends on a watcher verdict such as `READY`, `BLOCKER`, or `TIMEOUT`. Check the final verdict and exit status together. If GitHub exposes no check data for an open PR, the watcher reports a query blocker. After a push or review change, request a fresh status and confirm `facts.headRefOid` before using the results. Verify GitHub's current merge requirements separately. Use `--pretty` for human-readable output or `--help` after `--` for the upstream flags.
+
+In Codex, invoke `$pstack:poteto-mode` and ask it to watch a specific GitHub PR. The session can follow the [Babysit playbook](./skills/poteto-mode/playbooks/babysit.md) and wait for the result. The watcher reads GitHub status, review threads, and CI. Persistent unattended runs and resuming after a closed session are separate features.
+
 ## Model and effort
 
 To select a model for independent runs, create `.codex/pstack.json` in the target Git repository. Replace `your-model-id` with an ID supported by your account and listed in `codex debug models --bundled`. Select a corresponding effort from the model's `supported_reasoning_levels`.
@@ -72,7 +88,8 @@ To remove the CLI installation, run `codex plugin remove pstack@pstack-codex`. T
 | Investigation, bug fix, evidence review, parallel local workers | Supported by the Codex CLI adapter with project-specific verification tools as needed. |
 | UI, interactive CLI, formal verification, video | Conditional on an available project harness, PTY, browser controller, or toolchain. See the [dependency list](./dependencies.json). |
 | Manual PR actions | Conditional on the connected GitHub plugin or an authenticated `gh` installation and permission for the action. |
+| GitHub PR monitoring | Supported with the prepared watcher, Bun, and authenticated `gh`. |
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
-| Managed `watch-pr`, unattended continuation and resume, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
+| Unattended continuation and resume, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
 
 The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`.

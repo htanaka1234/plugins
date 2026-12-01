@@ -1,0 +1,307 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, hostname } from 'node:os';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as wait } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { resolveStateDirectory } from './worktree.mjs';
+
+const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
+const defaultPlugin = dirname(runtimeDirectory);
+const entry = 'watch-pr-entry.mjs';
+const adapterFiles = [entry, 'watch-pr-reader.mjs'];
+const packageFiles = ['package.json', 'bun.lock', ...['cli', 'github', 'policy', 'render', 'types'].map((name) => `watch-pr/${name}.ts`)];
+const usage = `Usage:
+  node watch-pr.mjs setup [--state-dir <path>]
+  node watch-pr.mjs run [--cwd <repo>] [--state-dir <path>] -- <watch-pr flags>`;
+
+export function defaultWatchPrStateDirectory() {
+  return resolve(process.env.CODEX_HOME || join(homedir(), '.codex'), 'pstack', 'watch-pr');
+}
+
+export function bunCommand() {
+  const command = process.env.PSTACK_BUN || (process.platform === 'win32' ? 'bun.exe' : 'bun');
+  if (['.js', '.mjs', '.cjs'].includes(extname(command).toLowerCase())) {
+    return { command: process.execPath, args: [resolve(command)] };
+  }
+  return { command, args: [] };
+}
+
+function installation({ stateDir = defaultWatchPrStateDirectory(), pluginDir = defaultPlugin } = {}) {
+  const plugin = realpathSync(pluginDir);
+  const scripts = join(plugin, 'skills', 'poteto-mode', 'scripts');
+  const files = new Map(packageFiles.map((name) => [name, readFileSync(join(scripts, name))]));
+  for (const name of adapterFiles) {
+    files.set(name, readFileSync(join(plugin, 'runtime', name)));
+  }
+  const dependencies = JSON.parse(files.get('package.json')).dependencies;
+  const commander = dependencies?.commander;
+  if (!commander || Object.keys(dependencies).length !== 1 || !/^\d+\.\d+\.\d+$/.test(commander)) {
+    throw new Error('The bundled watch-pr package must pin its sole production dependency, commander.');
+  }
+  const hash = createHash('sha256').update(`watch-pr-v1/${process.platform}/${process.arch}\0`);
+  for (const [name, contents] of files) {
+    hash.update(`${name}\0${contents.length}\0`).update(contents);
+  }
+  const digest = hash.digest('hex');
+  const physicalState = resolveStateDirectory(plugin, resolve(stateDir), 'installed plugin');
+  return { stateDir: physicalState, cacheDir: join(physicalState, digest), digest, files, commander };
+}
+
+function hasCommander(directory, expectedVersion) {
+  const manifest = readFileSync(join(directory, 'node_modules', 'commander', 'package.json'), 'utf8');
+  return JSON.parse(manifest).version === expectedVersion;
+}
+
+function isReady({ cacheDir, digest, files, commander }) {
+  try {
+    return lstatSync(cacheDir).isDirectory()
+      && readFileSync(join(cacheDir, '.ready'), 'utf8') === digest
+      && [...files].every(([name, bytes]) => readFileSync(join(cacheDir, name)).equals(bytes))
+      && hasCommander(cacheDir, commander);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes(error.code) || error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+export function watchPrReadiness(options) {
+  const prepared = installation(options);
+  const ready = isReady(prepared);
+  return { ready, stateDir: prepared.stateDir, cacheDir: prepared.cacheDir,
+    reason: ready ? null : 'Run the watch-pr setup command to prepare this package version.' };
+}
+
+function release(lock, ownerName) {
+  unlinkSync(join(lock, ownerName));
+  try {
+    rmdirSync(lock);
+  } catch (error) {
+    if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) {
+      throw error;
+    }
+  }
+}
+
+function reclaimAbandonedLock(lock) {
+  try {
+    if (!lstatSync(lock).isDirectory()) {
+      throw new Error(`The watch-pr setup lock is not a directory: ${lock}`);
+    }
+    const names = readdirSync(lock);
+    if (!names.length) {
+      rmdirSync(lock);
+      return;
+    }
+    const [ownerName] = names;
+    if (names.length !== 1 || !/^owner-[a-f0-9-]+\.json$/.test(ownerName)) {
+      return;
+    }
+    const owner = JSON.parse(readFileSync(join(lock, ownerName), 'utf8'));
+    if (owner.host !== hostname() || !Number.isInteger(owner.pid) || owner.pid < 1) {
+      return;
+    }
+    try {
+      process.kill(owner.pid, 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') {
+        release(lock, ownerName);
+      }
+    }
+  } catch (error) {
+    if (!['ENOENT', 'ENOTDIR', 'ENOTEMPTY', 'EEXIST'].includes(error.code)) {
+      throw error;
+    }
+  }
+}
+
+async function acquireSetupLock(prepared) {
+  const lock = `${prepared.cacheDir}.lock`;
+  const candidate = mkdtempSync(join(prepared.stateDir, 'lock-'));
+  const ownerName = `owner-${randomUUID()}.json`;
+  writeFileSync(join(candidate, ownerName), JSON.stringify({ pid: process.pid, host: hostname() }), { mode: 0o600 });
+  const until = Date.now() + 120_000;
+  try {
+    while (Date.now() < until) {
+      try {
+        renameSync(candidate, lock);
+        return () => release(lock, ownerName);
+      } catch (error) {
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(error.code)) {
+          throw error;
+        }
+      }
+      reclaimAbandonedLock(lock);
+      await wait(150);
+    }
+    throw new Error('Another watch-pr setup is still in progress. Try setup again after it finishes.');
+  } finally {
+    try {
+      release(candidate, ownerName);
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+  }
+}
+
+function executeBun(args, cwd, env = process.env) {
+  const bun = bunCommand();
+  return new Promise((finish, reject) => {
+    const child = spawn(bun.command, [...bun.args, ...args], { cwd, env, stdio: 'inherit', windowsHide: true, detached: true });
+    let interrupted;
+    let forceStop;
+    function signalGroup(signal) {
+      try {
+        process.kill(-child.pid, signal);
+        return true;
+      } catch (error) {
+        return error.code !== 'ESRCH' && child.kill(signal);
+      }
+    }
+    function interrupt(signal, code) {
+      if (interrupted || !child.pid || child.exitCode !== null) {
+        return;
+      }
+      interrupted = code;
+      if (process.platform === 'win32') {
+        const killed = spawnSync('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
+          windowsHide: true, stdio: 'ignore', timeout: 5_000,
+        });
+        if (killed.status !== 0) {
+          child.kill();
+        }
+      } else {
+        signalGroup(signal);
+        forceStop = setTimeout(() => signalGroup('SIGKILL'), 1_500);
+      }
+    }
+    const onInterrupt = () => interrupt('SIGINT', 130);
+    const onTerminate = () => interrupt('SIGTERM', 143);
+    process.on('SIGINT', onInterrupt);
+    process.on('SIGTERM', onTerminate);
+    child.once('error', (error) => reject(new Error(`Cannot start Bun: ${error.message}`)));
+    child.once('close', async (code, signal) => {
+      process.off('SIGINT', onInterrupt);
+      process.off('SIGTERM', onTerminate);
+      if (forceStop && signalGroup(0)) {
+        await wait(1_500);
+      }
+      clearTimeout(forceStop);
+      finish(interrupted ?? code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1));
+    });
+  });
+}
+
+function removeScratch(state, scratch) {
+  const physical = realpathSync(scratch);
+  const child = relative(state, physical);
+  if (!child || isAbsolute(child) || child === '..' || child.startsWith(`..${sep}`)) {
+    throw new Error(`Cannot remove a setup directory outside the watch-pr state: ${physical}`);
+  }
+  rmSync(physical, { recursive: true, maxRetries: 2 });
+}
+
+async function setup(prepared) {
+  if (isReady(prepared)) {
+    return 0;
+  }
+  mkdirSync(prepared.stateDir, { recursive: true, mode: 0o700 });
+  const unlock = await acquireSetupLock(prepared);
+  try {
+    if (isReady(prepared)) {
+      return 0;
+    }
+    const scratch = mkdtempSync(join(prepared.stateDir, 'install-'));
+    let published = false;
+    try {
+      for (const [name, bytes] of prepared.files) {
+        const path = join(scratch, name);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, bytes);
+      }
+      const code = await executeBun(['install', '--frozen-lockfile', '--production', '--ignore-scripts', '--linker', 'hoisted'], scratch,
+        { ...process.env, BUN_INSTALL_CACHE_DIR: join(prepared.stateDir, 'bun-cache') });
+      if (code !== 0) {
+        return code;
+      }
+      if (!hasCommander(scratch, prepared.commander)) {
+        throw new Error(`Bun did not install the pinned commander version ${prepared.commander}.`);
+      }
+      writeFileSync(join(scratch, '.ready'), prepared.digest, { mode: 0o600 });
+      try {
+        renameSync(prepared.cacheDir, `${prepared.cacheDir}.invalid-${randomUUID()}`);
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          throw error;
+        }
+      }
+      renameSync(scratch, prepared.cacheDir);
+      published = true;
+      return 0;
+    } finally {
+      if (!published) {
+        removeScratch(prepared.stateDir, scratch);
+      }
+    }
+  } finally {
+    unlock();
+  }
+}
+
+async function main(argv) {
+  const [command, ...args] = argv;
+  const separator = args.indexOf('--');
+  const ownArgs = separator < 0 ? args : args.slice(0, separator);
+  if (!command || command === '--help' || ownArgs.includes('--help')) {
+    console.log(usage);
+    return 0;
+  }
+  const options = { 'state-dir': { type: 'string' } };
+  if (command === 'run') {
+    options.cwd = { type: 'string' };
+  }
+  if ((command === 'run' && separator < 0) || (command === 'setup' && separator >= 0)
+      || !['setup', 'run'].includes(command)) {
+    throw new Error(usage);
+  }
+  const { values } = parseArgs({ args: ownArgs, options });
+  const prepared = installation({ stateDir: values['state-dir'] });
+  if (command === 'setup') {
+    const code = await setup(prepared);
+    if (code === 0) {
+      console.log(`watch-pr ready: ${prepared.cacheDir}`);
+    }
+    return code;
+  }
+  if (!isReady(prepared)) {
+    throw new Error('watch-pr setup is required for this package version. Run the setup command with the same --state-dir.');
+  }
+  return executeBun(['--no-install', join(prepared.cacheDir, entry), ...args.slice(separator + 1)], resolve(values.cwd || '.'),
+    { ...process.env, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' });
+}
+
+function isEntryPoint() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes(error.code)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+if (isEntryPoint()) {
+  try {
+    process.exitCode = await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

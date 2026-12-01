@@ -63,14 +63,14 @@ function isInside(parent, path) {
   return remainder === '' || (!isAbsolute(remainder) && remainder !== '..' && !remainder.startsWith(`..${sep}`));
 }
 
-export function resolveStateDirectory(repo, directory) {
+export function resolveStateDirectory(repo, directory, protectedArea = 'target Git worktree') {
   // Also resolve an existing ancestor so a symlink cannot disguise a path inside the repository.
   let ancestor = directory;
   for (;;) {
     try {
       const physicalDirectory = join(realpathSync(ancestor), relative(ancestor, directory));
       if (isInside(repo, physicalDirectory)) {
-        throw new Error('The pstack state directory must be outside the target Git worktree.');
+        throw new Error(`The pstack state directory must be outside the ${protectedArea}.`);
       }
       return physicalDirectory;
     } catch (error) {

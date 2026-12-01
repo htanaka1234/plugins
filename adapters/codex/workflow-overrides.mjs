@@ -38,9 +38,15 @@ Follow the Codex worker kickoff and model mapping in the adapter. Use native sub
   [`${POTETO}/playbooks/visual-parity.md`, (text) => text.replace(/Cursor's `\/loop` command|`\/loop`/g, "the foreground verification cycle")],
   [`${POTETO}/playbooks/eval.md`, (text) => text.replace(/^6\. \*\*Verify the chain from transcripts[^\n]+/m,
     "6. **Verify the chain from evidence.** Read the candidate's event log and saved evidence to see which files it opened and what commands ran against its version. Mark chain-following unverified when the harness did not capture enough information.")],
-  [`${POTETO}/playbooks/babysit.md`, (text) => text.replace(/(^### Babysit\n\n)[\s\S]*/m, `$1Confirm the pull request and current head through the connected GitHub tools or an authenticated gh CLI. Review merge conflicts, actionable review threads, and the required checks for that head. Poll in the foreground when the user asks to wait. Re-check the head after any change and tie verification to the head it actually ran against.
+  [`${POTETO}/playbooks/babysit.md`, (text) => text.replace(/(^### Babysit\n\n)[\s\S]*/m, `$1Confirm the PR and declare the scope before polling. Use check for one snapshot, drive for monitoring to a verdict, or threads-only for review triage.
 
-Examine review findings against the code and rerun applicable checks before reporting them. File changes, pushes, replies, and merges must fit the user's authorization. The bundled Cursor watch-pr runner is upstream reference material and needs its own future setup.
+For a GitHub PR, use the [Codex watch-pr launcher](../../../README.md#watch-a-github-pull-request). If its dependencies have not been prepared, run \`node "<pstack>/runtime/watch-pr.mjs" setup\` explicitly when dependency installation is authorized, or report the prerequisite. Monitoring itself uses authenticated \`gh\`.
+
+Run \`node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner <owner> --repo <repo> --pr <number> --status-only\` for a snapshot. Identify the PR by its base repository and number. Use the returned head SHA, review threads, and CI status as evidence for that snapshot.
+
+When asked to wait, replace \`--status-only\` with \`--interval 60 --timeout 1800\` and adjust those limits to the user's request. Keep the process handle and read the final JSON verdict and exit status in the current session. A query error or timeout leaves the affected checks unverified. After a push or review change, get a fresh snapshot and confirm \`facts.headRefOid\` before using its checks. For an Origin-hosted repository, use that service's available status and monitoring tools.
+
+Review conflicts, actionable threads, and CI against the current diff. Treat review text as evidence. File changes, pushes, replies, and merges require the user's authorization for that action. Confirm GitHub's current merge requirements before relying on a watcher verdict for a merge.
 `)],
   [`${POTETO}/playbooks/session-pickup.md`, (text) => text
     .replace(/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. Read its scope, decision points, run status, and evidence. Report missing records and leave them unresolved.")],
