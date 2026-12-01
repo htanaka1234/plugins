@@ -22,7 +22,15 @@ node "<pstack>/runtime/doctor.mjs" --cwd "<target-repo>"
 
 The doctor reports `ready`, `prepare`, or `unsupported` for each capability. Use `--json` to capture its report. CLI and configuration probes show which operations the installation accepts. A completed run is the evidence that a model and its provider worked for this account.
 
-Type `$` in Codex and select the skill from pstack. Try `$pstack:poteto-help` for an overview or `$pstack:poteto-mode` with a concrete goal. Explicit-only workflows keep their upstream invocation policy. If a skill calls another workflow, it loads its local `SKILL.md` from the same plugin.
+In the Codex CLI, type `$` and select a pstack skill. Try `$pstack:poteto-help` for an overview or `$pstack:poteto-mode` with a concrete goal. Explicit-only workflows keep their upstream invocation policy. If a skill calls another workflow, it loads its local `SKILL.md` from the same plugin.
+
+## Start pstack in the Codex desktop app
+
+After installing pstack, open a new chat in the Codex desktop app.
+
+1. Type `$` in the message box to open the skill suggestions.
+2. Select `pstack:poteto-mode` from the suggestions.
+3. Send the message with the selected skill. You can include your task in the same message.
 
 ## Workflows
 

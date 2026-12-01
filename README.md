@@ -2,7 +2,7 @@
 
 Official Cursor plugins for popular developer tools, frameworks, and SaaS products. Each plugin is a standalone directory at the repository root with its own `.cursor-plugin/plugin.json` manifest.
 
-This fork also packages [pstack for Codex](harness/pstack/codex/README.md), with installation instructions and examples for the Codex CLI.
+This fork also packages [pstack for Codex](harness/pstack/codex/README.md), with installation instructions and workflow examples. In the Codex desktop app, open a new chat, type `$` in the message box, select `pstack:poteto-mode` from the suggestions, and send the message.
 
 ## Plugins
 
