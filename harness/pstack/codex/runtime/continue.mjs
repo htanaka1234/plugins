@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -13,14 +13,18 @@ import { addWorktree, commitAt, prepareStateDirectory, projectRoot, resolveState
 const plugin = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 const slug = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const exitCodes = { complete: 0, failed: 1, blocked: 2, limited: 3, 'needs-review': 4, interrupted: 130 };
+const defaultTimeoutSeconds = 1_800;
+const maxTimeoutSeconds = 86_400;
 const usage = `Usage:
   node continue.mjs start --plan <file.json> [--cwd <repo>] [--kind worker|review]
       [--base <ref>] [--state-dir <path>] [--max-attempts <n>] [--timeout-seconds <n>]
+      [--allow-network]
   node continue.mjs resume --run <run-directory> [--retry-incomplete]
+      [--timeout-seconds <n>] [--message-file <file.md>]
   node continue.mjs status --run <run-directory>
 
-Plans specify ordered steps with an id, taskFile, and optional skill. The deadline and
-launch budget apply to the whole run. Use Ctrl+C to stop a foreground run.`;
+Plans specify ordered steps with an id, taskFile, and optional skill. A new timeout on
+resume renews the deadline without changing the launch budget. Use Ctrl+C to stop a foreground run.`;
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const host = `${process.platform}/${process.env.WSL_DISTRO_NAME ?? ''}/${hostname()}`;
@@ -57,6 +61,33 @@ function readPlan(path) {
   });
 }
 
+function readResumeMessage(path) {
+  if (path === undefined) return undefined;
+  const message = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(resolve(path)));
+  if (!message.trim()) throw new Error('--message-file needs nonempty UTF-8 Markdown.');
+  return message;
+}
+
+function addStepMessage(directory, step, message) {
+  const digest = sha256(message);
+  if (step.messages?.some((item) => item.sha256 === digest)) return;
+  const file = `messages/${step.id}-${randomUUID()}.md`;
+  const path = join(directory, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, message, { flag: 'wx', mode: 0o600, flush: true });
+  (step.messages ??= []).push({ file, sha256: digest, addedAt: new Date().toISOString() });
+}
+
+function readStepMessages(directory, step) {
+  return (step.messages ?? []).map(({ file, sha256: digest }) => {
+    if (dirname(file) !== 'messages') throw new Error(`Saved message for step ${step.id} has an invalid path.`);
+    const path = join(directory, file);
+    const message = markdown(path);
+    if (sha256(message) !== digest) throw new Error(`Saved message for step ${step.id} has changed.`);
+    return `Supplemental user message (${path}):\n${message}`;
+  });
+}
+
 function instructionDigest(steps) {
   const paths = new Set([
     'plugin.json', 'docs/harness/codex.md', 'agents/poteto-agent.md', 'skills/poteto-mode/worker.md',
@@ -81,8 +112,10 @@ async function start(values) {
   if (!values.plan) throw new Error('start requires --plan <file.json>.');
   const kind = values.kind ?? 'worker';
   if (!['worker', 'review'].includes(kind)) throw new Error('--kind must be worker or review.');
+  const allowNetwork = values['allow-network'] ?? false;
+  if (allowNetwork && kind !== 'worker') throw new Error('--allow-network is only available for worker continuations.');
   const maxAttempts = positiveInteger(values['max-attempts'], 8, 1_000, 'max-attempts');
-  const timeoutSeconds = positiveInteger(values['timeout-seconds'], 1_800, 86_400, 'timeout-seconds');
+  const timeoutSeconds = positiveInteger(values['timeout-seconds'], defaultTimeoutSeconds, maxTimeoutSeconds, 'timeout-seconds');
   const steps = readPlan(resolve(values.plan));
   const instructionsSha256 = instructionDigest(steps);
   const repo = projectRoot(resolve(values.cwd || '.'));
@@ -96,7 +129,7 @@ async function start(values) {
   const now = Date.now();
   const state = {
     schemaVersion: 1, id: basename(directory), host, plugin, instructionsSha256, sessionHome: home,
-    kind, repo, sourceHead, base, worktree: join(directory, 'worktree'),
+    kind, allowNetwork, repo, sourceHead, base, worktree: join(directory, 'worktree'),
     requestedModel: config.model ?? null, requestedReasoningEffort: config.effort ?? null,
     startedAt: new Date(now).toISOString(), deadline: new Date(now + timeoutSeconds * 1_000).toISOString(),
     limits: { maxAttempts, timeoutSeconds }, status: 'preparing', reason: null, initialized: false,
@@ -116,6 +149,7 @@ function load(directory) {
   const state = readState(statePath(directory));
   if (state?.schemaVersion !== 1 || state.id !== basename(directory) || state.worktree !== join(directory, 'worktree')
       || !Array.isArray(state.steps) || !state.steps.length || !Array.isArray(state.attempts)
+      || (state.allowNetwork !== undefined && typeof state.allowNetwork !== 'boolean')
       || !Number.isFinite(Date.parse(state.deadline)) || !Number.isInteger(state.limits?.maxAttempts)) {
     throw new Error('The continuation record is incomplete or has an unsupported format.');
   }
@@ -255,18 +289,36 @@ async function launch(directory, state, step, context, previous, isInterrupted) 
     ? `Review the current worktree and the saved evidence from attempt ${previous.number} at ${attemptFiles(directory, previous.number).path}. Reconcile edits and verification already performed for this step before taking further action.`
     : 'Start this step from the current worktree and its existing changes.';
   const completed = state.steps.filter(({ status }) => status === 'complete').map(({ id }) => id);
-  const brief = [
+  const instructions = [
     `Continuation step: ${step.id}. ${priorContext}`,
     `Completed steps: ${completed.length ? completed.join(', ') : 'none'}. Leave their finished work in place and do not repeat those steps.`,
-    task,
-  ].join('\n\n');
+  ];
+  const messages = readStepMessages(directory, step);
+  const sessionId = previous?.sessionId ?? undefined;
   const number = state.attempts.length + 1;
   const files = attemptFiles(directory, number);
   const attempt = {
-    number, stepId: step.id, pid: null, sessionId: previous?.sessionId ?? null,
+    number, stepId: step.id, pid: null, sessionId: sessionId ?? null,
     status: 'running', startedAt: new Date().toISOString(), sandbox: context.sandbox, artifacts: files,
+    ...(step.messages?.length && { messageFiles: step.messages.map(({ file, sha256 }) => ({ file, sha256 })) }),
   };
-  const prompt = makePrompt(plugin, { ...state, skill: step.skill }, brief, { resumed: Boolean(previous || completed.length) });
+  let prompt;
+  if (sessionId) {
+    const excluded = state.snapshot?.excludedUntracked ?? [];
+    prompt = [
+      ...instructions,
+      `Continue in ${state.worktree} with the original plan and scope from this session. The fixed task is saved at ${join(directory, step.file)}.`,
+      `If the earlier workflow instructions are unavailable, consult ${join(plugin, 'skills', step.skill, 'SKILL.md')} and ${join(plugin, 'docs', 'harness', 'codex.md')} from this installation.`,
+      ...(excluded.length ? [`The review snapshot excluded these untracked paths: ${JSON.stringify(excluded)}. Report that coverage in your result.`] : []),
+      'Use any supplemental user messages as context for this step. Preserve the original execution boundaries and leave integration to the parent.',
+      'Return the required JSON with verification evidence. Report blocked or unavailable checks explicitly.',
+      `Original task:\n${task}`,
+      ...messages,
+    ].join('\n\n');
+  } else {
+    const brief = [...instructions, task, ...messages].join('\n\n');
+    prompt = makePrompt(plugin, { ...state, skill: step.skill }, brief, { resumed: Boolean(previous || completed.length) });
+  }
   mkdirSync(dirname(files.path), { recursive: true });
   mkdirSync(files.path, { recursive: true });
   state.attempts.push(attempt);
@@ -281,7 +333,7 @@ async function launch(directory, state, step, context, previous, isInterrupted) 
   }
   try {
     attempt.process = await executeCodexTurn({
-      context, prompt, artifacts: files, timeoutMs: remainingMs, sessionId: previous?.sessionId ?? undefined,
+      context, prompt, artifacts: files, timeoutMs: remainingMs, sessionId,
       onSpawn(pid) { attempt.pid = pid; save(directory, state); },
     });
     // Record the process outcome before inspecting the report so a restart
@@ -304,7 +356,7 @@ function limit(state) {
   return null;
 }
 
-async function runPlan(directory, { retryIncomplete = false } = {}) {
+async function runPlan(directory, { retryIncomplete = false, timeoutSeconds, message } = {}) {
   return withRunLock(directory, async () => {
     const state = load(directory);
     if (state.steps.every(({ status }) => status === 'complete')) {
@@ -316,13 +368,20 @@ async function runPlan(directory, { retryIncomplete = false } = {}) {
     if (state.instructionsSha256 !== instructionDigest(state.steps)) {
       throw new Error('The saved run requires its original plugin instructions.');
     }
+    if (timeoutSeconds !== undefined) {
+      state.deadline = new Date(Date.now() + timeoutSeconds * 1_000).toISOString();
+      state.limits.timeoutSeconds = timeoutSeconds;
+      save(directory, state);
+    }
     let interrupted = false;
     const interrupt = () => { interrupted = true; };
     process.env.CODEX_HOME = state.sessionHome;
     process.on('SIGINT', interrupt);
     process.on('SIGTERM', interrupt);
+    process.on('SIGHUP', interrupt);
     try {
       let context;
+      let pendingMessage = message;
       for (const step of state.steps) {
         if (step.status === 'complete') continue;
         const previous = state.attempts.findLast((attempt) => attempt.stepId === step.id);
@@ -337,6 +396,11 @@ async function runPlan(directory, { retryIncomplete = false } = {}) {
         }
 
         if (interrupted) return finish(directory, state, 'interrupted', 'Stopped before starting another step.');
+        if (pendingMessage !== undefined) {
+          addStepMessage(directory, step, pendingMessage);
+          pendingMessage = undefined;
+          save(directory, state);
+        }
         const exhausted = limit(state);
         if (exhausted) return finish(directory, state, 'limited', exhausted);
         if (previous && (previous.status === 'needs-review' || !previous.sessionId)) {
@@ -349,6 +413,7 @@ async function runPlan(directory, { retryIncomplete = false } = {}) {
             initializeWorktree(directory, state);
             context = prepareCodexSession({
               repo: state.repo, worktree: state.worktree, plugin, kind: state.kind,
+              allowNetwork: state.allowNetwork ?? false,
               selection: { model: state.requestedModel, effort: state.requestedReasoningEffort },
             });
           }
@@ -370,6 +435,7 @@ async function runPlan(directory, { retryIncomplete = false } = {}) {
     } finally {
       process.off('SIGINT', interrupt);
       process.off('SIGTERM', interrupt);
+      process.off('SIGHUP', interrupt);
     }
   });
 }
@@ -383,16 +449,24 @@ async function main([command, ...args]) {
   }
   let result;
   if (command === 'start') {
-    const { values } = parseArgs({ args, options: strings('plan', 'cwd', 'kind', 'base', 'state-dir', 'max-attempts', 'timeout-seconds') });
+    const options = { ...strings('plan', 'cwd', 'kind', 'base', 'state-dir', 'max-attempts', 'timeout-seconds'),
+      'allow-network': { type: 'boolean' } };
+    const { values } = parseArgs({ args, options });
     result = await start(values);
   } else if (command === 'resume' || command === 'status') {
-    const options = strings('run');
-    if (command === 'resume') options['retry-incomplete'] = { type: 'boolean' };
+    const options = command === 'resume'
+      ? { ...strings('run', 'message-file', 'timeout-seconds'), 'retry-incomplete': { type: 'boolean' } }
+      : strings('run');
     const { values } = parseArgs({ args, options });
     if (!values.run) throw new Error(`${command} requires --run <run-directory>.`);
     const directory = realpathSync(resolve(values.run));
+    const timeout = values['timeout-seconds'];
     result = command === 'status' ? { state: load(directory), code: 0 }
-      : await runPlan(directory, { retryIncomplete: values['retry-incomplete'] });
+      : await runPlan(directory, {
+        retryIncomplete: values['retry-incomplete'],
+        timeoutSeconds: timeout === undefined ? undefined : positiveInteger(timeout, undefined, maxTimeoutSeconds, 'timeout-seconds'),
+        message: readResumeMessage(values['message-file']),
+      });
   } else {
     throw new Error(`Unknown command ${command}. See --help.`);
   }

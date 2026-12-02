@@ -244,6 +244,7 @@ async function executeBun(args, cwd, env = process.env, watch) {
   }
   const signal = result.stopSignal ?? result.signal;
   if (result.stopped || result.code === null) {
+    if (signal === 'SIGHUP') return 129;
     return signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1;
   }
   return result.code;

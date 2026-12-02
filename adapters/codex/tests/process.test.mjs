@@ -31,6 +31,7 @@ function fixture(t) {
     const worker = spawn(process.execPath, [grandchild, heartbeat, ready], { stdio: 'ignore', windowsHide: true });
     process.on('SIGTERM', () => process.exit(0));
     process.on('SIGINT', () => process.exit(0));
+    process.on('SIGHUP', () => process.exit(0));
     worker.once('close', () => process.exit(0));
   `);
   writeFileSync(grandchild, `
@@ -38,6 +39,7 @@ function fixture(t) {
     const [heartbeat, ready] = process.argv.slice(2);
     process.on('SIGTERM', () => {});
     process.on('SIGINT', () => {});
+    process.on('SIGHUP', () => {});
     appendFileSync(heartbeat, '.');
     writeFileSync(ready, JSON.stringify({ child: process.ppid, grandchild: process.pid }));
     const timer = setInterval(() => appendFileSync(heartbeat, '.'), 20);
@@ -46,11 +48,11 @@ function fixture(t) {
   writeFileSync(monitor, `
     import { existsSync } from 'node:fs';
     import { runManagedProcess } from ${JSON.stringify(helper)};
-    const [interrupt, ...args] = process.argv.slice(2);
+    const [interrupt, signal, ...args] = process.argv.slice(2);
     const listener = setInterval(() => {
       if (existsSync(interrupt)) {
         clearInterval(listener);
-        process.emit('SIGINT');
+        process.emit(signal);
       }
     }, 20);
     try {
@@ -103,34 +105,36 @@ test('managed subprocess timeout waits for the real child and grandchild to stop
   await checkStopped(files);
 });
 
-test('managed subprocess interrupt stops a real process tree before returning', async (t) => {
-  const files = fixture(t);
-  const supervisor = spawn(process.execPath, [files.monitor, files.interrupt, ...files.args], {
-    cwd: files.directory, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+for (const signal of ['SIGINT', 'SIGHUP']) {
+  test(`managed subprocess ${signal} stops a real process tree before returning`, async (t) => {
+    const files = fixture(t);
+    const supervisor = spawn(process.execPath, [files.monitor, files.interrupt, signal, ...files.args], {
+      cwd: files.directory, stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true,
+    });
+    const chunks = [];
+    supervisor.stdout.on('data', (chunk) => chunks.push(chunk));
+    const closed = new Promise((complete, reject) => {
+      supervisor.once('error', reject);
+      supervisor.once('close', complete);
+    });
+    for (let attempt = 0; attempt < 150 && !existsSync(files.ready); attempt += 1) {
+      await wait(20);
+    }
+    assert.ok(existsSync(files.ready), 'the supervised grandchild started');
+    if (process.platform === 'win32') {
+      // Windows kill() terminates Node outright, so dispatch the console event inside the supervisor.
+      writeFileSync(files.interrupt, 'interrupt');
+    } else {
+      assert.ok(supervisor.kill(signal));
+    }
+    assert.equal(await closed, 0);
+    const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    assert.equal(result.stopped, 'interrupted');
+    assert.equal(result.stopSignal, signal);
+    assert.equal(result.stopError, undefined);
+    await checkStopped(files);
   });
-  const chunks = [];
-  supervisor.stdout.on('data', (chunk) => chunks.push(chunk));
-  const closed = new Promise((complete, reject) => {
-    supervisor.once('error', reject);
-    supervisor.once('close', complete);
-  });
-  for (let attempt = 0; attempt < 150 && !existsSync(files.ready); attempt += 1) {
-    await wait(20);
-  }
-  assert.ok(existsSync(files.ready), 'the supervised grandchild started');
-  if (process.platform === 'win32') {
-    // Windows kill() terminates Node outright, so dispatch the listener inside the running supervisor.
-    writeFileSync(files.interrupt, 'interrupt');
-  } else {
-    assert.ok(supervisor.kill('SIGINT'));
-  }
-  assert.equal(await closed, 0);
-  const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  assert.equal(result.stopped, 'interrupted');
-  assert.equal(result.stopSignal, 'SIGINT');
-  assert.equal(result.stopError, undefined);
-  await checkStopped(files);
-});
+}
 
 test('managed subprocess provides its PID synchronously before sending the prompt', async (t) => {
   const files = fixture(t);

@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from "./common.mjs";
+import { codexCommand, diagnoseSelection, readConfig, runCommand, stateDirectory, verifyExec } from "./common.mjs";
+import { independentToolOptions } from "./codex-session.mjs";
 import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
 import { commitAt, listWorktrees, projectRoot, resolveStateDirectory } from "./worktree.mjs";
 
@@ -78,10 +79,11 @@ function check({ cwd, stateDir, watchPrStateDir }) {
   });
   probe("model-config", true, () => {
     const root = projectRoot(cwd);
-    const config = readConfig(root);
-    if (!config.model && !config.effort) return "Codex defaults (no pstack override).";
-    verifySelection(codex, config, root);
-    return `${config.model ?? "Codex default"} / ${config.effort ?? "Codex default"} (catalog checked; service access is tested at execution).`;
+    return diagnoseSelection(codex, readConfig(root), root);
+  });
+  probe("mcp-isolation", true, () => {
+    independentToolOptions(codex, projectRoot(cwd));
+    return "Configured MCP servers can be disabled for independent workers and reviews.";
   });
   probe("bundle", true, () => {
     const { bundledSkills } = JSON.parse(readFileSync(join(packageRoot, "dependencies.json"), "utf8"));

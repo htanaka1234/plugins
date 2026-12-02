@@ -3,7 +3,7 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderCodex, updateCodexLock } from "../adapters/codex/generate.mjs";
+import { CODEX_GUIDE_SOURCE, renderCodex, updateCodexLock } from "../adapters/codex/generate.mjs";
 import { file, relativePath, textFile, walk } from "./lib/pstack-harness-files.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,9 +86,14 @@ for (const [skill, { usesCursorNames, wrap }] of classes) {
   if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
   if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
 }
-const adapter = textFile(join(PSTACK, ADAPTER));
-for (const [key, using] of users) {
-  if (!adapter.includes(key)) problems.push(`Claude Code adapter has no row for ${key}, used by ${using.join(", ")}`);
+const adapterGuides = [
+  ["Claude Code", textFile(join(PSTACK, ADAPTER))],
+  ["Codex", textFile(join(ROOT, CODEX_GUIDE_SOURCE))],
+];
+for (const [host, guide] of adapterGuides) {
+  for (const [key, using] of users) {
+    if (!guide.includes(key)) problems.push(`${host} adapter has no row for ${key}, used by ${using.join(", ")}`);
+  }
 }
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
@@ -181,10 +186,14 @@ const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filt
 });
 if (option === "--check") {
   for (const path of drifted.slice(0, 20)) console.log(`harness/pstack/${path}`);
+  const unexpectedRoots = existsSync(OUT)
+    ? readdirSync(OUT).filter((name) => name !== "README.md" && !trees.has(name))
+    : [];
+  for (const name of unexpectedRoots.slice(0, 20)) console.log(`Unexpected file or directory: harness/pstack/${name}`);
   if (drifted.length > 0) {
     console.log(`harness/pstack is out of date. Run \`${COMMAND}\` and commit the result.`);
-    process.exit(1);
   }
+  if (drifted.length > 0 || unexpectedRoots.length > 0) process.exit(1);
   console.log("harness/pstack is up to date.");
 } else {
   for (const path of drifted) {

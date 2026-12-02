@@ -1,6 +1,6 @@
 import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { codexCommand, runCommand, verifyExec, verifySelection } from './common.mjs';
+import { codexCommand, runCommand, validateSelection, verifyExec } from './common.mjs';
 import { runManagedProcess } from './process.mjs';
 import { gitEnvironment } from './worktree.mjs';
 
@@ -11,7 +11,7 @@ function selectedModel(selection) {
 export function verifyCodexSession(repo, selection = {}) {
   const codex = codexCommand();
   verifyExec(codex, repo);
-  verifySelection(codex, selectedModel(selection), repo);
+  validateSelection(selectedModel(selection));
   return codex;
 }
 
@@ -40,12 +40,14 @@ export function makePrompt(plugin, result, task, { resumed = false } = {}) {
   const boundary = kind === 'review'
     ? `Review only. The shell sandbox is read-only. Report only findings with evidence from commands you can run. Flag a verification as unavailable when it needs writes or unavailable tools. This checkout starts at ${sourceHead} and contains a snapshot of staged, unstaged and Git-visible untracked files. Compare to ${base} and inspect untracked files separately.`
     : workerScope;
+  const excluded = kind === 'review' ? result.snapshot?.excludedUntracked ?? [] : [];
 
   return [
     'You are an independent pstack delegate. These invocation and task boundaries apply before the packaged workflows below.',
     `Use this exact pstack installation for all skill and support file reads: ${plugin}`,
     `Restrict work to this checkout: ${worktree}`,
     boundary,
+    ...(excluded.length ? [`The review snapshot excludes these untracked nested Git repositories: ${excluded.map((path) => JSON.stringify(path)).join(', ')}. Report these exclusions to the parent.`] : []),
     'The parent owns delegation and integration. Do not launch other agents, commit, push, post, or make other external changes.',
     'Return the requested JSON. Record actual commands and output, keep verification gaps explicit, and return status "blocked" if a required step cannot be completed.',
     `\n--- TASK ---\n${task}`,
@@ -53,37 +55,58 @@ export function makePrompt(plugin, result, task, { resumed = false } = {}) {
   ].join('\n');
 }
 
-function localToolOptions(codex, cwd) {
-  const options = ['--disable', 'apps', '--disable', 'hooks', '--disable', 'plugins'];
+function enabledMcpServers(codex, cwd, options) {
   const response = runCommand(codex, [...options, 'mcp', 'list', '--json'], { cwd, env: gitEnvironment(), timeout: 15_000 });
   if (response.error || response.status !== 0) {
     throw new Error(`Cannot list configured MCP servers for the independent run. ${response.error?.message || response.stderr.trim()}`);
   }
   const servers = JSON.parse(response.stdout);
-  if (!Array.isArray(servers)) {
+  if (!Array.isArray(servers) || servers.some((server) => typeof server?.name !== 'string' || typeof server.enabled !== 'boolean')) {
     throw new Error('Codex returned an unexpected MCP server list.');
   }
-  for (const server of servers) {
-    if (server.enabled === false) {
-      continue;
-    }
-    if (server.enabled !== true || typeof server.name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(server.name)) {
-      throw new Error('Codex returned an MCP server that cannot be disabled by name.');
-    }
-    options.push('-c', `mcp_servers.${server.name}.enabled=false`);
-  }
-  return options;
+  return [...new Set(servers.filter(({ enabled }) => enabled).map(({ name }) => name))];
 }
 
-export function prepareCodexSession({ repo, worktree, plugin, kind, selection = {}, codex = verifyCodexSession(repo, selection) }) {
+export function independentToolOptions(codex, cwd) {
+  const options = ['--disable', 'apps', '--disable', 'hooks', '--disable', 'plugins'];
+  const enabled = enabledMcpServers(codex, cwd, options);
+  if (enabled.every((name) => /^[a-zA-Z0-9_-]+$/.test(name))) {
+    return [...options, ...enabled.flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`])];
+  }
+
+  // Codex splits dotted override keys before parsing TOML. Use a single table
+  // so dots remain part of the names and separate overrides cannot undo each other.
+  const entries = enabled.map((name) => `${JSON.stringify(name).replace(/\u007f/g, '\\u007F')}={enabled=false}`);
+  const withOverrides = [...options, '-c', `mcp_servers={${entries.join(',')}}`];
+  const problem = `Codex could not safely disable the enabled MCP servers ${enabled.map((name) => JSON.stringify(name)).join(', ')} for this independent run. Disable them in Codex configuration or use a CLI version that accepts the overrides.`;
+  let remaining;
+  try {
+    remaining = enabledMcpServers(codex, cwd, withOverrides);
+  } catch (error) {
+    throw new Error(problem, { cause: error });
+  }
+  if (remaining.length) {
+    throw new Error(problem);
+  }
+  return withOverrides;
+}
+
+export function prepareCodexSession({ repo, worktree, plugin, kind, selection = {}, allowNetwork = false, codex }) {
   if (!['review', 'worker'].includes(kind)) {
     throw new Error(`Unsupported Codex session kind: ${kind}.`);
   }
+  if (typeof allowNetwork !== 'boolean') {
+    throw new Error('Worker network access must be enabled with an explicit boolean opt-in.');
+  }
+  if (kind === 'review' && allowNetwork) {
+    throw new Error('Network access is supported only for workers. Reviews are read-only.');
+  }
+  codex ??= verifyCodexSession(repo, selection);
   const sandbox = kind === 'review' ? 'read-only' : 'workspace-write';
-  const toolOptions = localToolOptions(codex, worktree);
+  const toolOptions = independentToolOptions(codex, worktree);
   const prefix = [...toolOptions, '--ask-for-approval', 'never', 'exec', '--cd', worktree, '--sandbox', sandbox];
   if (kind === 'worker') {
-    prefix.push('-c', 'sandbox_workspace_write.writable_roots=[]', '-c', 'sandbox_workspace_write.network_access=false');
+    prefix.push('-c', 'sandbox_workspace_write.writable_roots=[]', '-c', `sandbox_workspace_write.network_access=${allowNetwork}`);
   }
   const modelOptions = [];
   const { model, effort } = selectedModel(selection);

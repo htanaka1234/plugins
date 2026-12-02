@@ -95,7 +95,7 @@ Close calls:
 Not in pstack:
 
 - `$pstack:deslop`, `$pstack:control-cli`, and `$pstack:control-ui` are bundled in this plugin.
-- Use `$skill-creator` when available for skill authoring. The adapter has no unattended loop.
+- Use `$skill-creator` when available for skill authoring. Use a foreground continuation for bounded local work.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 
 ## Playbooks and principles

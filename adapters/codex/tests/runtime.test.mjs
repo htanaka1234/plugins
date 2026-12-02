@@ -17,17 +17,32 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const args = process.argv.slice(2);
-if (args.includes('--help')) {
+const mcpMode = process.env.PSTACK_FIXTURE_MCP || '';
+const mcpTable = 'mcp_servers={"github.com"={enabled=false},"test_mcp"={enabled=false}}';
+if (args[0] === '--version') {
+  console.log('codex-cli fixture');
+} else if (args[0] === 'login') {
+  console.log('Fixture login active');
+} else if (args.includes('--help')) {
   console.log('--json --sandbox --cd --output-schema --output-last-message');
 } else if (args[1] === 'models') {
-  console.log(JSON.stringify({ models: [{ slug: 'fixture-model', supported_reasoning_levels: [{ effort: 'low' }] }] }));
+  assert.equal(process.env.PSTACK_FIXTURE_CATALOG, '1', 'the execution path must defer model admission to Codex');
+  assert.deepEqual(args, ['debug', 'models']);
+  console.log(JSON.stringify({ models: [{ slug: 'provider/active-model', supported_reasoning_levels: [{ effort: 'high' }] }] }));
 } else if (args.includes('mcp')) {
   assert.deepEqual(args.slice(-3), ['mcp', 'list', '--json']);
-  console.log(JSON.stringify([{ name: 'test_mcp', enabled: true }]));
+  if (mcpMode) {
+    const override = args.find((arg) => arg.startsWith('mcp_servers='));
+    if (override) assert.equal(override, mcpTable);
+    const enabled = !override || mcpMode === 'unsupported';
+    console.log(JSON.stringify([{ name: 'github.com', enabled }, { name: 'test_mcp', enabled }, { name: 'previously.disabled', enabled: false }]));
+  } else {
+    console.log(JSON.stringify([{ name: 'test_mcp', enabled: true }]));
+  }
 } else {
   const arg = (flag) => args[args.indexOf(flag) + 1];
   assert.equal(arg('--ask-for-approval'), 'never');
-  assert.ok(args.includes('mcp_servers.test_mcp.enabled=false'));
+  assert.ok(args.includes(mcpMode ? mcpTable : 'mcp_servers.test_mcp.enabled=false'));
   for (const feature of ['apps', 'hooks', 'plugins']) {
     assert.equal(args[args.indexOf(feature) - 1], '--disable');
   }
@@ -43,10 +58,19 @@ if (args.includes('--help')) {
   if (readOnly) {
     assert.ok(prompt.includes('Pinned interrogate'));
     assert.ok(prompt.includes('Git-visible untracked files'));
+    assert.ok(!args.some((arg) => arg.startsWith('sandbox_workspace_write.network_access=')));
+    if (prompt.includes('review dirty')) {
+      assert.ok(prompt.includes('excludes these untracked nested Git repositories: "別 worktree/"'));
+    }
   } else {
     assert.equal(arg('--sandbox'), 'workspace-write');
     assert.ok(args.includes('sandbox_workspace_write.writable_roots=[]'));
-    assert.ok(args.includes('sandbox_workspace_write.network_access=false'));
+    const optedIn = prompt.includes('worker B');
+    assert.ok(args.includes('sandbox_workspace_write.network_access=' + optedIn));
+    if (optedIn) {
+      assert.equal(arg('--model'), 'provider/active-model');
+      assert.ok(args.includes('model_reasoning_effort="max"'));
+    }
     assert.equal(readFileSync('既存 テキスト.txt', 'utf8').replaceAll('\\r\\n', '\\n'), 'first\\nsecond\\nthird\\n');
     const namedWorker = prompt.includes('worker B') ? 'B' : 'A';
     writeFileSync('worker-' + namedWorker + '.txt', namedWorker);
@@ -116,18 +140,18 @@ function fixture(t) {
 
   const runner = join(plugin, 'runtime', 'pstack.mjs');
   const env = { ...process.env, PSTACK_CODEX: mock };
-  function start(kind, task, more = []) {
+  function start(kind, task, more = [], extra = {}) {
     const taskPath = join(directory, `${task}.md`);
     writeFileSync(taskPath, `日本語 task: ${task}`);
     const skill = kind === 'review' ? 'interrogate' : 'poteto-mode';
     return exec(process.execPath, [runner, 'run', '--kind', kind, '--skill', skill, '--cwd', gitRoot,
       '--task-file', taskPath, '--state-dir', state, ...more], {
       cwd: directory,
-      env: { ...env, GIT_INDEX_FILE: join(gitRoot, '.git', 'index'), GIT_DIR: join(gitRoot, '.git') },
+      env: { ...env, GIT_INDEX_FILE: join(gitRoot, '.git', 'index'), GIT_DIR: join(gitRoot, '.git'), ...extra },
       windowsHide: true,
     });
   }
-  return { gitRoot, git, state, tracked, untracked, binary, start, runner, env };
+  return { gitRoot, git, state, tracked, untracked, binary, start, runner, env, plugin };
 }
 
 test('review snapshots the index, Windows-style working text, binary changes and untracked files without changing the source', async (t) => {
@@ -136,6 +160,10 @@ test('review snapshots the index, Windows-style working text, binary changes and
   const intentToAdd = '追加 予定.txt';
   writeFileSync(join(gitRoot, intentToAdd), 'intent to add\n');
   git(['add', '--intent-to-add', '--', intentToAdd]);
+  const nested = join(gitRoot, '別 worktree');
+  mkdirSync(nested);
+  git(['init', '--template='], nested);
+  writeFileSync(join(nested, 'local.txt'), 'a separate repository\n');
   const original = git(['status', '--porcelain', '-z']);
   const { stdout } = await start('review', 'review dirty');
   const result = JSON.parse(stdout);
@@ -150,6 +178,7 @@ test('review snapshots the index, Windows-style working text, binary changes and
   assert.equal(readFileSync(join(result.worktree, untracked), 'utf8'), 'untracked\n');
   assert.equal(result.snapshot.untracked[0].path, untracked);
   assert.deepEqual(result.snapshot.intendedAdds, [intentToAdd]);
+  assert.deepEqual(result.snapshot.excludedUntracked, ['別 worktree/']);
   assert.match(git(['status', '--porcelain', '-z'], result.worktree), / A 追加 予定\.txt/);
   assert.match(result.snapshot.staged, /^[a-f0-9]{64}$/);
   assert.match(result.snapshot.unstaged, /^[a-f0-9]{64}$/);
@@ -169,20 +198,47 @@ test('two concurrent workers each start from HEAD and keep changes in their own 
   const original = git(['status', '--porcelain', '-z']);
   const [a, b] = (await Promise.all([
     start('worker', 'worker A', ['--model', 'fixture-model', '--effort', 'low']),
-    start('worker', 'worker B'),
+    start('worker', 'worker B', ['--allow-network', '--model', 'provider/active-model', '--effort', 'max']),
   ])).map(({ stdout }) => JSON.parse(stdout));
   assert.equal(a.sandbox, 'workspace-write');
   assert.equal(a.requestedModel, 'fixture-model');
   assert.equal(a.requestedReasoningEffort, 'low');
-  assert.equal(b.requestedModel, null);
+  assert.equal(b.requestedModel, 'provider/active-model');
+  assert.equal(b.requestedReasoningEffort, 'max');
   assert.notEqual(a.worktree, b.worktree);
   assert.equal(readFileSync(join(a.worktree, 'worker-A.txt'), 'utf8'), 'A');
   assert.equal(readFileSync(join(b.worktree, 'worker-B.txt'), 'utf8'), 'B');
   assert.throws(() => readFileSync(join(a.worktree, 'worker-B.txt')), { code: 'ENOENT' });
   assert.throws(() => readFileSync(join(gitRoot, 'worker-A.txt')), { code: 'ENOENT' });
   assert.equal(git(['status', '--porcelain', '-z']), original);
-  await assert.rejects(start('worker', 'missing model', ['--model', 'absent-model']), /absent from this Codex/);
-  await assert.rejects(start('worker', 'effort mismatch', ['--model', 'fixture-model', '--effort', 'max']), /does not list reasoning effort/);
+  await assert.rejects(start('worker', 'no model', ['--effort', 'max']), /requires an explicit model/);
+  await assert.rejects(start('review', 'network requested', ['--allow-network']), /only available for worker runs/);
+});
+
+test('doctor checks current model metadata and reports unsafe MCP overrides before launching', async (t) => {
+  const { gitRoot, state, start, env, plugin } = fixture(t);
+  mkdirSync(join(gitRoot, '.codex'));
+  writeFileSync(join(gitRoot, '.codex', 'pstack.json'), JSON.stringify({ model: 'provider/active-model', effort: 'high' }));
+  const doctor = (mcpMode) => exec(process.execPath, [join(plugin, 'runtime', 'doctor.mjs'), '--cwd', gitRoot,
+    '--state-dir', state, '--json'], { env: { ...env, PSTACK_FIXTURE_MCP: mcpMode, PSTACK_FIXTURE_CATALOG: '1' } });
+  for (const mcpMode of ['supported', 'unsupported']) {
+    await assert.rejects(doctor(mcpMode), (error) => {
+      assert.equal(error.code, 1); // The deliberately partial fixture package fails the separate bundle check.
+      const byId = Object.fromEntries(JSON.parse(error.stdout).checks.map((check) => [check.id, check]));
+      assert.match(byId['model-config'].detail, /current Codex catalog lists this selection/);
+      const mcp = byId['mcp-isolation'];
+      assert.equal(mcp.status, mcpMode === 'supported' ? 'ready' : 'prepare');
+      if (mcpMode === 'unsupported') assert.match(mcp.detail, /could not safely disable.*github\.com/);
+      return true;
+    });
+  }
+  assert.equal(JSON.parse((await start('worker', 'dotted MCP', [], { PSTACK_FIXTURE_MCP: 'supported' })).stdout).status, 'complete');
+  await assert.rejects(start('worker', 'unsupported MCP', [], { PSTACK_FIXTURE_MCP: 'unsupported' }), (error) => {
+    const result = JSON.parse(error.stdout);
+    assert.equal(result.status, 'failed');
+    assert.match(result.error, /could not safely disable.*github\.com/);
+    return true;
+  });
 });
 
 test('a blocked report and a zero-exit process without a report remain distinguishable', async (t) => {

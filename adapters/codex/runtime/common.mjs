@@ -71,11 +71,11 @@ export function readConfig(projectRoot) {
       || Object.keys(config).some((key) => !['model', 'effort'].includes(key))) {
     throw new Error(`${path} must be a JSON object with optional model and effort keys.`);
   }
-  validateSelection(config);
+  validateSelectionShape(config);
   return config;
 }
 
-function validateSelection({ model, effort }) {
+function validateSelectionShape({ model, effort }) {
   if (model !== undefined && (typeof model !== 'string' || !/^[\w][\w./:-]*$/.test(model))) {
     throw new Error('The model must be a nonempty Codex model ID.');
   }
@@ -84,25 +84,40 @@ function validateSelection({ model, effort }) {
   }
 }
 
-export function verifySelection(codex, selection, cwd) {
-  validateSelection(selection);
+export function validateSelection(selection) {
+  validateSelectionShape(selection);
   const { model, effort } = selection;
-  if (model === undefined) {
-    if (effort !== undefined) {
-      throw new Error('Selecting a reasoning effort requires an explicit model in .codex/pstack.json or --model.');
-    }
-    return;
+  if (model === undefined && effort !== undefined) {
+    throw new Error('Selecting a reasoning effort requires an explicit model in .codex/pstack.json or --model.');
   }
+}
 
-  const catalog = runCommand(codex, ['debug', 'models', '--bundled'], { cwd, timeout: 15_000 });
-  if (catalog.error || catalog.status !== 0) {
-    throw new Error(`Cannot verify requested model ${model} with the local Codex catalog. ${catalog.error?.message || catalog.stderr.trim()}`);
+export function diagnoseSelection(codex, selection, cwd) {
+  const { model, effort } = selection;
+  validateSelection(selection);
+  if (model === undefined) {
+    return 'Codex configuration (no pstack model override).';
   }
-  const entry = JSON.parse(catalog.stdout).models?.find((item) => item.slug === model);
+  const label = `${model} / ${effort ?? 'Codex default'}`;
+  const catalog = runCommand(codex, ['debug', 'models'], { cwd, timeout: 5_000 });
+  let models;
+  if (!catalog.error && catalog.status === 0) {
+    try {
+      models = JSON.parse(catalog.stdout)?.models;
+    } catch {
+      // The catalog is advisory. The configured provider validates the selection when it runs.
+    }
+  }
+  if (!Array.isArray(models)) {
+    return `${label}. The current Codex catalog could not be read; the provider validates model and effort at execution.`;
+  }
+  const entry = models.find((item) => item?.slug === model);
   if (!entry) {
-    throw new Error(`Model ${model} is absent from this Codex CLI's bundled catalog.`);
+    return `${label}. Model absent from the current Codex catalog; the configured provider validates it at execution.`;
   }
-  if (effort !== undefined && !entry.supported_reasoning_levels?.some((level) => level.effort === effort)) {
-    throw new Error(`Codex's catalog does not list reasoning effort ${effort} for ${model}.`);
+  if (effort !== undefined && (!Array.isArray(entry.supported_reasoning_levels)
+      || !entry.supported_reasoning_levels.some((level) => level?.effort === effort))) {
+    return `${label}. The current Codex catalog does not list this effort for the model; the provider validates it at execution.`;
   }
+  return `${label}. The current Codex catalog lists this selection; service access is tested at execution.`;
 }

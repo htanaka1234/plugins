@@ -17,15 +17,17 @@ Run options:
   --cwd <path>             Target Git checkout (default: current directory)
   --base <ref>             Worker starting ref or review comparison ref (default: HEAD)
   --state-dir <path>       Run data outside the target worktree (default: CODEX_HOME/pstack/runs)
-  --model <slug>           Explicit Codex model from the local catalog
+  --model <slug>           Explicit model supported by your Codex provider
   --effort <level>         Reasoning effort for an explicit model
   --timeout-seconds <n>    Maximum Codex execution time, 1 to 86400 (default: 1800)
+  --allow-network         Allow shell network access in a worker (default: off)
 
 Results are JSON. Exit codes: 0 complete, 1 failed, 2 blocked, 130 interrupted.`;
 
 const runOptions = Object.fromEntries([
   'kind', 'skill', 'task-file', 'cwd', 'base', 'state-dir', 'model', 'effort', 'timeout-seconds',
 ].map((option) => [option, { type: 'string' }]));
+runOptions['allow-network'] = { type: 'boolean', default: false };
 
 async function run(options) {
   const kind = options.kind;
@@ -33,6 +35,8 @@ async function run(options) {
   if (!['review', 'worker'].includes(kind) || !/^[a-z0-9][a-z0-9-]*$/.test(skill || '') || !options['task-file']) {
     throw new Error('run requires --kind review|worker, --skill <slug>, and --task-file <markdown>.');
   }
+  const allowNetwork = options['allow-network'];
+  if (kind === 'review' && allowNetwork) throw new Error('--allow-network is only available for worker runs.');
   const timeoutSeconds = Number(options['timeout-seconds'] ?? 1_800);
   if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 86_400) {
     throw new Error('--timeout-seconds must be an integer from 1 to 86400.');
@@ -56,6 +60,7 @@ async function run(options) {
     taskSha256: createHash('sha256').update(task).digest('hex'),
     requestedModel: selection.model ?? null,
     requestedReasoningEffort: selection.effort ?? null,
+    networkAccessRequested: allowNetwork,
     startedAt: new Date().toISOString(),
     artifacts: {
       events: join(runDirectory, 'events.jsonl'),
@@ -66,12 +71,12 @@ async function run(options) {
   };
 
   try {
-    const prompt = makePrompt(plugin, result, task);
     addWorktree(repo, result.worktree, kind === 'review' ? sourceHead : base, join(runDirectory, 'disabled-hooks'));
     if (kind === 'review') {
       result.snapshot = snapshotReview(repo, result.worktree, sourceHead, runDirectory);
     }
-    const context = prepareCodexSession({ repo, worktree: result.worktree, plugin, kind, selection, codex });
+    const prompt = makePrompt(plugin, result, task);
+    const context = prepareCodexSession({ repo, worktree: result.worktree, plugin, kind, selection, codex, allowNetwork });
     result.sandbox = context.sandbox;
     result.process = await executeCodexTurn({ context, prompt, artifacts: result.artifacts, timeoutMs: timeoutSeconds * 1_000 });
     if (result.process.stopped) {

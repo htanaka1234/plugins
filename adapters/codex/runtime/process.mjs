@@ -66,8 +66,10 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
 
     const interrupt = () => stop('interrupted', 'SIGINT');
     const terminate = () => stop('interrupted', 'SIGTERM');
+    const hangup = () => stop('interrupted', 'SIGHUP');
     process.on('SIGINT', interrupt);
     process.on('SIGTERM', terminate);
+    process.on('SIGHUP', hangup);
     let timer;
     if (Number.isFinite(timeoutMs)) {
       const deadline = performance.now() + timeoutMs;
@@ -104,6 +106,7 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
       const stopError = await stopping;
       process.off('SIGINT', interrupt);
       process.off('SIGTERM', terminate);
+      process.off('SIGHUP', hangup);
       if (persistenceError) {
         reject(stopError ? new Error(`${persistenceError.message} ${stopError}`, { cause: persistenceError }) : persistenceError);
       } else if (abnormalExit && !stopped) {

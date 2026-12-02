@@ -54,6 +54,12 @@ To remove the plugin, run `codex plugin remove pstack@pstack-codex`. To unregist
 
 The adapter uses Git worktrees to isolate parallel writes and independent read-only sessions to review checked-out changes. It runs Codex from the target worktree and supplies the selected skill, adapter mapping, and worker instructions from this installed release. See the [upstream pstack guide](./upstream-readme.md) for the broader set of workflows.
 
+### Worker dependencies
+
+A worker starts from a fresh Git checkout. Dependencies and local files from the original worktree, such as `node_modules`, `.venv`, and `.env`, are absent. Its shell can write in the worker checkout and has network access disabled by default. If a trusted task needs to install locked dependencies, pass `--allow-network` when starting a worker run or worker continuation. Include the project's setup in the task brief and put caches and build outputs inside the worker checkout. For example, an npm project can run `npm ci --cache .npm-cache` before its test command. The launch option applies to workers and remains in effect on resume. Worker commands are subject to the host's shell and network policies.
+
+A review copies staged and unstaged changes and ordinary Git-visible untracked files. It records separate untracked Git repositories in `snapshot.excludedUntracked` and supplies the exclusions to the reviewer. Open each listed repository separately to review it.
+
 ## Watch a GitHub pull request
 
 Install Bun and [authenticate the GitHub CLI](https://cli.github.com/manual/gh_auth_login) for `github.com`. The watcher was tested with Bun 1.3.14. Run setup once for this package's watcher files. Setup installs the locked production dependency in the Codex state directory. Monitoring reads from that cache and leaves the installed plugin directory untouched.
@@ -101,7 +107,13 @@ node "<pstack>/runtime/continue.mjs" status --run "<run-dir>"
 node "<pstack>/runtime/continue.mjs" resume --run "<run-dir>"
 ```
 
-Resume uses the saved Codex session of the incomplete step and skips completed checkpoints. The defaults are eight launches and a 1,800-second deadline measured from creation. The launch count includes retries and resumed Codex sessions. The deadline includes any time spent paused. Resume on the same host, or in the same WSL distro, with the same installed package, Codex home, and worktree.
+Resume uses the saved Codex session of the incomplete step and skips completed checkpoints. The defaults are eight launches and a 1,800-second deadline measured from creation. The launch count includes retries and resumed Codex sessions. Elapsed time includes time spent paused. Use `--timeout-seconds` on `resume` to set a fresh deadline measured from that invocation. The original launch limit still applies. Resume on the same host, or in the same WSL distro, with the same installed package, Codex home, and worktree.
+
+Use `--message-file` to give the first incomplete step additional information in a UTF-8 Markdown file. The adapter saves the message with the run and includes it on retries of that step.
+
+```text
+node "<pstack>/runtime/continue.mjs" resume --run "<run-dir>" --timeout-seconds 1800 --message-file "<update.md>"
+```
 
 Inspect `run.json` and the results and logs under `attempts/` before integrating changes. If a run needs review after an ambiguous interruption, verify that the prior worker has stopped and reconcile its changes and evidence. Then `resume --run "<run-dir>" --retry-incomplete` can retry that incomplete step within the original limits. This reuses the recorded session when available and starts a fresh one when the record has no session ID.
 
@@ -111,7 +123,7 @@ The `start` and `resume` exit codes are `0` for complete, `1` for failed, `2` fo
 
 ## Model and effort
 
-To select a model for independent runs, create `.codex/pstack.json` in the target Git repository. Replace `your-model-id` with an ID supported by your account and listed in `codex debug models --bundled`. Select a corresponding effort from the model's `supported_reasoning_levels`.
+To select a model for independent runs, create `.codex/pstack.json` in the target Git repository. Replace `your-model-id` with an ID supported by your Codex provider and select an effort it supports. The adapter accepts provider-specific model IDs and Codex resolves them at execution time. Run `runtime/doctor.mjs` to check the configuration against the catalog the CLI can report.
 
 ```json
 {
@@ -126,7 +138,7 @@ Both keys are optional. Setting an effort requires an explicit model. The equiva
 
 Run `node "<pstack>/runtime/pstack.mjs" --help` for the worker interface. The runtime stores distinct worktrees and run records under `$CODEX_HOME/pstack/runs` or `~/.codex/pstack/runs` by default. `--state-dir` selects another directory outside the target checkout. The records contain worktree paths and verification evidence, which may include project content.
 
-The run times out after 1,800 seconds by default. Set `--timeout-seconds` to change the limit or interrupt the foreground process to stop. Inspect `result.json` for the outcome and `events.jsonl` for the Codex CLI evidence before integrating changes.
+The run times out after 1,800 seconds by default. Set `--timeout-seconds` to change the limit. A foreground interrupt or terminal hangup starts process-tree cleanup. Inspect `result.json` for the outcome and `events.jsonl` for the Codex CLI evidence before integrating changes.
 
 Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
 
@@ -135,6 +147,7 @@ Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list
 | Workflow | Status |
 | --- | --- |
 | Investigation, bug fix, evidence review, parallel local workers | Supported by the Codex CLI adapter with project-specific verification tools as needed. |
+| Tests that need project dependencies | Fresh workers need a project setup step. Workers can opt in to network access for dependency installation. Read-only reviews rely on available tools and can report missing verification. |
 | UI, interactive CLI, formal verification, video | Conditional on an available project harness, PTY, browser controller, or toolchain. See the [dependency list](./dependencies.json). |
 | Manual PR actions | Conditional on the connected GitHub plugin or an authenticated `gh` installation and permission for the action. |
 | GitHub PR monitoring | Supported with the prepared watcher, Bun, and authenticated `gh`. |
@@ -142,4 +155,4 @@ Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
 | Unattended scheduling, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
 
-The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs` to verify install, refresh, and removal against your local Codex CLI in an isolated home.
+The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs adapters/codex/tests/codex-cli-smoke.mjs` to verify install, refresh, removal, and session resume with a real Codex CLI. The session test uses a local response fixture in an isolated Codex home.

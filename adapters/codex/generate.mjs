@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { file, relativePath, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
-import { codexWorkflow } from "./workflow-overrides.mjs";
+import { checkCodexWorkflowSources, codexWorkflow } from "./workflow-overrides.mjs";
 
 const ADAPTER = "adapters/codex";
 const LOCK = `${ADAPTER}/upstream.lock.json`;
 const GUIDE = "docs/harness/codex.md";
+export const CODEX_GUIDE_SOURCE = `${ADAPTER}/${GUIDE}`;
 const GITHUB = "https://github.com/cursor/plugins";
 const RAW_GITHUB = "https://raw.githubusercontent.com/cursor/plugins";
 const REPOSITORY = `${GITHUB}.git`;
@@ -146,7 +147,7 @@ export function renderCodex(root) {
     "pstack/skills": "skills",
     "pstack/agents": "agents",
     "pstack/docs/guide": "docs/guide",
-    [`pstack/${GUIDE}`]: GUIDE,
+    [CODEX_GUIDE_SOURCE]: GUIDE,
     "pstack/LICENSE": "LICENSE",
     "pstack/assets/logo.png": "assets/logo.png",
     "pstack/README.md": "upstream-readme.md",
@@ -159,6 +160,7 @@ export function renderCodex(root) {
   };
   for (const [name, source] of Object.entries(dependencies(root).bundledSkills)) copies[source] = `skills/${name}`;
   for (const [source, output] of Object.entries(copies)) addCopy(root, files, destinations, source, output);
+  checkCodexWorkflowSources(files);
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
   manifest.homepage = `${GITHUB}/tree/${lock.commit}/pstack`;
@@ -168,7 +170,7 @@ export function renderCodex(root) {
   const command = new RegExp(`(?<![\\w./-])(?:/|\\$)(${skillNames.join("|")})(?![\\w./-])`, "g");
   const upstreamLink = /https:\/\/github\.com\/cursor\/plugins\/(blob|tree)\/main\//g;
   for (const [path, entry] of files) {
-    if (!path.endsWith(".md") || !entry.original || entry.original.startsWith(`${ADAPTER}/`) || path === GUIDE) continue;
+    if (!path.endsWith(".md") || !entry.original || entry.original.startsWith(`${ADAPTER}/`)) continue;
     const source = fixLinks(root, entry.original, path, entry.bytes.toString("utf8"), destinations, lock.commit);
     let text = codexWorkflow(path, replaceMetadata(path, source, files))
       .replace(command, (_, name) => `$${manifest.name}:${name}`)

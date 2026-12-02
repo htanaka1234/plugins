@@ -131,6 +131,8 @@ function copyUntracked(repo, worktree, name) {
   const source = untrackedSource(repo, name);
   const destination = join(worktree, name);
   const info = lstatSync(source);
+  // Git reports an embedded repository as one untracked directory entry.
+  if (info.isDirectory()) return null;
   mkdirSync(dirname(destination), { recursive: true });
   if (info.isSymbolicLink()) {
     const target = readlinkSync(source);
@@ -181,10 +183,16 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
     const index = name === 'staged' ? ['--index'] : [];
     gitWithoutHooks(worktree, hooks, ['apply', '--whitespace=nowarn', ...index, patchPath]);
   }
-  const untracked = before.untracked.map((path) => {
+  const untracked = [];
+  const excludedUntracked = [];
+  for (const path of before.untracked) {
     const destination = copyUntracked(repo, worktree, path);
-    return { path, sha256: hashPath(destination) };
-  });
+    if (destination === null) {
+      excludedUntracked.push(path);
+    } else {
+      untracked.push({ path, sha256: hashPath(destination) });
+    }
+  }
   if (before.intendedAdds.length) {
     gitWithoutHooks(worktree, hooks, ['--literal-pathspecs', 'add', '--intent-to-add', '--pathspec-from-file=-', '--pathspec-file-nul'],
       { input: `${before.intendedAdds.join('\0')}\0` });
@@ -193,7 +201,8 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
       || untracked.some(({ path, sha256 }) => hashPath(untrackedSource(repo, path)) !== sha256)) {
     throw new Error('The source worktree changed while creating its review snapshot. Run the review again.');
   }
-  if (commitAt(worktree, 'HEAD') !== head || !sameReviewChanges(before, reviewChanges(worktree))
+  const expected = { ...before, untracked: untracked.map(({ path }) => path) };
+  if (commitAt(worktree, 'HEAD') !== head || !sameReviewChanges(expected, reviewChanges(worktree))
       || untracked.some(({ path, sha256 }) => hashPath(untrackedSource(worktree, path)) !== sha256)) {
     throw new Error('The review snapshot does not match the source worktree. Run the review again.');
   }
@@ -202,6 +211,7 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
     unstaged: before.unstaged.length ? createHash('sha256').update(before.unstaged).digest('hex') : null,
     intendedAdds: before.intendedAdds,
     untracked,
+    excludedUntracked,
   };
 }
 

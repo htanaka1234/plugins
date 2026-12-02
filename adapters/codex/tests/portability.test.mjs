@@ -114,6 +114,27 @@ test('a divergent destination cannot be accepted as a review snapshot', (t) => {
   assert.equal(git(['status', '--porcelain', '-z']), '');
 });
 
+test('a review snapshot records and excludes embedded repositories while copying ordinary untracked files', (t) => {
+  const { git, repo, scratch } = fixture(t);
+  const nested = join(repo, 'independent repository');
+  const worktree = join(scratch, 'review worktree');
+  mkdirSync(nested);
+  git(['init', '--template='], nested);
+  writeFileSync(join(nested, 'local.txt'), 'separate work\n');
+  writeFileSync(join(repo, 'review.txt'), 'include this change\n');
+  assert.ok(git(['ls-files', '--others', '--exclude-standard', '-z']).includes('independent repository/\0'));
+  const head = commitAt(repo, 'HEAD');
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+
+  const snapshot = snapshotReview(repo, worktree, head, scratch);
+
+  assert.deepEqual(snapshot.excludedUntracked, ['independent repository/']);
+  assert.deepEqual(snapshot.untracked.map(({ path }) => path), ['review.txt']);
+  assert.equal(existsSync(join(worktree, 'independent repository')), false);
+  assert.equal(readFileSync(join(worktree, 'review.txt'), 'utf8'), 'include this change\n');
+  assert.equal(readFileSync(join(nested, 'local.txt'), 'utf8'), 'separate work\n');
+});
+
 test('doctor uses the requested Git root even inside a shell with Git overrides', (t) => {
   const { repo, scratch } = fixture(t);
   const other = join(scratch, 'ambient checkout');

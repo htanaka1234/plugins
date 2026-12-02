@@ -1,6 +1,8 @@
 name: Validate plugins
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - ".cursor-plugin/marketplace.json"
@@ -59,3 +61,6 @@ jobs:
 
       - name: Test Codex plugin install, update, and removal
         run: node --test adapters/codex/tests/plugin-lifecycle.mjs
+
+      - name: Test a Codex CLI session and resume
+        run: node --test adapters/codex/tests/codex-cli-smoke.mjs

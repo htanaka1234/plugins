@@ -1,6 +1,6 @@
 ---
 name: setup-pstack
-description: Configure which models pstack uses per role and at what reasoning budget. Detects your available models and writes an always-applied rule that overrides the skill defaults. Use for $pstack:setup-pstack, "configure pstack models", "pstack budget", or changing pstack's model choices.
+description: Run pstack diagnostics and configure the Codex model and reasoning effort for worker and continuation runs. Use for $pstack:setup-pstack, configuring pstack models, or checking which pstack features are ready.
 ---
 
 # Setup pstack

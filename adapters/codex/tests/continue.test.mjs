@@ -30,12 +30,20 @@ if (args.includes('--help')) {
   const prompt = readFileSync(0, 'utf8');
   const step = prompt.match(/Continuation step: (first|second)\./)?.[1];
   assert.ok(step, prompt);
-  assert.match(prompt, new RegExp('ORIGINAL_' + step.toUpperCase()));
   assert.equal(args.at(-1), '-');
   const resumed = args.includes('resume');
+  const originalTask = new RegExp('ORIGINAL_' + step.toUpperCase());
+  assert.match(prompt, originalTask);
+  if (resumed) {
+    assert.doesNotMatch(prompt, /--- BEGIN /);
+    assert.match(prompt, /The fixed task is saved at/);
+  } else {
+    assert.match(prompt, /--- BEGIN /);
+  }
   const id = '00000000-0000-0000-0000-00000000000' + (step === 'first' ? '1' : '2');
   if (resumed) assert.equal(args.at(-2), id);
-  appendFileSync(join(data, 'launches.jsonl'), JSON.stringify({ step, resumed, id, pid: process.pid }) + '\n');
+  const network = args.find((arg) => arg.startsWith('sandbox_workspace_write.network_access='));
+  appendFileSync(join(data, 'launches.jsonl'), JSON.stringify({ step, resumed, id, network, pid: process.pid }) + '\n');
   if (mode === 'uncertain' && !existsSync(join(data, 'first-launch-failed'))) {
     writeFileSync(join(data, 'first-launch-failed'), 'no session was recorded');
     process.exit(7);
@@ -43,7 +51,7 @@ if (args.includes('--help')) {
   event({ type: 'thread.started', thread_id: id });
   event({ type: 'turn.started' });
   if (!resumed) appendFileSync('effects.txt', step + '\n');
-  if (mode === 'pause' && step === 'second' && !resumed || mode === 'timeout') {
+  if (!resumed && (mode === 'pause' && step === 'second' || mode === 'timeout' && step === 'first')) {
     writeFileSync(join(data, 'waiting'), 'ready');
     await wait(60_000);
   }
@@ -51,7 +59,9 @@ if (args.includes('--help')) {
     writeFileSync(join(data, 'waiting'), 'ready');
     while (!existsSync(join(data, 'release'))) await wait(25);
   }
-  const report = {status:'complete', summary:'Step ' + step,
+  const knownInput = '\u78ba\u8a8d\u6e08\u307f\u306e\u8ffd\u52a0\u60c5\u5831';
+  const blocked = mode === 'blocked' && step === 'second' && !prompt.includes(knownInput);
+  const report = {status:blocked ? 'blocked' : 'complete', summary:blocked ? 'Need the confirmed input' : 'Step ' + step,
     verification:[{command:'test fixture',outcome:'passed',output:step}],findings:[]};
   event({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(report) } });
   event({ type: 'turn.completed' });
@@ -70,7 +80,7 @@ if (process.argv[1]?.endsWith('continue.mjs')) {
   const timer = setInterval(() => {
     if (existsSync(join(process.env.CONTINUATION_FIXTURE, 'interrupt'))) {
       clearInterval(timer);
-      process.emit('SIGINT');
+      process.emit(process.env.CONTINUATION_SIGNAL);
     }
   }, 15);
   timer.unref();
@@ -118,10 +128,11 @@ function fixture(t, mode) {
   const env = { ...process.env, CODEX_HOME: join(directory, 'codex home'), PSTACK_CODEX: mock,
     CONTINUATION_FIXTURE: directory, CONTINUATION_MODE: mode };
 
-  function call(args, emitSignal = false) {
+  function call(args, signal) {
     const nodeArgs = [cli, ...args];
-    if (emitSignal) nodeArgs.unshift('--import', pathToFileURL(shim).href);
-    const child = spawn(process.execPath, nodeArgs, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    if (signal) nodeArgs.unshift('--import', pathToFileURL(shim).href);
+    const child = spawn(process.execPath, nodeArgs, { cwd: repo,
+      env: { ...env, ...(signal && { CONTINUATION_SIGNAL: signal }) }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -141,7 +152,7 @@ function fixture(t, mode) {
 
   return {
     directory, repo, store, plan,
-    start: (options = [], emitSignal = false) => call(['start', '--plan', plan, '--cwd', repo, '--state-dir', store, ...options], emitSignal),
+    start: (options = [], signal) => call(['start', '--plan', plan, '--cwd', repo, '--state-dir', store, ...options], signal),
     resume: (run, ...options) => call(['resume', '--run', run, ...options]).done,
     status: (run) => call(['status', '--run', run]).done,
     runs: () => join(store, readdirSync(store).find((name) => name.startsWith('continuation-'))),
@@ -150,12 +161,12 @@ function fixture(t, mode) {
   };
 }
 
-test('a stopped plan resumes the incomplete step by session ID and skips completed checkpoints', { timeout: 45_000 }, async (t) => {
+test('after a hangup, the plan resumes by session ID and skips completed checkpoints', { timeout: 45_000 }, async (t) => {
   const f = fixture(t, 'pause');
-  const start = f.start([], process.platform === 'win32');
+  const start = f.start([], process.platform === 'win32' ? 'SIGHUP' : undefined);
   await f.waitPoint();
   if (process.platform === 'win32') writeFileSync(join(f.directory, 'interrupt'), 'stop');
-  else start.child.kill('SIGINT');
+  else start.child.kill('SIGHUP');
   const stopped = await start.done;
   assert.equal(stopped.code, 130, stopped.stderr + stopped.stdout);
   assert.equal(stopped.state.status, 'interrupted');
@@ -164,6 +175,9 @@ test('a stopped plan resumes the incomplete step by session ID and skips complet
   assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false]]);
   const run = f.runs();
   assert.equal((await f.status(run)).state.status, 'interrupted');
+  const olderState = JSON.parse(readFileSync(join(run, 'run.json'), 'utf8'));
+  delete olderState.allowNetwork;
+  writeFileSync(join(run, 'run.json'), JSON.stringify(olderState));
   writeFileSync(join(f.directory, 'second.md'), 'UNEXPECTED_REPLACEMENT');
   const resumed = await f.resume(run);
   assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout);
@@ -175,6 +189,7 @@ test('a stopped plan resumes the incomplete step by session ID and skips complet
   assert.match(readFileSync(join(f.repo, 'effects.txt'), 'utf8'), /^baseline\r?\n$/);
   assert.equal((await f.resume(run)).state.attempts.length, 3);
   assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false], ['second', true]]);
+  assert.ok(f.launches().every(({ network }) => network === 'sandbox_workspace_write.network_access=false'));
 });
 
 test('a restarted runner recovers a terminal receipt even when the checkpoint write never ran', { timeout: 45_000 }, async (t) => {
@@ -233,9 +248,9 @@ test('a step without a saved session requires explicit reconciliation before it 
   assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['first', false], ['second', false]]);
 });
 
-test('the saved deadline limits a slow run and prevents fresh launches after it expires', { timeout: 30_000 }, async (t) => {
+test('an expired deadline blocks launches until a resume explicitly renews it', { timeout: 35_000 }, async (t) => {
   const f = fixture(t, 'timeout');
-  const original = await f.start(['--timeout-seconds', '4']).done;
+  const original = await f.start(['--timeout-seconds', '4', '--max-attempts', '3']).done;
   assert.equal(original.code, 3, original.stderr + original.stdout);
   assert.equal(original.state.status, 'limited');
   const after = await f.resume(f.runs());
@@ -243,4 +258,56 @@ test('the saved deadline limits a slow run and prevents fresh launches after it 
   assert.equal(after.state.attempts.length, original.state.attempts.length);
   assert.equal(after.state.deadline, original.state.deadline);
   assert.equal(after.state.steps[1].status, 'pending');
+  const extended = await f.resume(f.runs(), '--timeout-seconds', '60');
+  assert.equal(extended.code, 0, extended.stderr + extended.stdout);
+  assert.ok(Date.parse(extended.state.deadline) > Date.parse(original.state.deadline));
+  assert.deepEqual(extended.state.limits, { maxAttempts: 3, timeoutSeconds: 60 });
+  assert.equal(extended.state.attempts[1].sessionId, firstSession);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['first', true], ['second', false]]);
+  const completed = await f.resume(f.runs(), '--timeout-seconds', '120');
+  assert.equal(completed.state.deadline, extended.state.deadline);
+  assert.equal(completed.state.attempts.length, 3);
+});
+
+test('a blocked step accepts a saved user message in its existing session and retains network consent', { timeout: 30_000 }, async (t) => {
+  const f = fixture(t, 'blocked');
+  const reviewer = await f.start(['--kind', 'review', '--allow-network']).done;
+  assert.equal(reviewer.code, 1);
+  assert.match(reviewer.stderr, /only available for worker/);
+  const blocked = await f.start(['--allow-network']).done;
+  assert.equal(blocked.code, 2, blocked.stderr + blocked.stdout);
+  assert.equal(blocked.state.allowNetwork, true);
+  const run = f.runs();
+  const changedPolicy = await f.resume(run, '--allow-network');
+  assert.equal(changedPolicy.code, 1);
+  assert.match(changedPolicy.stderr, /Unknown option/);
+
+  const source = join(f.directory, 'user response.md');
+  const message = '確認済みの追加情報\n';
+  writeFileSync(source, message);
+  const expired = { ...blocked.state, deadline: '2000-01-01T00:00:00.000Z' };
+  writeFileSync(join(run, 'run.json'), JSON.stringify(expired));
+  const saved = await f.resume(run, '--message-file', source);
+  assert.equal(saved.code, 3, saved.stderr + saved.stdout);
+  assert.equal(saved.state.attempts.length, 2);
+  assert.equal(saved.state.steps[1].messages.length, 1);
+  const repeated = await f.resume(run, '--message-file', source);
+  assert.deepEqual(repeated.state.steps[1].messages, saved.state.steps[1].messages);
+  writeFileSync(source, 'updated outside the saved run');
+
+  const resumed = await f.resume(run, '--timeout-seconds', '60');
+  assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout);
+  assert.equal(resumed.state.steps[0].completedBy, 1);
+  assert.equal(resumed.state.steps[0].messages, undefined);
+  const second = resumed.state.steps[1];
+  assert.equal(readFileSync(join(run, second.file), 'utf8'), 'ORIGINAL_SECOND');
+  const [evidence] = second.messages;
+  assert.deepEqual(resumed.state.attempts[2].messageFiles, [{ file: evidence.file, sha256: evidence.sha256 }]);
+  assert.equal(readFileSync(join(run, evidence.file), 'utf8'), message);
+  assert.equal(resumed.state.attempts[2].sessionId, secondSession);
+  assert.deepEqual(f.launches().map(({ step, resumed, network }) => [step, resumed, network]), [
+    ['first', false, 'sandbox_workspace_write.network_access=true'],
+    ['second', false, 'sandbox_workspace_write.network_access=true'],
+    ['second', true, 'sandbox_workspace_write.network_access=true'],
+  ]);
 });

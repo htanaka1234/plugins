@@ -29,13 +29,13 @@ For worktree isolation, copy the brief to a UTF-8 Markdown file and run:
 node <pstack>/runtime/pstack.mjs run --kind review|worker --cwd <repo> --skill <name> --task-file <brief.md>
 ```
 
-Replace the placeholders and quote paths in the shell. Use `--kind review` to review the branch with its staged, unstaged, and unignored untracked changes, and `--kind worker` for a clean, writable worktree at the chosen commit. Include the merge base via `--base` when reviewing a branch against its target branch. Wait for each result and inspect its recorded base, worktree, status, and evidence before preparing the next phase. The parent owns rerunning findings and integrating patches. Run built-ins that need to write build output in a separate writable verification worktree if necessary.
+Replace the placeholders and quote paths in the shell. Use `--kind review` to review staged, unstaged, and ordinary untracked changes, and `--kind worker` for a clean, writable worktree at the chosen commit. Include the merge base via `--base` when reviewing a branch against its target branch. Wait for each result and inspect its recorded base, worktree, status, evidence, and any excluded nested repositories. The parent owns rerunning findings and integrating patches. See [worker dependency setup](../../README.md#worker-dependencies) for tests that need installed dependencies or writable build output.
 
 The exit status, session completion, and reported verification answer different questions. For each claimed behavior, capture the command, observed output or artifact, and the commit or diff it ran against. Verify a fix with the same command before and after the change. A check that could not run remains unverified. For display checks, follow the project's verification procedure using the test harness, browser controller, or PTY currently available. The availability of a tool must come from the current session or actual discovery. Return discovered limitations in the result.
 
 ## Continuation
 
-For bounded local work with verifiable serial steps, follow the [resumable-plan commands](../../README.md#run-a-resumable-local-plan). Use a single review or worker sandbox for the plan. Give each step one objective and record the exact evidence required to finish it. Wait for the foreground process and report the run directory, checkpoints, and outstanding work. After an explicit stop, wait for the process tree to stop before declaring the run paused. On pickup, inspect the recorded status before requesting resume. Use the saved worktree and Codex session, and preserve prior evidence when a process or session cannot be recovered.
+For bounded local work with verifiable serial steps, follow the [resumable-plan commands](../../README.md#run-a-resumable-local-plan). Use a single review or worker sandbox for the plan. Give each step one objective and record the exact evidence required to finish it. Wait for the foreground process and report the run directory, checkpoints, and outstanding work. After an explicit stop, wait for the process tree to stop before declaring the run paused. On pickup, inspect the recorded status before requesting resume. Use `--message-file` to supply new information for the incomplete step and `--timeout-seconds` to renew its run deadline when needed. Use the saved worktree and Codex session, and preserve prior evidence when a process or session cannot be recovered.
 
 ## Models and setup
 
@@ -60,7 +60,8 @@ For `setup-pstack`, run `node <pstack>/runtime/doctor.mjs` and use the project's
 | `control-cli` | On native Windows use the project's ConPTY harness or a Codex shell session with `tty: true` and controllable stdin when available. On WSL use a PTY or `tmux` inside the distro and run the target there with Linux paths. Run `node "<pstack>/runtime/tty-probe.mjs"` in that session and confirm the `PTY_INPUT` round trip, then verify the actual target. |
 | `control-ui` | Prefer the project's browser or Electron harness. Use a supported Codex browser or Playwright controller when available. Native Windows UI needs a separate driver. |
 | Built-in PR tool | For an authorized PR task, use the connected GitHub plugin if it supports the operation, or an authenticated `gh` CLI. Opening, posting, or merging requires user authorization. |
-| `watch-pr` | For GitHub, use `node <pstack>/runtime/watch-pr.mjs`. Prepare it explicitly with `setup`, then start `run --cwd <checkout> --` followed by the watcher flags. See the [Babysit playbook](../../skills/poteto-mode/playbooks/babysit.md) for status and polling. |
+| `watch-pr` | For GitHub, use `node <pstack>/runtime/watch-pr.mjs`. Prepare it explicitly with `setup`, then start `run --cwd <checkout> --` followed by the watcher flags. See the [GitHub watcher guide](../../README.md#watch-a-github-pull-request) for status and polling. |
+| Cursor's `/loop` | Use a foreground [resumable local plan](../../README.md#run-a-resumable-local-plan) for bounded work, or the GitHub watcher for PR status. |
 
 ## Cursor-only features
 
