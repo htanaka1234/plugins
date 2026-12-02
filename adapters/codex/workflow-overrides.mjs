@@ -98,7 +98,8 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
   ["skills/poteto-help/SKILL.md", (text) => text
     .replace(", and mention once that a Custom Mode keeps it on", "")
     .replace(/^- No `~\/\.cursor\/rules\/pstack-models\.mdc`[^\n]+\n/m, "- Without a `.codex/pstack.json` override, independent runs use the Codex configuration default.\n")
-    .replace(/## Get set up\n[\s\S]*?(?=## Pick a skill)/, "## Get set up\n\nFollow the [Codex package README](../../README.md) to install pstack. Run `$setup-pstack` for diagnostics and model settings. In the CLI, type `$` and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$poteto-mode` if you want to use the workflow.\n\n")
+    .replace(/## Get set up\n[\s\S]*?(?=## Pick a skill)/, () =>
+      "## Get set up\n\nFollow the [Codex package README](../../README.md) to install pstack. Run `$setup-pstack` for diagnostics and model settings. In the CLI, type `$` and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$poteto-mode` if you want to use the workflow.\n\n")
     .replace("- `/deslop`, `control-cli`, and `control-ui` ship in the `cursor-team-kit` plugin.", "- `$deslop`, `$control-cli`, and `$control-ui` are bundled in this plugin.")
     .replace("- `/loop` and `/create-skill` are Cursor built-ins.", "- Use `$skill-creator` when available for skill authoring. The adapter has no unattended loop.")
     .replace(/^\| The mode stopped applying[^\n]+/m, "| The workflow stopped applying | Select `$poteto-mode` at the start of the task. |")

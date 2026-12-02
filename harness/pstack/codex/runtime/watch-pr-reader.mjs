@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ChecksUnavailable, GhGitHubReader, WatcherQueryError, parsePullRequest } from './watch-pr/github.ts';
+import { readBeforeWatchDeadline, remainingWatchTime, watchDeadline } from './watch-pr-deadline.mjs';
 
 const exec = promisify(execFile);
 const fields = [
@@ -19,6 +20,7 @@ query PstackPullRequestSnapshot($owner: String!, $repo: String!, $pr: Int!) {
 }`;
 
 async function readPullRequest(context) {
+  const deadline = watchDeadline();
   let stdout;
   try {
     ({ stdout } = await exec('gh', ['api', 'graphql',
@@ -26,15 +28,17 @@ async function readPullRequest(context) {
       '-f', `owner=${context.owner}`,
       '-f', `repo=${context.repo}`,
       '-F', `pr=${context.number}`], {
-      encoding: 'utf8', timeout: 15_000, windowsHide: true,
+      encoding: 'utf8', timeout: Number.isFinite(deadline) ? 0 : 15_000, windowsHide: true,
     }));
   } catch (error) {
+    remainingWatchTime();
     const detail = error.stderr?.trim().split(/\r?\n/, 1)[0]?.slice(0, 240);
     throw new WatcherQueryError({ kind: 'command-exit', retryable: true,
       code: Number.isInteger(error.code) ? error.code : -1,
       detail: detail || (error.killed ? 'The GitHub PR snapshot timed out.' : `gh api graphql could not run (${error.code ?? 'unknown error'}).`),
     });
   }
+  remainingWatchTime();
   let response;
   try {
     response = JSON.parse(stdout);
@@ -56,19 +60,19 @@ export class VerifiedGitHubReader {
   }
 
   originRepo() {
-    return this.delegate.originRepo();
+    return readBeforeWatchDeadline(() => this.delegate.originRepo());
   }
 
   currentPr(pr) {
-    return this.delegate.currentPr(pr);
+    return readBeforeWatchDeadline(() => this.delegate.currentPr(pr));
   }
 
   openPullRequests(repository) {
-    return this.delegate.openPullRequests(repository);
+    return readBeforeWatchDeadline(() => this.delegate.openPullRequests(repository));
   }
 
   async pullRequest(context) {
-    const observed = await this.readFacts(context);
+    const observed = await readBeforeWatchDeadline(() => this.readFacts(context));
     if (observed.state === 'OPEN' && (!observed.headRefOid || !observed.baseRefOid)) {
       throw new ChecksUnavailable(`GitHub did not report the head and base commits of PR #${context.number}.`);
     }
@@ -78,12 +82,12 @@ export class VerifiedGitHubReader {
   }
 
   reviewThreadPage(context, after) {
-    return this.delegate.reviewThreadPage(context, after);
+    return readBeforeWatchDeadline(() => this.delegate.reviewThreadPage(context, after));
   }
 
   async #confirm(context) {
     const observed = this.#observed.get(context);
-    const current = await this.readFacts(context);
+    const current = await readBeforeWatchDeadline(() => this.readFacts(context));
     if (!observed || fields.some((key) => current[key] !== observed[key])) {
       throw new ChecksUnavailable(`PR #${context.number} changed while reading its review or checks; take a fresh snapshot.`);
     }
@@ -91,7 +95,7 @@ export class VerifiedGitHubReader {
   }
 
   async checksFastPath(context) {
-    const result = await this.delegate.checksFastPath(context);
+    const result = await readBeforeWatchDeadline(() => this.delegate.checksFastPath(context));
     // If the fast path cannot supply data, the first fallback page verifies it.
     if (result.kind === 'checks' && result.checks.length > 0) {
       await this.#confirm(context);
@@ -100,13 +104,13 @@ export class VerifiedGitHubReader {
   }
 
   async checkRollupPage(context, after) {
-    const result = await this.delegate.checkRollupPage(context, after);
+    const result = await readBeforeWatchDeadline(() => this.delegate.checkRollupPage(context, after));
     await this.#confirm(context);
     return result;
   }
 
   async commitRollups(context) {
-    const result = await this.delegate.commitRollups(context);
+    const result = await readBeforeWatchDeadline(() => this.delegate.commitRollups(context));
     const observed = await this.#confirm(context);
     if (!result.some(({ oid }) => oid === observed.headRefOid)) {
       throw new ChecksUnavailable(`GitHub has not reported commit history for PR #${context.number} at ${observed.headRefOid}.`);

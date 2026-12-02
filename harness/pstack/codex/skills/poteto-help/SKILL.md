@@ -38,41 +38,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 
 ## Get set up
 
-Follow the [Codex package README](../../README.md) to install pstack. Run `$pstack:setup-pstack` for diagnostics and model settings. In the CLI, type `---
-name: poteto-help
-description: Guides users through pstack setup, $pstack:poteto-mode, and picking the skill, playbook, or principle for a task. Type $pstack:poteto-help with a question.
----
-
-# Poteto help
-
-Answer the user's question about pstack, hand them a prompt they can send, and link the file the answer came from. For a help question, don't start the work. The user asked how, and a pstack run spends real tokens, so let them send the prompt.
-
-A message that asks for work, such as "use pstack to fix this bug", is not a help question. Read [`poteto-mode`](../poteto-mode/SKILL.md), do the work under it.
-
-This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. The links here point into the installed plugin, which the user may not be able to open, so give the user the file's public copy: `https://github.com/cursor/plugins/blob/43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9/pstack/` followed by its path.
-
-## Find out what they need
-
-Infer the need from the message and the conversation. A named situation, such as "which skill reviews a PR?", goes straight to its section. If the need is still unclear, ask one multiple-choice question with these options, then answer only the section they pick:
-
-- Get set up
-- Start a task with `$pstack:poteto-mode`
-- Pick a skill for a situation
-- Fix a run that went wrong
-- Make pstack my own
-
-Check the state that changes the answer, and mention it only when it does:
-
-- Without a `.codex/pstack.json` override, independent runs use the Codex configuration default.
-- No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `$pstack:create-verification-skill` when the question is about proving a change works.
-- No formal verification skill in the project means no property is checked past what tests reach. Mention `$pstack:create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `$pstack:maintain-formal-verification-skill` if the question touches that code.
-
-When the model rule is missing and it matters, ask whether the user wants to pick a model for each role and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
-
-- Now: give them `$pstack:setup-pstack` to type, and answer their question too.
-- Later: answer their question, and add one line saying every role keeps its default model until they run `$pstack:setup-pstack`.
-
- and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$pstack:poteto-mode` if you want to use the workflow.
+Follow the [Codex package README](../../README.md) to install pstack. Run `$pstack:setup-pstack` for diagnostics and model settings. In the CLI, type `$` and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$pstack:poteto-mode` if you want to use the workflow.
 
 ## Pick a skill
 

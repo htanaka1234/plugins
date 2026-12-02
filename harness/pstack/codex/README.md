@@ -68,6 +68,8 @@ Name the PR's base repository explicitly, especially when the checkout is a fork
 
 The watcher emits newline-delimited JSON by default. `--status-only` returns one `STATUS` snapshot with the PR head SHA, review threads, and checks. A monitoring run polls pending checks and ends on a watcher verdict such as `READY`, `BLOCKER`, or `TIMEOUT`. Check the final verdict and exit status together. If GitHub exposes no check data for an open PR, the watcher reports a query blocker. After a push or review change, request a fresh status and confirm `facts.headRefOid` before using the results. Verify GitHub's current merge requirements separately. Use `--pretty` for human-readable output or `--help` after `--` for the upstream flags.
 
+`--timeout` covers the polling wait and in-flight GitHub queries. At the deadline the watcher starts stopping its processes and reports `TIMEOUT` with exit code `5`. Allow time for process cleanup after the deadline.
+
 In Codex, invoke `$pstack:poteto-mode` and ask it to watch a specific GitHub PR. The session can follow the [Babysit playbook](./skills/poteto-mode/playbooks/babysit.md) and wait for the result. The watcher reads GitHub status, review threads, and CI. Persistent unattended runs and resuming after a closed session are separate features.
 
 ## Run a resumable local plan

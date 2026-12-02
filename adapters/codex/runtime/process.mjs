@@ -68,7 +68,19 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
     const terminate = () => stop('interrupted', 'SIGTERM');
     process.on('SIGINT', interrupt);
     process.on('SIGTERM', terminate);
-    const timer = timeoutMs === undefined ? undefined : setTimeout(() => stop('timeout', 'SIGTERM'), timeoutMs);
+    let timer;
+    if (Number.isFinite(timeoutMs)) {
+      const deadline = performance.now() + timeoutMs;
+      function schedule() {
+        const remaining = deadline - performance.now();
+        if (remaining <= 0) {
+          stop('timeout', 'SIGTERM');
+        } else {
+          timer = setTimeout(schedule, Math.min(Math.ceil(remaining), 2_147_483_647));
+        }
+      }
+      schedule();
+    }
     child.once('error', (error) => { abnormalExit = error; });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
@@ -76,7 +88,7 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
     });
     if (child.pid) {
       try {
-        onSpawn?.(child.pid);
+        onSpawn?.(child.pid, child);
       } catch (error) {
         persistenceError = error instanceof Error ? error : new Error(String(error));
         stop('spawn-callback-failed', 'SIGTERM');

@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { runManagedProcess } from './process.mjs';
+import { deadlineEnvironment, deadlineExit, watchNow, watchTiming } from './watch-pr-deadline.mjs';
 import { resolveStateDirectory } from './worktree.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const defaultPlugin = dirname(runtimeDirectory);
 const entry = 'watch-pr-entry.mjs';
-const adapterFiles = [entry, 'watch-pr-reader.mjs'];
+const adapterFiles = [entry, 'watch-pr-reader.mjs', 'watch-pr-deadline.mjs'];
 const packageFiles = ['package.json', 'bun.lock', ...['cli', 'github', 'policy', 'render', 'types'].map((name) => `watch-pr/${name}.ts`)];
 const usage = `Usage:
   node watch-pr.mjs setup [--state-dir <path>]
@@ -150,15 +151,96 @@ async function acquireSetupLock(prepared) {
   }
 }
 
-async function executeBun(args, cwd, env = process.env) {
+function watchOutput({ deadline, pretty, mode }) {
+  let buffered = '';
+  let terminal;
+  let sequence = 0;
+  function forward(line, newline) {
+    let event;
+    let output = `${line}${newline}`;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      process.stdout.write(output);
+      return;
+    }
+    if (event?.verdict && typeof event.text === 'string') {
+      output = event.text;
+      event = event.verdict;
+    }
+    if (watchNow() >= deadline) {
+      return;
+    }
+    if (event?.terminal) {
+      terminal = output;
+    } else {
+      if (Number.isInteger(event?.sequence)) {
+        sequence = Math.max(sequence, event.sequence);
+      }
+      process.stdout.write(output);
+    }
+  }
+  return {
+    attach(_pid, child) {
+      child.stdout.setEncoding('utf8').on('data', (chunk) => {
+        const lines = `${buffered}${chunk}`.split('\n');
+        buffered = lines.pop();
+        for (const line of lines) {
+          forward(line, '\n');
+        }
+      });
+    },
+    finish(result) {
+      if (buffered) {
+        forward(buffered, '');
+      }
+      if (result.stopped === 'timeout' || result.code === deadlineExit
+          || (result.stopped !== 'interrupted' && watchNow() >= deadline)) {
+        if (pretty) {
+          process.stdout.write('TIMEOUT: GitHub status remained unavailable\n');
+        } else {
+          const verdict = {
+            schemaVersion: 1, sequence: sequence + 1, observedAt: new Date().toISOString(), mode,
+            kind: 'TIMEOUT', terminal: true, exitCode: 5,
+            reason: { kind: 'status-unavailable', failure: {
+              kind: 'command-exit', retryable: true, code: -1,
+              detail: 'The watch-pr deadline expired before GitHub status could be confirmed.',
+            } },
+          };
+          process.stdout.write(`${JSON.stringify(verdict)}\n`);
+        }
+        return 5;
+      }
+      if (terminal && !result.stopped) {
+        process.stdout.write(terminal);
+      }
+      return undefined;
+    },
+  };
+}
+
+async function executeBun(args, cwd, env = process.env, watch) {
+  const output = watch && watchOutput(watch);
+  if (watch && watchNow() >= watch.deadline) {
+    return output.finish({ stopped: 'timeout' });
+  }
   let result;
   try {
-    result = await runManagedProcess(bunCommand(), args, { cwd, env, stdio: 'inherit' });
+    result = await runManagedProcess(bunCommand(), args, {
+      cwd, env,
+      stdio: output ? ['inherit', 'pipe', 'inherit'] : 'inherit',
+      timeoutMs: watch && Math.max(0, watch.deadline - watchNow()),
+      onSpawn: output?.attach,
+    });
   } catch (error) {
     throw new Error(`Cannot start Bun: ${error.message}`);
   }
   if (result.stopError) {
     console.error(result.stopError);
+  }
+  const outputStatus = output?.finish(result);
+  if (outputStatus !== undefined) {
+    return outputStatus;
   }
   const signal = result.stopSignal ?? result.signal;
   if (result.stopped || result.code === null) {
@@ -224,6 +306,7 @@ async function setup(prepared) {
 }
 
 async function main(argv) {
+  const startedAt = watchNow();
   const [command, ...args] = argv;
   const separator = args.indexOf('--');
   const ownArgs = separator < 0 ? args : args.slice(0, separator);
@@ -251,8 +334,12 @@ async function main(argv) {
   if (!isReady(prepared)) {
     throw new Error('watch-pr setup is required for this package version. Run the setup command with the same --state-dir.');
   }
-  return executeBun(['--no-install', join(prepared.cacheDir, entry), ...args.slice(separator + 1)], resolve(values.cwd || '.'),
-    { ...process.env, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' });
+  const watchArgs = args.slice(separator + 1);
+  const { timeoutMs, mode, pretty } = watchTiming(watchArgs);
+  const deadline = timeoutMs > 0 ? startedAt + timeoutMs : Infinity;
+  const watch = Number.isFinite(deadline) ? { deadline, mode, pretty } : undefined;
+  return executeBun(['--no-install', join(prepared.cacheDir, entry), ...watchArgs], resolve(values.cwd || '.'),
+    { ...process.env, ...deadlineEnvironment(deadline), GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' }, watch);
 }
 
 function isEntryPoint() {

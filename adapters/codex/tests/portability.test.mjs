@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -34,6 +34,14 @@ function fixture(t) {
   return { git, message, repo, scratch };
 }
 
+function configureIndexHook(git, scratch, commands) {
+  const hooks = join(scratch, 'configured hooks');
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, 'post-index-change'), `#!/bin/sh\n${commands}\n`, { mode: 0o755 });
+  git(['config', 'core.hooksPath', hooks]);
+  return hooks;
+}
+
 test('a worktree review preserves CRLF working bytes and the LF-normalized Git index', (t) => {
   const { git, message, repo, scratch } = fixture(t);
   const staged = 'top\r\nstaged\r\nbottom\r\n';
@@ -50,6 +58,60 @@ test('a worktree review preserves CRLF working bytes and the LF-normalized Git i
   assert.equal(git(['show', `:${message}`], worktree), staged.replaceAll('\r\n', '\n'));
   assert.equal(git(['status', '--porcelain', '-z'], worktree), git(['status', '--porcelain', '-z']));
   assert.ok(listWorktrees(repo).some((entry) => entry.detached && realpathSync(entry.worktree) === realpathSync(worktree)));
+});
+
+for (const kind of ['staged', 'intent-to-add']) {
+  test(`a review snapshot suppresses post-index-change hooks while copying ${kind} changes`, (t) => {
+    const { git, message, repo, scratch } = fixture(t);
+    const file = kind === 'staged' ? message : 'new review file.txt';
+    const contents = 'review contents\r\n';
+    const marker = 'hook-ran';
+    const worktree = join(scratch, 'review worktree');
+    writeFileSync(join(repo, file), contents);
+    git(['add', ...(kind === 'intent-to-add' ? ['--intent-to-add'] : []), '--', file]);
+    const hooks = configureIndexHook(git, scratch, `printf 'hook generated\\n' > '${file}'\nprintf 'called\\n' > '${marker}'`);
+    const head = commitAt(repo, 'HEAD');
+    addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+    snapshotReview(repo, worktree, head, scratch);
+
+    assert.equal(existsSync(join(worktree, marker)), false);
+    assert.equal(existsSync(join(repo, marker)), false);
+    assert.equal(readFileSync(join(worktree, file), 'utf8'), contents);
+    assert.equal(readFileSync(join(repo, file), 'utf8'), contents);
+    assert.equal(git(['status', '--porcelain', '-z'], worktree), git(['status', '--porcelain', '-z']));
+    assert.equal(git(['config', 'core.hooksPath']).trim(), hooks);
+  });
+}
+
+test('a review snapshot leaves both indexes untouched when tracked content only changed timestamps', (t) => {
+  const { git, message, repo, scratch } = fixture(t);
+  const worktree = join(scratch, 'review worktree');
+  const head = commitAt(repo, 'HEAD');
+  configureIndexHook(git, scratch, "printf 'called\\n' > hook-ran");
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+  const touched = new Date('2020-01-01T00:00:00Z');
+  const indexes = [repo, worktree].map((cwd) => {
+    utimesSync(join(cwd, message), touched, touched);
+    return git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], cwd).trim();
+  });
+  const indexContents = indexes.map((path) => readFileSync(path));
+
+  snapshotReview(repo, worktree, head, scratch);
+
+  assert.equal(existsSync(join(repo, 'hook-ran')), false);
+  assert.equal(existsSync(join(worktree, 'hook-ran')), false);
+  assert.deepEqual(indexes.map((path) => readFileSync(path)), indexContents);
+});
+
+test('a divergent destination cannot be accepted as a review snapshot', (t) => {
+  const { git, message, repo, scratch } = fixture(t);
+  const worktree = join(scratch, 'review worktree');
+  const head = commitAt(repo, 'HEAD');
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+  writeFileSync(join(worktree, message), 'unexpected worktree edit\r\n');
+
+  assert.throws(() => snapshotReview(repo, worktree, head, scratch), /does not match the source worktree/);
+  assert.equal(git(['status', '--porcelain', '-z']), '');
 });
 
 test('doctor uses the requested Git root even inside a shell with Git overrides', (t) => {

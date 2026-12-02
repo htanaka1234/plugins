@@ -88,23 +88,35 @@ export function prepareStateDirectory(repo, directory) {
   return realpathSync(physicalDirectory);
 }
 
+function gitWithoutHooks(cwd, hooks, args, options) {
+  return git(cwd, ['-c', `core.hooksPath=${hooks}`, ...args], options);
+}
+
 export function addWorktree(repo, path, head, hooks) {
   mkdirSync(hooks);
-  git(repo, ['-c', `core.hooksPath=${hooks}`, 'worktree', 'add', '--detach', path, head]);
+  gitWithoutHooks(repo, hooks, ['worktree', 'add', '--detach', path, head]);
   if (projectRoot(path) !== realpathSync(path)) {
     throw new Error('The new checkout does not resolve to its own Git worktree. Check the repository Git configuration.');
   }
 }
 
 function reviewChanges(repo) {
-  const diff = ['diff', '--binary', '--full-index', '--unified=3', '--no-color', '--no-ext-diff', '--no-textconv',
+  // A stat-only change can otherwise make git diff refresh the index and run hooks.
+  const diff = ['-c', 'diff.autoRefreshIndex=false', 'diff'];
+  const patch = [...diff, '--binary', '--full-index', '--unified=3', '--no-color', '--no-ext-diff', '--no-textconv',
     '--src-prefix=a/', '--dst-prefix=b/', '--ignore-submodules=none', '--submodule=short'];
-  const staged = git(repo, [...diff, '--cached', 'HEAD', '--'], { encoding: 'buffer' });
-  const unstaged = git(repo, [...diff, '--'], { encoding: 'buffer' });
+  const staged = git(repo, [...patch, '--cached', 'HEAD', '--'], { encoding: 'buffer' });
+  const unstaged = git(repo, [...patch, '--'], { encoding: 'buffer' });
   const untracked = git(repo, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
-  const intendedAdds = git(repo, ['diff', '--no-renames', '--name-only', '--diff-filter=A', '-z', '--'])
+  const intendedAdds = git(repo, [...diff, '--no-renames', '--name-only', '--diff-filter=A', '-z', '--'])
     .split('\0').filter(Boolean);
   return { staged, unstaged, untracked, intendedAdds };
+}
+
+function sameReviewChanges(left, right) {
+  return left.staged.equals(right.staged) && left.unstaged.equals(right.unstaged)
+    && JSON.stringify(left.untracked) === JSON.stringify(right.untracked)
+    && JSON.stringify(left.intendedAdds) === JSON.stringify(right.intendedAdds);
 }
 
 function untrackedSource(repo, name) {
@@ -158,6 +170,8 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
   if ([before.staged, before.unstaged].some((patch) => /(?:^|\n)(?:index [^\n]* 160000|(?:new file mode|deleted file mode) 160000|[-+]Subproject commit )/.test(patch.toString()))) {
     throw new Error('The review diff contains changed submodules. Review the submodule worktrees separately.');
   }
+  const hooks = join(runDirectory, 'disabled-hooks');
+  mkdirSync(hooks, { recursive: true });
   for (const [name, patch] of [['staged', before.staged], ['unstaged', before.unstaged]]) {
     if (!patch.length) {
       continue;
@@ -165,22 +179,23 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
     const patchPath = join(runDirectory, `${name}.patch`);
     writeFileSync(patchPath, patch, { mode: 0o600 });
     const index = name === 'staged' ? ['--index'] : [];
-    git(worktree, ['apply', '--whitespace=nowarn', ...index, patchPath]);
+    gitWithoutHooks(worktree, hooks, ['apply', '--whitespace=nowarn', ...index, patchPath]);
   }
   const untracked = before.untracked.map((path) => {
     const destination = copyUntracked(repo, worktree, path);
     return { path, sha256: hashPath(destination) };
   });
   if (before.intendedAdds.length) {
-    git(worktree, ['--literal-pathspecs', 'add', '--intent-to-add', '--pathspec-from-file=-', '--pathspec-file-nul'],
+    gitWithoutHooks(worktree, hooks, ['--literal-pathspecs', 'add', '--intent-to-add', '--pathspec-from-file=-', '--pathspec-file-nul'],
       { input: `${before.intendedAdds.join('\0')}\0` });
   }
-  const after = reviewChanges(repo);
-  if (commitAt(repo, 'HEAD') !== head || !before.staged.equals(after.staged)
-      || !before.unstaged.equals(after.unstaged) || JSON.stringify(before.untracked) !== JSON.stringify(after.untracked)
-      || JSON.stringify(before.intendedAdds) !== JSON.stringify(after.intendedAdds)
+  if (commitAt(repo, 'HEAD') !== head || !sameReviewChanges(before, reviewChanges(repo))
       || untracked.some(({ path, sha256 }) => hashPath(untrackedSource(repo, path)) !== sha256)) {
     throw new Error('The source worktree changed while creating its review snapshot. Run the review again.');
+  }
+  if (commitAt(worktree, 'HEAD') !== head || !sameReviewChanges(before, reviewChanges(worktree))
+      || untracked.some(({ path, sha256 }) => hashPath(untrackedSource(worktree, path)) !== sha256)) {
+    throw new Error('The review snapshot does not match the source worktree. Run the review again.');
   }
   return {
     staged: before.staged.length ? createHash('sha256').update(before.staged).digest('hex') : null,

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 
 const [first, ...args] = process.argv.slice(2);
 const cwd = realpathSync(process.cwd());
@@ -46,13 +47,77 @@ if (first === '--version') {
   assert.ok(existsSync(entry));
   record({ mode: 'run', args: upstreamArgs, entry: realpathSync(entry),
     ghHost: process.env.GH_HOST, ghPromptDisabled: process.env.GH_PROMPT_DISABLED });
-  if (upstreamArgs.includes('--status-only')) {
+  if (process.env.PSTACK_WATCH_FIXTURE_GH) {
+    const { run } = await import(pathToFileURL(process.env.PSTACK_WATCH_FIXTURE_GH_RUNNER));
+    process.exitCode = await run(dirname(entry));
+  } else if (upstreamArgs.includes('--status-only')) {
     console.log(JSON.stringify({ kind: 'STATUS', terminal: true, exitCode: 0, reason: 'status-only' }));
   } else {
     console.log(JSON.stringify({ kind: 'WAITING', terminal: false }));
     console.log(JSON.stringify({ kind: 'BLOCKER', terminal: true, exitCode: 4, blocker: { kind: 'failing-checks' } }));
     console.error('fixture watcher diagnostic');
     process.exitCode = 4;
+  }
+}
+`;
+
+const githubFixture = `
+import { spawn } from 'node:child_process';
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const [phase, stalled, heartbeat, processes] = process.argv.slice(2);
+if (phase === stalled) {
+  const grandchild = spawn(process.execPath, ['-e', \
+    'const fs = require("node:fs"); const timer = setInterval(() => fs.appendFileSync(process.argv[1], "."), 25); setTimeout(() => clearInterval(timer), 8000);',
+    heartbeat], { stdio: 'ignore', windowsHide: true });
+  writeFileSync(processes, JSON.stringify([process.pid, grandchild.pid]));
+  await delay(6_500);
+  appendFileSync(heartbeat, 'continued');
+}
+const facts = { headRefOid: 'a'.repeat(40), baseRefOid: 'b'.repeat(40), headRefName: 'feature', baseRefName: 'main',
+  state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: null, mergedAt: null, isDraft: false };
+const responses = {
+  facts, reviews: { endCursor: null, threads: [] },
+  checks: { kind: 'checks', checks: [{ name: 'build', kind: 'passed', reportedState: 'SUCCESS', link: '', description: '', workflow: '' }] },
+};
+console.log(JSON.stringify(responses[phase]));
+`;
+
+const githubRunner = `
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+
+export async function run(cache) {
+  const { VerifiedGitHubReader } = await import(pathToFileURL(join(cache, 'watch-pr-reader.mjs')));
+  const { WatchDeadlineReached } = await import(pathToFileURL(join(cache, 'watch-pr-deadline.mjs')));
+  const { runSimple } = await import(pathToFileURL(join(cache, 'watch-pr/policy.ts')));
+  const exec = promisify(execFile);
+  const context = { owner: 'fixture', repo: 'app', number: 23 };
+  const read = async (phase) => JSON.parse((await exec(process.execPath, [process.env.PSTACK_WATCH_FIXTURE_GH, phase,
+    process.env.PSTACK_WATCH_FIXTURE_STALLED_READ, process.env.PSTACK_WATCH_FIXTURE_HEARTBEAT ?? '',
+    process.env.PSTACK_WATCH_FIXTURE_PROCESSES ?? ''], { windowsHide: true })).stdout);
+  const reader = new VerifiedGitHubReader({
+    readFacts: async () => ({ context, ...(await read('facts')) }),
+    delegate: {
+      reviewThreadPage: () => read('reviews'), checksFastPath: () => read('checks'),
+      commitRollups: async () => [{ oid: 'a'.repeat(40), state: 'SUCCESS' }],
+    },
+  });
+  try {
+    const clock = { now: () => performance.now() / 1_000, observedAt: () => new Date().toISOString(), sleep: (s) => delay(s * 1_000) };
+    const verdict = await runSimple({ contexts: [context], mode: 'single', statusOnly: false,
+      options: { timeout: 0, interval: 1, sweepInterval: 1, maxQueryErrors: 1, allowDraft: false },
+      dependencies: { reader, clock, emit: (event) => console.log(JSON.stringify(event)) } });
+    console.log(JSON.stringify(verdict));
+    return verdict.exitCode;
+  } catch (error) {
+    if (!(error instanceof WatchDeadlineReached)) throw error;
+    await delay(7_000); // Keep the process tree intact for the real outer wrapper to stop.
+    return 124;
   }
 }
 `;
@@ -113,7 +178,7 @@ function fixture(t) {
     directory,
     target,
     setup: (env) => start('setup', [], env),
-    run: (flags) => start('run', ['--cwd', project, '--', ...target, ...flags]),
+    run: (flags, env) => start('run', ['--cwd', project, '--', ...target, ...flags], env),
     calls: () => existsSync(log)
       ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
       : [],
@@ -202,6 +267,7 @@ test('watch-pr retries checks that span a changed head or base and refreshes its
   const directory = scratch(t);
   const readerFile = join(directory, 'watch-pr-reader.mjs');
   cpSync(join(repoRoot, 'adapters/codex/runtime/watch-pr-reader.mjs'), readerFile);
+  cpSync(join(repoRoot, 'adapters/codex/runtime/watch-pr-deadline.mjs'), join(directory, 'watch-pr-deadline.mjs'));
   cpSync(join(repoRoot, 'pstack/skills/poteto-mode/scripts/watch-pr'), join(directory, 'watch-pr'), { recursive: true });
   const { VerifiedGitHubReader } = await import(pathToFileURL(readerFile));
   const context = { owner: 'fixture', repo: 'app', number: 23 };
@@ -238,4 +304,56 @@ test('watch-pr retries checks that span a changed head or base and refreshes its
   await reader.pullRequest(context);
   await assert.rejects(reader.commitRollups(context), (error) =>
     error.failure?.retryable === true && /has not reported commit history/.test(error.message));
+});
+
+test('watch-pr bounds facts, review and check I/O and stops the complete process tree', async (t) => {
+  const { directory, setup, run } = fixture(t);
+  const gh = join(directory, 'mock gh.mjs');
+  const runner = join(directory, 'monitor policy.mjs');
+  writeFileSync(gh, githubFixture);
+  writeFileSync(runner, githubRunner);
+  const environment = { PSTACK_WATCH_FIXTURE_GH: gh, PSTACK_WATCH_FIXTURE_GH_RUNNER: runner };
+  await setup();
+  const baseline = await run(['--timeout', '0'], { ...environment, PSTACK_WATCH_FIXTURE_STALLED_READ: 'none' });
+  assert.equal(JSON.parse(baseline.stdout).kind, 'READY');
+  for (const phase of ['facts', 'reviews', 'checks']) {
+    await t.test(phase, async () => {
+      const heartbeat = join(directory, `${phase} heartbeat`);
+      const processes = join(directory, `${phase} processes.json`);
+      const started = performance.now();
+      await assert.rejects(run(['--timeout=3'], {
+        ...environment, PSTACK_WATCH_FIXTURE_STALLED_READ: phase,
+        PSTACK_WATCH_FIXTURE_HEARTBEAT: heartbeat, PSTACK_WATCH_FIXTURE_PROCESSES: processes,
+      }), (error) => {
+        assert.equal(error.code, 5);
+        const events = error.stdout.trim().split('\n').map((line) => JSON.parse(line));
+        assert.deepEqual(events.map(({ kind, terminal, exitCode }) => ({ kind, terminal, exitCode })),
+          [{ kind: 'TIMEOUT', terminal: true, exitCode: 5 }]);
+        assert.doesNotMatch(error.stderr, /Could not confirm/);
+        return true;
+      });
+      assert.ok(performance.now() - started < 6_000, 'did not wait for the delayed GitHub response');
+      const pids = JSON.parse(readFileSync(processes, 'utf8'));
+      const size = readFileSync(heartbeat).length;
+      await delay(100);
+      assert.equal(readFileSync(heartbeat).length, size, 'a GitHub grandchild was still running');
+      for (const pid of pids) {
+        try {
+          process.kill(pid, 0);
+        } catch (error) {
+          if (error.code === 'ESRCH') continue;
+          throw error;
+        }
+        if (process.platform === 'linux') {
+          try {
+            assert.match(readFileSync(`/proc/${pid}/stat`, 'utf8'), /\) Z /);
+          } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+          }
+        } else {
+          assert.fail(`process ${pid} was still running`);
+        }
+      }
+    });
+  }
 });
