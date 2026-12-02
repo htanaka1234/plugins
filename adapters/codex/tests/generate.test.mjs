@@ -52,6 +52,67 @@ test("generated workflow instructions name the Codex skills, settings, and conti
   }
 });
 
+test("generated plugin skills fit the prompt budget and route longer workflows to references", () => {
+  for (const [path, { bytes }] of files) {
+    if (/^skills\/[^/]+\/SKILL\.md$/.test(path)) assert.ok(bytes.length <= 8_000, path);
+  }
+
+  const mode = generated("skills/poteto-mode/SKILL.md");
+  assert.match(mode, /## Playbooks\n\n[\s\S]*routes to the \*\*figure-it-out\*\* skill\./);
+  assert.match(mode, /Worktree cleanup, Opening a PR\.\n$/);
+  assert.match(mode, /If these instructions were clipped, read the entire file at `<pstack>\/skills\/poteto-mode\/SKILL\.md`/);
+
+  const help = generated("skills/poteto-help/SKILL.md");
+  assert.match(help, /\]\(references\/skill-catalog\.md\)/);
+  assert.match(help, /\]\(references\/workflows\.md\)/);
+  const catalog = generated("skills/poteto-help/references/skill-catalog.md");
+  const workflows = generated("skills/poteto-help/references/workflows.md");
+  assert.match(catalog, /\]\(\.\.\/\.\.\/reframe\/SKILL\.md\)/);
+  assert.match(workflows, /## Fix a run that went wrong/);
+  assert.match(workflows, /## Make pstack my own/);
+  assert.doesNotMatch(help + workflows, /\/loop|Plan Mode/);
+
+  const statechart = generated("skills/statechart/SKILL.md");
+  assert.match(statechart, /\]\(references\/tla-workflow\.md\)/);
+  assert.match(statechart, /\]\(references\/lean-workflow\.md\)/);
+  assert.match(statechart, /## Hand off/);
+  assert.match(generated("skills/statechart/references/tla-workflow.md"), /### Read the TLA\+ report/);
+  assert.match(generated("skills/statechart/references/lean-workflow.md"), /### Exit codes and trust boundary/);
+});
+
+test("Codex rewrites skill invocations at a sentence period", () => {
+  const reframe = generated("skills/reframe/SKILL.md");
+  assert.match(reframe, /^description: .*Use for \$pstack:reframe\."/m);
+  assert.match(generated("docs/guide/03-understand.md"), /\$pstack:how and \$pstack:why\./);
+  assert.match(generated("skills/poteto-mode/playbooks/opening-a-pr.md"), /Run the bundled `\$pstack:deslop` skill/);
+  assert.match(generated("skills/poteto-mode/playbooks/authoring-a-skill.md"), /Use `\$skill-creator` when available/);
+});
+
+test("generation rejects oversized multibyte skill instructions", (t) => {
+  const temp = realpathSync(tmpdir());
+  const prefix = "pstack-skill-budget-test-";
+  const fixture = mkdtempSync(join(temp, prefix));
+  t.after(() => {
+    const target = realpathSync(fixture);
+    assert.equal(dirname(target), temp);
+    assert.ok(relative(temp, target).startsWith(prefix));
+    rmSync(target, { recursive: true });
+  });
+  for (const source of ["adapters", "cursor-team-kit", "pstack", "scripts"]) {
+    copyFixtureTree(join(root, source), join(fixture, source));
+  }
+  const overrides = join(fixture, "adapters/codex/workflow-overrides.mjs");
+  const source = readFileSync(overrides, "utf8");
+  const needle = "const notes = new Map([";
+  const pad = JSON.stringify("é".repeat(4_001));
+  writeFileSync(overrides, source.replace(needle, `${needle}\n  ["skills/why/SKILL.md", ${pad}],`));
+  const generate = spawnSync(process.execPath, ["scripts/generate-pstack-harness-trees.mjs"], {
+    cwd: fixture, encoding: "utf8",
+  });
+  assert.equal(generate.status, 1, generate.stderr + generate.stdout);
+  assert.match(generate.stderr, /Codex SKILL\.md files exceed the 8000-byte limit:\s*skills\/why\/SKILL\.md \(\d+ bytes\)/);
+});
+
 test("the adapter guide uses the same valid README targets in source and package", () => {
   const source = join(root, CODEX_GUIDE_SOURCE);
   const readme = readFileSync(join(dirname(source), "../../README.md"), "utf8");
@@ -65,7 +126,7 @@ test("the adapter guide uses the same valid README targets in source and package
   }
 });
 
-test("the harness check reports unmanaged root entries and generation preserves them", (t) => {
+test("the harness refuses to regenerate with unmanaged root entries and preserves them", (t) => {
   const temp = realpathSync(tmpdir());
   const prefix = "pstack-generator-test-";
   const fixture = mkdtempSync(join(temp, prefix));
@@ -92,7 +153,9 @@ test("the harness check reports unmanaged root entries and generation preserves 
   assert.match(check.stdout, /Unexpected file or directory: harness\/pstack\/keep\.txt/);
   assert.match(check.stdout, /Unexpected file or directory: harness\/pstack\/unmanaged/);
   const regenerate = generate();
-  assert.equal(regenerate.status, 0, regenerate.stderr);
+  assert.equal(regenerate.status, 1, regenerate.stderr);
+  assert.match(regenerate.stdout, /Unexpected file or directory: harness\/pstack\/keep\.txt/);
+  assert.match(regenerate.stdout, /Unexpected file or directory: harness\/pstack\/unmanaged/);
   assert.equal(readFileSync(join(harness, "unmanaged", "keep.txt"), "utf8"), "nested user data");
   assert.equal(readFileSync(join(harness, "keep.txt"), "utf8"), "user data");
 });

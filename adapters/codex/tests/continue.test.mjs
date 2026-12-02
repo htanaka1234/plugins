@@ -51,6 +51,7 @@ if (args.includes('--help')) {
   event({ type: 'thread.started', thread_id: id });
   event({ type: 'turn.started' });
   if (!resumed) appendFileSync('effects.txt', step + '\n');
+  if (!resumed && mode === 'reused-pid' && step === 'second') process.exit(7);
   if (!resumed && (mode === 'pause' && step === 'second' || mode === 'timeout' && step === 'first')) {
     writeFileSync(join(data, 'waiting'), 'ready');
     await wait(60_000);
@@ -151,7 +152,7 @@ function fixture(t, mode) {
   }
 
   return {
-    directory, repo, store, plan,
+    directory, repo, store, plan, git,
     start: (options = [], signal) => call(['start', '--plan', plan, '--cwd', repo, '--state-dir', store, ...options], signal),
     resume: (run, ...options) => call(['resume', '--run', run, ...options]).done,
     status: (run) => call(['status', '--run', run]).done,
@@ -160,6 +161,22 @@ function fixture(t, mode) {
     waitPoint: () => until(() => existsSync(join(directory, 'waiting')), 'in-flight step'),
   };
 }
+
+test('a review can resume after a rejected initial snapshot is fixed', async (t) => {
+  const f = fixture(t, 'normal');
+  const head = f.git('rev-parse', 'HEAD').trim();
+  f.git('update-index', '--add', '--cacheinfo', `160000,${head},new module`);
+
+  const rejected = await f.start(['--kind', 'review']).done;
+  assert.equal(rejected.code, 1, rejected.stderr + rejected.stdout);
+  assert.match(rejected.state.reason, /changed submodules/);
+  assert.equal(existsSync(rejected.state.worktree), false);
+
+  f.git('update-index', '--force-remove', '--', 'new module');
+  const resumed = await f.resume(f.runs());
+  assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout);
+  assert.deepEqual(f.launches().map(({ step }) => step), ['first', 'second']);
+});
 
 test('after a hangup, the plan resumes by session ID and skips completed checkpoints', { timeout: 45_000 }, async (t) => {
   const f = fixture(t, 'pause');
@@ -225,6 +242,34 @@ test('a restarted runner recovers a terminal receipt even when the checkpoint wr
   assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false]]);
 });
 
+test('an explicitly stopped attempt can resume when an unrelated process holds its old PID', { timeout: 30_000 }, async (t) => {
+  const f = fixture(t, 'reused-pid');
+  const failed = await f.start().done;
+  assert.equal(failed.code, 1, failed.stderr + failed.stdout);
+  const [, attempt] = failed.state.attempts;
+  assert.equal(attempt.sessionId, secondSession);
+  const run = f.runs();
+  attempt.pid = process.pid;
+  attempt.status = 'running';
+  delete attempt.process;
+  writeFileSync(join(run, 'run.json'), JSON.stringify(failed.state));
+
+  const guarded = await f.resume(run, '--retry-incomplete');
+  assert.equal(guarded.code, 4, guarded.stderr + guarded.stdout);
+  assert.match(guarded.state.reason, /still has a live process/);
+  assert.equal(f.launches().length, 2);
+
+  const resumed = await f.resume(run, '--assume-stopped');
+  assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout);
+  assert.equal(resumed.state.steps[0].completedBy, 1);
+  assert.equal(resumed.state.attempts[2].sessionId, secondSession);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [
+    ['first', false], ['second', false], ['second', true],
+  ]);
+  const effects = readFileSync(join(resumed.state.worktree, 'effects.txt'), 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(effects, 'baseline\nfirst\nsecond\n');
+});
+
 test('the saved attempt budget still applies after a restart', { timeout: 30_000 }, async (t) => {
   const f = fixture(t, 'normal');
   const first = await f.start(['--max-attempts', '1']).done;
@@ -242,6 +287,8 @@ test('a step without a saved session requires explicit reconciliation before it 
   assert.equal(failed.state.attempts[0].sessionId, null);
   const guarded = await f.resume(f.runs());
   assert.equal(guarded.code, 4);
+  const assumedStopped = await f.resume(f.runs(), '--assume-stopped');
+  assert.equal(assumedStopped.code, 4, assumedStopped.stderr + assumedStopped.stdout);
   assert.equal(f.launches().length, 1);
   const retried = await f.resume(f.runs(), '--retry-incomplete');
   assert.equal(retried.code, 0, retried.stderr + retried.stdout);

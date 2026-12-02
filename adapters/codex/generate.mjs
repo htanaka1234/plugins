@@ -15,6 +15,17 @@ const REPOSITORY = `${GITHUB}.git`;
 const FRONTMATTER = /^---\n([\s\S]+?)\n---\n/;
 const LINK = /\]\(([^)\s]+)\)/g;
 const SKILL = /^skills\/([a-z0-9-]+)\/SKILL\.md$/;
+const MAX_SKILL_PROMPT_BYTES = 8_000;
+const skillReferences = new Map([
+  ["skills/poteto-help/SKILL.md", [
+    ["Pick a skill", "Playbooks and principles", "skill-catalog.md", "Read the [skill catalog](references/skill-catalog.md) to route a request to the right skill."],
+    ["Playbooks and principles", "Reply", "workflows.md", "Read [Playbooks, principles, and troubleshooting](references/workflows.md) for task routing, run problems, or customizing pstack."],
+  ]],
+  ["skills/statechart/SKILL.md", [
+    ["TLA+ workflow", "Lean 4 workflow", "tla-workflow.md", "Read the [TLA+ workflow](references/tla-workflow.md) before writing the spec, drawing the chart, or interpreting the TLC report."],
+    ["Lean 4 workflow", "Show the chart", "lean-workflow.md", "Read the [Lean 4 workflow](references/lean-workflow.md) before auditing a theorem, choosing a view, or interpreting the result."],
+  ]],
+]);
 const JSON_TEXT = (data) => `${JSON.stringify(data, null, 2)}\n`;
 
 function dependencies(root) {
@@ -69,16 +80,19 @@ function resolveLink(path, href) {
   return posix.join(posix.dirname(path), decodeURI(target)).replace(/\/$/, "");
 }
 
+function relativeLink(output, target, href) {
+  const path = posix.relative(posix.dirname(output), target) || ".";
+  const fragment = href.slice(href.search(/[#?]|$/));
+  return `](${encodeURI(path)}${fragment})`;
+}
+
 function fixLinks(root, original, output, text, destinations, commit) {
   return text.replace(LINK, (link, href) => {
     const target = resolveLink(original, href);
     if (!target || !existsSync(join(root, target))) return link;
     const local = destinations.get(target);
+    if (local) return relativeLink(output, local, href);
     const fragment = href.slice(href.search(/[#?]|$/));
-    if (local) {
-      const path = posix.relative(posix.dirname(output), local) || ".";
-      return `](${encodeURI(path)}${fragment})`;
-    }
     const kind = statSync(join(root, target)).isDirectory() ? "tree" : "blob";
     return `](${GITHUB}/${kind}/${commit}/${encodeURI(target)}${fragment})`;
   });
@@ -134,6 +148,28 @@ function checkCodexLinks(files) {
   if (broken.length) throw new Error(`Unresolved Codex package links:\n${broken.join("\n")}`);
 }
 
+function extractSkillReferences(path, text, files) {
+  for (const [start, end, filename, summary] of skillReferences.get(path) ?? []) {
+    const heading = `\n## ${start}\n`;
+    const nextHeading = `\n## ${end}\n`;
+    const startAt = text.indexOf(heading);
+    const endAt = text.indexOf(nextHeading, startAt + heading.length);
+    if (startAt < 0 || endAt < 0 || text.lastIndexOf(heading) !== startAt || text.lastIndexOf(nextHeading) !== endAt) {
+      throw new Error(`Expected one Codex section from "${start}" to "${end}" in ${path}.`);
+    }
+    const reference = posix.join(posix.dirname(path), "references", filename);
+    if (files.has(reference)) throw new Error(`Duplicate Codex output: ${reference}`);
+    const section = text.slice(startAt + heading.length, endAt).trim();
+    const rebased = section.replace(LINK, (link, href) => {
+      const target = resolveLink(path, href);
+      return target ? relativeLink(reference, target, href) : link;
+    });
+    files.set(reference, { bytes: Buffer.from(`# ${start}\n\n${rebased}\n`), executable: false });
+    text = `${text.slice(0, startAt)}${heading}\n${summary}\n${text.slice(endAt)}`;
+  }
+  return text;
+}
+
 export function renderCodex(root) {
   const lockText = textFile(join(root, LOCK));
   const lock = JSON.parse(lockText);
@@ -167,7 +203,7 @@ export function renderCodex(root) {
   files.set("plugin.json", { bytes: Buffer.from(JSON_TEXT(manifest)), executable: false });
 
   const skillNames = [...files.keys()].map((path) => path.match(SKILL)?.[1]).filter(Boolean);
-  const command = new RegExp(`(?<![\\w./-])(?:/|\\$)(${skillNames.join("|")})(?![\\w./-])`, "g");
+  const command = new RegExp(`(?<![\\w./-])(?:/|\\$)(${skillNames.join("|")})(?![\\w/-]|\\.[\\w./-])`, "g");
   const upstreamLink = /https:\/\/github\.com\/cursor\/plugins\/(blob|tree)\/main\//g;
   for (const [path, entry] of files) {
     if (!path.endsWith(".md") || !entry.original || entry.original.startsWith(`${ADAPTER}/`)) continue;
@@ -183,7 +219,13 @@ export function renderCodex(root) {
       }
     }
     if (path === "upstream-readme.md") text = text.replace(/(?<=\S) (?=\n)/g, "");
+    text = extractSkillReferences(path, text, files);
     entry.bytes = Buffer.from(text.replace(/\n{2,}$/, "\n"));
+  }
+  const oversized = [...files].flatMap(([path, { bytes }]) => SKILL.test(path) && bytes.length > MAX_SKILL_PROMPT_BYTES
+    ? [`${path} (${bytes.length} bytes)`] : []);
+  if (oversized.length) {
+    throw new Error(`Codex SKILL.md files exceed the ${MAX_SKILL_PROMPT_BYTES}-byte limit:\n${oversized.join("\n")}`);
   }
   checkCodexLinks(files);
   return files;

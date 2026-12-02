@@ -1,4 +1,5 @@
 const POTETO = "skills/poteto-mode";
+const reloadIfClipped = new Set([`${POTETO}/SKILL.md`, "skills/poteto-help/SKILL.md", "skills/statechart/SKILL.md"]);
 
 const notes = new Map([
   ["skills/ketchup-video/SKILL.md", "Use this run's supplied evidence and only a rendering environment available in this session. Report unavailable rendering as unverified."],
@@ -7,7 +8,6 @@ const notes = new Map([
   ["skills/automate-me/SKILL.md", "Use history explicitly available in this session. For authoring use `$skill-creator`, when available, or the project skill instructions. Write project skills in `.agents/skills` and publish only with authorization."],
   ["skills/statechart/SKILL.md", "Run the bundled script with an installed compatible toolchain. On Windows use the native launcher described below and an existing Lean v4.34.1 installation for Lean work. Report the actual command and any unavailable checker or renderer."],
   ["skills/poteto-help/SKILL.md", "Use the package README for Codex installation and model setup. This catalog and its linked upstream guide use Cursor as their original host. Apply the Codex guide when they describe installation, tools, or background features."],
-  [`${POTETO}/playbooks/authoring-a-skill.md`, "Use `$skill-creator` when available or the project skill instructions. Save project skills in `.agents/skills`."],
   [`${POTETO}/playbooks/opening-a-pr.md`, "Apply PR write steps only when the user authorized them. An implementation request alone can end with local verification and the reviewed diff."],
   [`${POTETO}/playbooks/worktree-cleanup.md`, "Use `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>` to list worktrees. Inspect the intended worktree and recover changes before any cleanup. Leave dirty worktrees intact and use only Git's non-forced remove for an authorized, reviewed, clean worktree."],
   ["skills/create-verification-skill/SKILL.md", "Create the project-local skill under `.agents/skills`. Use the bundled local harness skills and prove the real user-facing behavior. Report any manual step or inaccessible control surface as unverified."],
@@ -21,15 +21,26 @@ const replacements = new Map([
   [`${POTETO}/SKILL.md`, [
     ["`/deslop` from the `cursor-team-kit` plugin", "the bundled `$deslop` skill"],
     ["`control-ui` or `control-cli` from `cursor-team-kit`", "the bundled `$control-ui` or `$control-cli` skill"],
+    [/^Bundled skills live at[^\n]+/m, "Resolve bundled skills as `../<name>/SKILL.md`. Include this skill's absolute path in each `poteto-agent` prompt."],
+    [/^- Starting any agent[^\n]+/m, "- Start every agent with `Read <path>/worker.md before anything else.` where `<path>` is this skill's absolute directory. Give the agent the task and goal."],
+    [/^- PR status[^\n]+/m, "- PR status → **Babysit**. Landing a green stack → **Shipping**."],
     [/## Autonomy\n[\s\S]*?(?=## Writing the reply)/, `## Autonomy
 
-Work through reversible in-scope steps. Ask the user when a consequential choice needs their decision. Perform external writes, publication, merges, deployment, and destructive actions only with authorization. Take the scope and verification requirements from the current task.
+Proceed with reversible work within scope. Ask about consequential choices. Get authorization for external writes, publication, merges, deployments, and destructive actions.
 
 ## Subagents
 
-Follow the Codex worker kickoff and model mapping in the adapter. Use native subagents for independent exploration and isolated Git worktree sessions for concurrent editing or enforced read-only review. A worker should read the same package's worker instructions, adapter, poteto-mode skill, relevant playbook, and agent instructions. Give it its exact scope and verification bar. Decide how each result is verified and integrated in the parent session. Report unavailable workers or models.
+Follow the adapter's kickoff and model mapping. Use native subagents for independent exploration and separate worktrees for concurrent edits or enforced read-only review. Give each worker the relevant package instructions, scope, and verification bar. Verify each result and report unavailable workers or models.
 
 `],
+    [/## Writing the reply\n[\s\S]*?(?=## Playbooks)/, "## Writing the reply\n\nLead with what changes. Write short statements without long dashes or colons as connectors. Give each claim evidence or mark it as an inference or guess. Run available checks yourself.\n\n"],
+  ]],
+  [`${POTETO}/playbooks/authoring-a-skill.md`, [
+    ["Use the **create-skill** skill (Cursor's built-in for authoring SKILL.md files).", "Use `$skill-creator` when available or follow the project's authoring instructions. Save project skills in `.agents/skills`."],
+    ["4. Run **Opening a PR**.", "4. Run **Opening a PR** if the user authorized it."],
+  ]],
+  [`${POTETO}/playbooks/opening-a-pr.md`, [
+    ["Run `/deslop` from `cursor-team-kit` over the diff before commit.", "Run the bundled `$deslop` skill over the diff before commit."],
   ]],
   [`${POTETO}/worker.md`, [
     [/^You are working for the operator[^\n]+/, "Follow the current repository and task instructions. Use the absolute package path and worktree in the kickoff. The parent owns scope, authorization, and integration."],
@@ -137,8 +148,18 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
       "## Get set up\n\nFollow the [Codex package README](../../README.md) to install pstack. Run `$setup-pstack` for diagnostics and model settings. In the CLI, type `$` and select the skill from pstack, or give a worker the skill's absolute path. For a new task, select `$poteto-mode` if you want to use the workflow.\n\n"],
     ["- `/deslop`, `control-cli`, and `control-ui` ship in the `cursor-team-kit` plugin.", "- `$deslop`, `$control-cli`, and `$control-ui` are bundled in this plugin."],
     ["- `/loop` and `/create-skill` are Cursor built-ins.", "- Use `$skill-creator` when available for skill authoring. Use a foreground continuation for bounded local work."],
+    ["Not in pstack:", "Bundled tools and host workflows:"],
+    [/^If a skill directory next to this one[^\n]+/m, "For an unlisted skill, route by the description in its `SKILL.md`. See [Playbooks and principles](references/workflows.md) for the `principle-*` skills."],
+    ["| Run parallel checks over slices, or race workers, as cloud agents", "| Run parallel checks over slices or race isolated workers"],
+    [/^Without `\/poteto-mode`,[^\n]+/m, "Select `$poteto-mode` before asking to babysit a PR. Its [Playbooks section](../poteto-mode/SKILL.md#playbooks) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR."],
+    [/^pstack has no planning skill[^\n]+/m, "For work that spans phases or stacked PRs, ask `$poteto-mode` for a plan using the [Multi-phase plan playbook](../poteto-mode/playbooks/multi-phase-plan.md). That playbook writes the plan. For a design question, use the Prototype playbook or `$architect` to settle it in code."],
+    ["Typing `/principle-<name>` still loads one on demand.", "Select `$pstack:principle-<name>` to load one explicitly."],
     [/^\| The mode stopped applying[^\n]+/m, "| The workflow stopped applying | Select `$poteto-mode` at the start of the task. |"],
     [/^\| A new model choice[^\n]+/m, "| A new model choice had no effect | Check the target project's `.codex/pstack.json` and the settings accepted by the run. |"],
+    [/^\| Runs cost more than expected[^\n]+/m, "| Runs cost more than expected | Check the actual model and reasoning effort used by each worker. |"],
+    [/^\| A skill didn't load on its own[^\n]+/m, "| A skill didn't load on its own | Select the skill explicitly from the `$` menu. |"],
+    [/^\| Parallel agents overwrote each other[^\n]+/m, "| Parallel agents overwrote each other | Give each writer its own Git worktree. |"],
+    [/^\| An overnight run moved but finished nothing[^\n]+/m, "| An overnight run moved but finished nothing | Give each step in a [resumable local plan](../../README.md#run-a-resumable-local-plan) a concrete completion check. |"],
   ]],
   ["skills/poteto-help/references/recipes.md", [
     [/^- `\/poteto-mode im going to bed\.[^\n]+/m,
@@ -227,6 +248,7 @@ export function codexWorkflow(path, text) {
   const guide = path.startsWith("agents/") ? "../docs/harness/codex.md" : "../../docs/harness/codex.md";
   const preface = [
     entry ? `In Codex, first read [the Codex adapter](${guide}) from this package. Its host mappings govern the workflow below.` : "",
+    reloadIfClipped.has(path) ? `If these instructions were clipped, read the entire file at \`<pstack>/${path}\`.` : "",
     note ? `**Codex:** ${note}` : "",
   ].filter(Boolean).join("\n\n");
   const heading = /^(#{1,3} .*)\n+/m;

@@ -117,21 +117,28 @@ for (const kind of ['staged', 'intent-to-add']) {
   });
 }
 
-test('a review snapshot leaves both indexes untouched when tracked content only changed timestamps', (t) => {
+test('a review snapshot ignores a source-only timestamp change alongside a real edit', (t) => {
   const { git, message, repo, scratch } = fixture(t);
+  const edited = 'edited.txt';
+  const contents = 'actual change\r\n';
   const worktree = join(scratch, 'review worktree');
+  writeFileSync(join(repo, edited), 'base\r\n');
+  git(['add', '--', edited]);
+  git(['commit', '-m', 'second tracked file']);
   const head = commitAt(repo, 'HEAD');
   configureIndexHook(git, scratch, "printf 'called\\n' > hook-ran");
   addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
-  const touched = new Date('2020-01-01T00:00:00Z');
-  const indexes = [repo, worktree].map((cwd) => {
-    utimesSync(join(cwd, message), touched, touched);
-    return git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], cwd).trim();
-  });
+  const touched = new Date('2000-01-01T00:00:00Z');
+  utimesSync(join(repo, message), touched, touched);
+  writeFileSync(join(repo, edited), contents);
+  const indexes = [repo, worktree].map((cwd) =>
+    git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], cwd).trim());
   const indexContents = indexes.map((path) => readFileSync(path));
 
   snapshotReview(repo, worktree, head, scratch);
 
+  assert.equal(readFileSync(join(worktree, edited), 'utf8'), contents);
+  assert.deepEqual(readFileSync(join(worktree, message)), readFileSync(join(repo, message)));
   assert.equal(existsSync(join(repo, 'hook-ran')), false);
   assert.equal(existsSync(join(worktree, 'hook-ran')), false);
   assert.deepEqual(indexes.map((path) => readFileSync(path)), indexContents);

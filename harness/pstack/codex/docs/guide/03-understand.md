@@ -4,7 +4,7 @@ Editing code you don't understand is how subtle regressions ship, and that's as 
 
 pstack gives you four ways in. `$pstack:how` explains what the code does now. `$pstack:why` digs up the reasons it's shaped that way. `$pstack:teach` blends both into one explanation. `$pstack:recall` rebuilds your own recent context on a topic. Each one also makes the agent explain itself in words you can check. That's how you supervise an agent that may know the code better than you do.
 
-![A detective studies a machine blueprint with a magnifying glass while robots fetch case files; the evidence board behind her links clues under $pstack:how and /why.](images/understanding.jpg)
+![A detective studies a machine blueprint with a magnifying glass while robots fetch case files; the evidence board behind her links clues under $pstack:how and $pstack:why.](images/understanding.jpg)
 
 ## Start with a read-only investigation
 

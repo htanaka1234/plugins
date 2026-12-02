@@ -32,9 +32,13 @@ After installing pstack, open a new chat in the Codex desktop app.
 2. Select `pstack:poteto-mode` from the suggestions.
 3. Send the message with the selected skill. You can include your task in the same message.
 
-## Load the full poteto-mode skill through Windows Codex App Server
+## Skill loading in Codex
 
-Codex App Server `0.169.0` caps automatically inserted skill bodies at 8,000 UTF-8 bytes. The `poteto-mode/SKILL.md` tested with pstack `0.15.50` was 8,443 bytes, so the server warned that it had truncated the body. `skills.max_context_tokens` controls the available-skills catalog budget. [Codex skill body limit](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/render.rs) · [Codex catalog configuration](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/config/src/skills_config.rs)
+Codex `0.169.0` inserts at most 8,000 UTF-8 bytes of a plugin skill's `SKILL.md` in the CLI, desktop app, and App Server. The Codex generator enforces this limit, and longer workflows link to files under `references/`. `skills.max_context_tokens` controls the available-skills catalog budget. [Codex skill body limit](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/render.rs) · [Core host skill loading](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/host_prompt.rs) · [Codex catalog configuration](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/config/src/skills_config.rs)
+
+### Load the full poteto-mode skill through Windows Codex App Server
+
+Use this request to verify the file verbatim or to load the full file from an older installation that still emits a truncation warning.
 
 With Codex signed in on Windows, launch `codex app-server` over stdio. Send `initialize`, the `initialized` notification, and `thread/start` to create a new thread. Use the returned `thread.id` in the request below. Replace both example paths with the absolute path to `skills/poteto-mode/SKILL.md` under the plugin's `installedPath`. The shell needs Node.js and read access to that file. [Codex App Server lifecycle](https://learn.chatgpt.com/docs/app-server#lifecycle-overview)
 
@@ -61,7 +65,7 @@ Send the `skill` item to select the installed skill and use the `text` item to r
 }
 ```
 
-The automatic insertion can still emit the truncation warning. In the Windows verification, the shell output matched all 8,443 bytes of the installed file, the model returned the exact final non-empty line beyond the cutoff, and `turn/completed` reported `completed`.
+In the Windows verification of the older 8,443-byte skill, the shell output matched the installed file byte for byte, the model returned its final non-empty line beyond the cutoff, and `turn/completed` reported `completed`. [Verification notes at `cad6446`](https://github.com/htanaka1234/plugins/blob/cad6446794f2dde2ce52b5640033d5a79a41de17/harness/pstack/codex/README.md#load-the-full-poteto-mode-skill-through-windows-codex-app-server)
 
 ## Update or remove
 
@@ -147,6 +151,8 @@ node "<pstack>/runtime/continue.mjs" resume --run "<run-dir>" --timeout-seconds 
 ```
 
 Inspect `run.json` and the results and logs under `attempts/` before integrating changes. If a run needs review after an ambiguous interruption, verify that the prior worker has stopped and reconcile its changes and evidence. Then `resume --run "<run-dir>" --retry-incomplete` can retry that incomplete step within the original limits. This reuses the recorded session when available and starts a fresh one when the record has no session ID.
+
+If another process has reused the recorded PID, confirm that the previous attempt and all its descendants have stopped. Then pass `--assume-stopped` to `resume`. This accepts your confirmation for that invocation. Add `--retry-incomplete` if the saved attempt has no session ID or its evidence still needs reconciliation.
 
 Run directories default to `$CODEX_HOME/pstack/continuations` or `~/.codex/pstack/continuations`. Use `--state-dir` when starting a plan to select a directory outside the checkout and the installed package. The commands run in the foreground and handle local work only. GitHub polling uses the separate watcher. Publishing, pushing, or merging remain actions for the owning session.
 

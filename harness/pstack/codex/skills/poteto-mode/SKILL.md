@@ -7,7 +7,9 @@ description: poteto's agent style for concise, detailed responses, deliberate su
 
 In Codex, first read [the Codex adapter](../../docs/harness/codex.md) from this package. Its host mappings govern the workflow below.
 
-Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's absolute path in every `poteto-agent` prompt.
+If these instructions were clipped, read the entire file at `<pstack>/skills/poteto-mode/SKILL.md`.
+
+Resolve bundled skills as `../<name>/SKILL.md`. Include this skill's absolute path in each `poteto-agent` prompt.
 
 ## Non-negotiables
 
@@ -16,14 +18,14 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a Task subagent or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent`.
+- Start every agent with `Read <path>/worker.md before anything else.` where `<path>` is this skill's absolute directory. Give the agent the task and goal.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before commit → the bundled `$pstack:deslop` skill. Before review → **no-comments**.
 - Shipping UI / IDE / CLI → the bundled `$pstack:control-ui` or `$pstack:control-cli` skill.
 - A number you measured → **benchmark-checklist**.
-- PR status → the **Babysit** playbook, not Cursor's built-in babysit skill. Landing a green stack → the **Shipping** playbook.
+- PR status → **Babysit**. Landing a green stack → **Shipping**.
 - Bot review comments → judge each on its merits.
 - Long or unattended work → **show-me-your-work**.
 
@@ -72,15 +74,15 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Autonomy
 
-Work through reversible in-scope steps. Ask the user when a consequential choice needs their decision. Perform external writes, publication, merges, deployment, and destructive actions only with authorization. Take the scope and verification requirements from the current task.
+Proceed with reversible work within scope. Ask about consequential choices. Get authorization for external writes, publication, merges, deployments, and destructive actions.
 
 ## Subagents
 
-Follow the Codex worker kickoff and model mapping in the adapter. Use native subagents for independent exploration and isolated Git worktree sessions for concurrent editing or enforced read-only review. A worker should read the same package's worker instructions, adapter, poteto-mode skill, relevant playbook, and agent instructions. Give it its exact scope and verification bar. Decide how each result is verified and integrated in the parent session. Report unavailable workers or models.
+Follow the adapter's kickoff and model mapping. Use native subagents for independent exploration and separate worktrees for concurrent edits or enforced read-only review. Give each worker the relevant package instructions, scope, and verification bar. Verify each result and report unavailable workers or models.
 
 ## Writing the reply
 
-Write short declarative sentences with no long dash and no colon as a connector. Lead with what changes for the user. Give each claim its evidence or a label (measured, inferred, or guess). Never hand the human a check you could run.
+Lead with what changes. Write short statements without long dashes or colons as connectors. Give each claim evidence or mark it as an inference or guess. Run available checks yourself.
 
 ## Playbooks
 

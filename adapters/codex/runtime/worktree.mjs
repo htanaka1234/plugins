@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync,
-  renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+  renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { runCommand } from './common.mjs';
 
@@ -101,6 +101,25 @@ export function addWorktree(repo, path, head, hooks) {
   }
 }
 
+export function addReviewWorktree(repo, path, head, runDirectory) {
+  const hooks = join(runDirectory, 'disabled-hooks');
+  addWorktree(repo, path, head, hooks);
+  try {
+    return snapshotReview(repo, path, head, runDirectory);
+  } catch (error) {
+    try {
+      const status = gitWithoutHooks(path, hooks, ['status', '--porcelain=v1', '-z',
+        '--untracked-files=all', '--ignored=matching', '--ignore-submodules=none']);
+      if (status) throw new Error('The checkout contains changes or untracked files.');
+      gitWithoutHooks(repo, hooks, ['worktree', 'remove', path]);
+      rmdirSync(hooks);
+    } catch (cleanupError) {
+      throw new Error(`${error.message} Could not finish cleanup of the review worktree at ${path}: ${cleanupError.message}`, { cause: error });
+    }
+    throw error;
+  }
+}
+
 // A stat-only change can otherwise make git diff refresh the index and run hooks.
 const reviewDiff = ['-c', 'diff.autoRefreshIndex=false', 'diff', '--no-relative', '-O/dev/null',
   '--no-color', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none'];
@@ -117,19 +136,46 @@ function reviewPatches(repo) {
 function reviewChanges(repo) {
   // Compare index entries and tracked worktree changes without comparing patch formatting.
   const index = git(repo, ['ls-files', '--stage', '-z'], { encoding: 'buffer' });
-  const fields = git(repo, [...reviewDiff, '--no-renames', '--name-status', '-z', '--']).split('\0').filter(Boolean);
-  const working = [];
-  const intendedAdds = [];
-  for (let offset = 0; offset < fields.length; offset += 2) {
-    const status = fields[offset];
+  const fields = git(repo, [...reviewDiff, '--no-renames', '--raw', '--no-abbrev', '-z', '--']).split('\0');
+  const entries = [];
+  for (let offset = 0; offset + 1 < fields.length; offset += 2) {
+    const [indexMode, mode, blob, , status] = fields[offset].slice(1).split(' ');
     const path = fields[offset + 1];
-    if (status === 'A') intendedAdds.push(path);
     // A deleted tracked path can have a replacement directory or symlink at the same location.
-    const sha256 = status === 'D' ? null : hashPath(reviewPath(repo, path));
-    working.push({ status, path, sha256 });
+    const file = status === 'D' ? null : reviewPath(repo, path);
+    entries.push({ indexMode, mode, blob, status, path, file });
   }
+  const clean = statOnlyPaths(repo, entries);
+  const working = entries.filter(({ path }) => !clean.has(path))
+    .map(({ status, path, file }) => ({ status, path, sha256: file === null ? null : hashPath(file) }));
+  const intendedAdds = working.filter(({ status }) => status === 'A').map(({ path }) => path);
   const untracked = git(repo, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   return { index, working, untracked, intendedAdds };
+}
+
+function statOnlyPaths(repo, entries) {
+  const clean = new Set();
+  const files = [];
+  for (const entry of entries) {
+    const { indexMode, mode, blob, status, path, file } = entry;
+    if (status !== 'M' || indexMode !== mode) continue;
+    if (mode === '120000') {
+      const input = lstatSync(file).isSymbolicLink() ? readlinkSync(file, { encoding: 'buffer' }) : readFileSync(file);
+      if (git(repo, ['hash-object', '--no-filters', '--stdin'], { input }).trim() === blob) clean.add(path);
+    } else if (mode === '100644' || mode === '100755') {
+      if (lstatSync(file).isFile()) files.push(entry);
+    }
+  }
+  if (files.length) {
+    // Batch Git's attribute-aware hashes, which do not refresh the index or store blobs.
+    const paths = files.map(({ path }) =>
+      '"' + path.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\r', '\\r').replaceAll('\n', '\\n') + '"');
+    const blobs = git(repo, ['hash-object', '--stdin-paths'], { input: paths.join('\n') + '\n' }).trim().split(/\r?\n/);
+    files.forEach(({ path, blob }, index) => {
+      if (blobs[index] === blob) clean.add(path);
+    });
+  }
+  return clean;
 }
 
 function sameReviewChanges(left, right) {

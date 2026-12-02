@@ -19,8 +19,7 @@ export function markdown(path) {
   return readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
 }
 
-export function makePrompt(plugin, result, task, { resumed = false } = {}) {
-  const { base, sourceHead, kind, skill, worktree } = result;
+export function readPromptInstructions(plugin, skill) {
   const instructions = [
     'docs/harness/codex.md',
     'skills/poteto-mode/worker.md',
@@ -30,10 +29,14 @@ export function makePrompt(plugin, result, task, { resumed = false } = {}) {
   if (skill !== 'poteto-mode') {
     instructions.push(`skills/${skill}/SKILL.md`);
   }
-  const contents = instructions.map((path) => {
+  return instructions.map((path) => {
     const absolutePath = join(plugin, path);
     return `\n--- BEGIN ${absolutePath} ---\n${markdown(absolutePath)}\n--- END ${absolutePath} ---`;
   });
+}
+
+export function makePrompt(plugin, result, task, { resumed = false, instructions = readPromptInstructions(plugin, result.skill) } = {}) {
+  const { base, sourceHead, kind, worktree } = result;
   const workerScope = resumed
     ? `Continue the task within this independent worktree. It was originally checked out at ${base} and may contain work from earlier turns. Preserve that work and leave the resulting changes here for the parent to inspect and integrate.`
     : `Implement only the task within this independent worktree, checked out clean at ${base}. Run applicable verification, and leave the resulting changes here for the parent to inspect and integrate.`;
@@ -51,7 +54,7 @@ export function makePrompt(plugin, result, task, { resumed = false } = {}) {
     'The parent owns delegation and integration. Do not launch other agents, commit, push, post, or make other external changes.',
     'Return the requested JSON. Record actual commands and output, keep verification gaps explicit, and return status "blocked" if a required step cannot be completed.',
     `\n--- TASK ---\n${task}`,
-    ...contents,
+    ...instructions,
   ].join('\n');
 }
 

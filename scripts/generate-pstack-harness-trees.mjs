@@ -167,6 +167,15 @@ if (option === "--update-codex-lock" && revision && extra.length === 0) {
 }
 
 const trees = new Map([[CLAUDE_TREE, files], ["codex", renderCodex(ROOT)]]);
+const unexpectedRoots = existsSync(OUT)
+  ? readdirSync(OUT).filter((name) => name !== "README.md" && !trees.has(name))
+  : [];
+if (unexpectedRoots.length > 0) {
+  for (const name of unexpectedRoots.slice(0, 20)) console.log(`Unexpected file or directory: harness/pstack/${name}`);
+  console.log("Move unexpected entries outside harness/pstack before checking or regenerating it.");
+  process.exit(1);
+}
+
 const rendered = new Map([["README.md", { bytes: Buffer.from(README), executable: false }]]);
 const onDisk = new Map();
 for (const [tree, entries] of trees) {
@@ -186,14 +195,10 @@ const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filt
 });
 if (option === "--check") {
   for (const path of drifted.slice(0, 20)) console.log(`harness/pstack/${path}`);
-  const unexpectedRoots = existsSync(OUT)
-    ? readdirSync(OUT).filter((name) => name !== "README.md" && !trees.has(name))
-    : [];
-  for (const name of unexpectedRoots.slice(0, 20)) console.log(`Unexpected file or directory: harness/pstack/${name}`);
   if (drifted.length > 0) {
     console.log(`harness/pstack is out of date. Run \`${COMMAND}\` and commit the result.`);
+    process.exit(1);
   }
-  if (drifted.length > 0 || unexpectedRoots.length > 0) process.exit(1);
   console.log("harness/pstack is up to date.");
 } else {
   for (const path of drifted) {

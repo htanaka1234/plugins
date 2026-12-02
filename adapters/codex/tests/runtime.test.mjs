@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -155,6 +155,59 @@ function fixture(t) {
   return { gitRoot, git, state, tracked, untracked, binary, start, runner, env, plugin };
 }
 
+test('a run with an unknown skill does not allocate a worktree or run directory', async (t) => {
+  const { git, state, start } = fixture(t);
+  const worktrees = git(['worktree', 'list', '--porcelain', '-z']);
+
+  await assert.rejects(start('worker', 'unknown skill', ['--skill', 'potato-mode']), /potato-mode/);
+
+  assert.equal(git(['worktree', 'list', '--porcelain', '-z']), worktrees);
+  assert.equal(existsSync(state), false);
+});
+
+test('a review rejected before patch application releases its clean worktree', async (t) => {
+  const { git, start } = fixture(t);
+  const worktrees = git(['worktree', 'list', '--porcelain', '-z']);
+  const head = git(['rev-parse', 'HEAD']).trim();
+  git(['update-index', '--add', '--cacheinfo', `160000,${head},new module`]);
+
+  await assert.rejects(start('review', 'changed submodule'), (error) => {
+    assert.match(JSON.parse(error.stdout).error, /changed submodules/);
+    return true;
+  });
+  assert.equal(git(['worktree', 'list', '--porcelain', '-z']), worktrees);
+});
+
+test('a rejected review keeps files created by a checkout filter', async (t) => {
+  const { git, gitRoot, start, state } = fixture(t);
+  const filter = join(dirname(gitRoot), 'checkout-filter.cjs');
+  writeFileSync(filter, `
+const { readdirSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const [state] = process.argv.slice(2);
+const run = readdirSync(state).find((entry) => entry.startsWith('review-'));
+writeFileSync(join(state, run, 'worktree', 'ignored.txt'), 'checkout data');
+process.stdin.pipe(process.stdout);
+`);
+  const command = [process.execPath, filter, state].map((path) => JSON.stringify(path.replaceAll('\\', '/'))).join(' ');
+  git(['config', 'filter.review-checkout.smudge', command]);
+  git(['config', 'filter.review-checkout.clean', 'cat']);
+  writeFileSync(join(gitRoot, '.gitattributes'), '* -text\nbinary.bin filter=review-checkout\n');
+  writeFileSync(join(gitRoot, '.gitignore'), 'ignored.txt\n');
+  git(['add', '--', '.gitattributes', '.gitignore']);
+  git(['commit', '-m', 'add checkout filter fixture']);
+  git(['config', 'filter.review-checkout.required', 'true']);
+  const head = git(['rev-parse', 'HEAD']).trim();
+  git(['update-index', '--add', '--cacheinfo', `160000,${head},new module`]);
+
+  await assert.rejects(start('review', 'changed submodule with filter'), (error) => {
+    const result = JSON.parse(error.stdout);
+    assert.match(result.error, /changed submodules/);
+    assert.equal(readFileSync(join(result.worktree, 'ignored.txt'), 'utf8'), 'checkout data');
+    return true;
+  });
+});
+
 test('review snapshots the index, Windows-style working text, binary changes and untracked files without changing the source', async (t) => {
   const fixtureRepo = fixture(t);
   const { gitRoot, git, tracked, untracked, binary, start, runner, env } = fixtureRepo;
@@ -166,6 +219,8 @@ test('review snapshots the index, Windows-style working text, binary changes and
   git(['init', '--template='], nested);
   writeFileSync(join(nested, 'local.txt'), 'a separate repository\n');
   const original = git(['status', '--porcelain', '-z']);
+  const touched = new Date('2000-01-01T00:00:00Z');
+  utimesSync(join(gitRoot, '.gitattributes'), touched, touched);
   const { stdout } = await start('review', 'review dirty');
   const result = JSON.parse(stdout);
   assert.equal(result.status, 'complete');

@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, validateAgentReport } from './codex-session.mjs';
 import { readConfig } from './common.mjs';
 import { pidIsAlive, readState, withRunLock, writeState } from './continuation-state.mjs';
-import { addWorktree, commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory, snapshotReview, worktreeStatus } from './worktree.mjs';
+import { addReviewWorktree, addWorktree, commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory, worktreeStatus } from './worktree.mjs';
 
 const plugin = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 const slug = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -20,11 +20,13 @@ const usage = `Usage:
       [--base <ref>] [--state-dir <path>] [--max-attempts <n>] [--timeout-seconds <n>]
       [--allow-network]
   node continue.mjs resume --run <run-directory> [--retry-incomplete]
-      [--timeout-seconds <n>] [--message-file <file.md>]
+      [--assume-stopped] [--timeout-seconds <n>] [--message-file <file.md>]
   node continue.mjs status --run <run-directory>
 
 Plans specify ordered steps with an id, taskFile, and optional skill. A new timeout on
-resume renews the deadline without changing the launch budget. Use Ctrl+C to stop a foreground run.`;
+resume renews the deadline without changing the launch budget. Use --assume-stopped
+only after confirming that the previous attempt's process tree has stopped.
+Use Ctrl+C to stop a foreground run.`;
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const host = `${process.platform}/${process.env.WSL_DISTRO_NAME ?? ''}/${hostname()}`;
@@ -167,8 +169,11 @@ function initializeWorktree(directory, state) {
   if (existsSync(state.worktree)) {
     throw new Error('The initial worktree was interrupted before its snapshot was saved. Inspect it before starting another run.');
   }
-  addWorktree(state.repo, state.worktree, state.kind === 'review' ? state.sourceHead : state.base, join(directory, 'disabled-hooks'));
-  if (state.kind === 'review') state.snapshot = snapshotReview(state.repo, state.worktree, state.sourceHead, directory);
+  if (state.kind === 'review') {
+    state.snapshot = addReviewWorktree(state.repo, state.worktree, state.sourceHead, directory);
+  } else {
+    addWorktree(state.repo, state.worktree, state.base, join(directory, 'disabled-hooks'));
+  }
   state.worktreeMetadataSha256 = sha256(readFileSync(join(state.worktree, '.git')));
   state.initialized = true;
   state.status = 'ready';
@@ -237,10 +242,14 @@ function previousProcessIsAlive(pid) {
   }
 }
 
-async function reconcileInterruptedLaunch(directory, state, step, attempt, retryIncomplete) {
-  if (previousProcessIsAlive(attempt.pid)) {
-    return `Attempt ${attempt.number} still has a live process. Wait for it to stop before resuming.`;
-  }
+function activeProcessReason(attempt, assumeStopped) {
+  if (assumeStopped || !previousProcessIsAlive(attempt.pid)) return null;
+  return `Attempt ${attempt.number} still has a live process. Wait for it to stop, or use --assume-stopped only after confirming its process tree has stopped.`;
+}
+
+async function reconcileInterruptedLaunch(directory, state, step, attempt, { retryIncomplete, assumeStopped }) {
+  const activeReason = activeProcessReason(attempt, assumeStopped);
+  if (activeReason) return activeReason;
   let turn = {};
   try {
     turn = await readTurn(directory, attempt);
@@ -255,7 +264,8 @@ async function reconcileInterruptedLaunch(directory, state, step, attempt, retry
   }
   // A dead runner may have left descendants behind on Windows. Without a
   // recorded child PID there is an ambiguous launch window on either host.
-  if (!retryIncomplete && (process.platform === 'win32' || attempt.pid === null || attempt.evidenceError)) {
+  const stopUnconfirmed = !assumeStopped && (process.platform === 'win32' || attempt.pid === null);
+  if (!retryIncomplete && (stopUnconfirmed || attempt.evidenceError)) {
     return `The prior launch could not be reconciled. Inspect attempt ${attempt.number} and confirm that its processes have stopped before using --retry-incomplete.`;
   }
   recordTurn(state, step, attempt, turn);
@@ -356,7 +366,7 @@ function limit(state) {
   return null;
 }
 
-async function runPlan(directory, { retryIncomplete = false, timeoutSeconds, message } = {}) {
+async function runPlan(directory, { retryIncomplete = false, assumeStopped = false, timeoutSeconds, message } = {}) {
   return withRunLock(directory, async () => {
     const state = load(directory);
     if (state.steps.every(({ status }) => status === 'complete')) {
@@ -389,7 +399,7 @@ async function runPlan(directory, { retryIncomplete = false, timeoutSeconds, mes
           if (previous.process) {
             await finalizeAttempt(directory, state, step, previous);
           } else {
-            const reason = await reconcileInterruptedLaunch(directory, state, step, previous, retryIncomplete);
+            const reason = await reconcileInterruptedLaunch(directory, state, step, previous, { retryIncomplete, assumeStopped });
             if (reason) return finish(directory, state, 'needs-review', reason);
           }
           if (step.status === 'complete') { save(directory, state); continue; }
@@ -404,8 +414,12 @@ async function runPlan(directory, { retryIncomplete = false, timeoutSeconds, mes
         const exhausted = limit(state);
         if (exhausted) return finish(directory, state, 'limited', exhausted);
         if (previous && (previous.status === 'needs-review' || !previous.sessionId)) {
-          if (!retryIncomplete || ((!previous.process || previous.process.stopError) && previousProcessIsAlive(previous.pid))) {
+          if (!retryIncomplete) {
             return finish(directory, state, 'needs-review', `Inspect attempt ${previous.number} and resolve its current work before using --retry-incomplete.`);
+          }
+          if (!previous.process || previous.process.stopError) {
+            const reason = activeProcessReason(previous, assumeStopped);
+            if (reason) return finish(directory, state, 'needs-review', reason);
           }
         }
         try {
@@ -455,7 +469,8 @@ async function main([command, ...args]) {
     result = await start(values);
   } else if (command === 'resume' || command === 'status') {
     const options = command === 'resume'
-      ? { ...strings('run', 'message-file', 'timeout-seconds'), 'retry-incomplete': { type: 'boolean' } }
+      ? { ...strings('run', 'message-file', 'timeout-seconds'),
+        'retry-incomplete': { type: 'boolean' }, 'assume-stopped': { type: 'boolean' } }
       : strings('run');
     const { values } = parseArgs({ args, options });
     if (!values.run) throw new Error(`${command} requires --run <run-directory>.`);
@@ -464,6 +479,7 @@ async function main([command, ...args]) {
     result = command === 'status' ? { state: load(directory), code: 0 }
       : await runPlan(directory, {
         retryIncomplete: values['retry-incomplete'],
+        assumeStopped: values['assume-stopped'],
         timeoutSeconds: timeout === undefined ? undefined : positiveInteger(timeout, undefined, maxTimeoutSeconds, 'timeout-seconds'),
         message: readResumeMessage(values['message-file']),
       });

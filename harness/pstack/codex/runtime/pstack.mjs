@@ -3,9 +3,10 @@ import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, verifyCodexSession } from './codex-session.mjs';
+import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
+  readPromptInstructions, verifyCodexSession } from './codex-session.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
-import { addWorktree, commitAt, listWorktrees, prepareStateDirectory, projectRoot, snapshotReview, worktreeStatus } from './worktree.mjs';
+import { addReviewWorktree, addWorktree, commitAt, listWorktrees, prepareStateDirectory, projectRoot, worktreeStatus } from './worktree.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
@@ -47,6 +48,7 @@ async function run(options) {
     throw new Error('The task file is empty.');
   }
   const plugin = realpathSync(pluginDirectory);
+  const instructions = readPromptInstructions(plugin, skill);
   const config = readConfig(repo);
   const selection = { model: options.model ?? config.model, effort: options.effort ?? config.effort };
   const codex = verifyCodexSession(repo, selection);
@@ -71,11 +73,12 @@ async function run(options) {
   };
 
   try {
-    addWorktree(repo, result.worktree, kind === 'review' ? sourceHead : base, join(runDirectory, 'disabled-hooks'));
     if (kind === 'review') {
-      result.snapshot = snapshotReview(repo, result.worktree, sourceHead, runDirectory);
+      result.snapshot = addReviewWorktree(repo, result.worktree, sourceHead, runDirectory);
+    } else {
+      addWorktree(repo, result.worktree, base, join(runDirectory, 'disabled-hooks'));
     }
-    const prompt = makePrompt(plugin, result, task);
+    const prompt = makePrompt(plugin, result, task, { instructions });
     const context = prepareCodexSession({ repo, worktree: result.worktree, plugin, kind, selection, codex, allowNetwork });
     result.sandbox = context.sandbox;
     result.process = await executeCodexTurn({ context, prompt, artifacts: result.artifacts, timeoutMs: timeoutSeconds * 1_000 });
