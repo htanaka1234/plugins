@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -59,6 +59,40 @@ test('a worktree review preserves CRLF working bytes and the LF-normalized Git i
   assert.equal(git(['status', '--porcelain', '-z'], worktree), git(['status', '--porcelain', '-z']));
   assert.ok(listWorktrees(repo).some((entry) => entry.detached && realpathSync(entry.worktree) === realpathSync(worktree)));
 });
+
+test('a review snapshot preserves LF edits to a file configured for CRLF checkout', (t) => {
+  const { git, message, repo, scratch } = fixture(t);
+  const worktree = join(scratch, 'review worktree');
+  const contents = 'top\nedited\nbottom\n';
+  writeFileSync(join(repo, message), contents);
+  const head = commitAt(repo, 'HEAD');
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+
+  snapshotReview(repo, worktree, head, scratch);
+
+  assert.equal(readFileSync(join(worktree, message), 'utf8'), contents);
+  assert.equal(git(['ls-files', '--stage', '-z'], worktree), git(['ls-files', '--stage', '-z']));
+});
+
+test('a review snapshot preserves executability on edited files when Git ignores mode changes',
+  { skip: process.platform === 'win32' }, (t) => {
+    const { git, message, repo, scratch } = fixture(t);
+    const worktree = join(scratch, 'review worktree');
+    const source = join(repo, message);
+    const contents = 'top\r\nedited\r\nbottom\r\n';
+    git(['config', 'core.filemode', 'false']);
+    writeFileSync(source, contents);
+    chmodSync(source, 0o755);
+    const head = commitAt(repo, 'HEAD');
+    addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+
+    snapshotReview(repo, worktree, head, scratch);
+
+    const destination = join(worktree, message);
+    assert.equal(readFileSync(destination, 'utf8'), contents);
+    assert.equal(statSync(destination).mode & 0o100, 0o100);
+    assert.equal(git(['ls-files', '--stage', '-z'], worktree), git(['ls-files', '--stage', '-z']));
+  });
 
 for (const kind of ['staged', 'intent-to-add']) {
   test(`a review snapshot suppresses post-index-change hooks while copying ${kind} changes`, (t) => {
@@ -154,6 +188,27 @@ test('a divergent destination cannot be accepted as a review snapshot', (t) => {
 
   assert.throws(() => snapshotReview(repo, worktree, head, scratch), /does not match the source worktree/);
   assert.equal(git(['status', '--porcelain', '-z']), '');
+});
+
+test('a review snapshot rejects a divergent edit outside the patch context of the same file', (t) => {
+  const { git, message, repo, scratch } = fixture(t);
+  const worktree = join(scratch, 'review worktree');
+  const source = join(repo, message);
+  const destination = join(worktree, message);
+  const base = 'first\r\ncontext 1\r\ncontext 2\r\ncontext 3\r\nlast\r\n';
+  writeFileSync(source, base);
+  git(['add', '--', message]);
+  git(['commit', '-m', 'fixture with context']);
+  const head = commitAt(repo, 'HEAD');
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+  const edited = base.replace('first', 'source edit');
+  writeFileSync(source, edited);
+  const extra = 'destination edit\r\n';
+  writeFileSync(destination, base + extra);
+
+  assert.throws(() => snapshotReview(repo, worktree, head, scratch), /does not match the source worktree/);
+  assert.equal(readFileSync(destination, 'utf8'), edited + extra);
+  assert.equal(readFileSync(source, 'utf8'), edited);
 });
 
 test('a review snapshot records and excludes embedded repositories while copying ordinary untracked files', (t) => {

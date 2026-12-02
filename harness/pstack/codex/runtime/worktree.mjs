@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync,
+  renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { runCommand } from './common.mjs';
 
@@ -182,6 +183,32 @@ function hashPath(file) {
   return digest.digest('hex');
 }
 
+function restoreTrackedFile(repo, worktree, { status, path, sha256 }) {
+  if (status === 'D') return;
+  const destination = reviewPath(worktree, path);
+  if (!lstatSync(destination, { throwIfNoEntry: false })?.isFile() || hashPath(destination) === sha256) return;
+  const source = reviewPath(repo, path);
+  const info = lstatSync(source, { throwIfNoEntry: false });
+  if (!info?.isFile()) return;
+
+  // The patch uses Git's clean bytes. Check those before restoring the source's raw representation.
+  const contents = readFileSync(source);
+  const patched = readFileSync(destination);
+  const hash = ['hash-object', `--path=${path}`, '--stdin'];
+  if (!contents.equals(patched) && git(repo, hash, { input: contents }) !== git(repo, hash, { input: patched })) return;
+
+  // Replace the checkout entry without writing through an existing link.
+  const temporary = mkdtempSync(join(dirname(destination), '.pstack-review-'));
+  try {
+    const replacement = join(temporary, 'file');
+    writeFileSync(replacement, contents, { mode: 0o600 });
+    if (process.platform !== 'win32') chmodSync(replacement, info.mode & 0o777);
+    renameSync(replacement, destination);
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 export function snapshotReview(repo, worktree, head, runDirectory) {
   if (git(repo, ['ls-files', '--unmerged', '-z'])) {
     throw new Error('Resolve unmerged index entries before creating a review snapshot.');
@@ -202,6 +229,7 @@ export function snapshotReview(repo, worktree, head, runDirectory) {
     const index = name === 'staged' ? ['--index'] : [];
     gitWithoutHooks(worktree, hooks, ['apply', '--whitespace=nowarn', ...index, patchPath]);
   }
+  for (const change of before.working) restoreTrackedFile(repo, worktree, change);
   const untracked = [];
   const excludedUntracked = [];
   for (const path of before.untracked) {
