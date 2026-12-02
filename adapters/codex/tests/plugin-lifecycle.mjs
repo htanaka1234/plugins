@@ -40,10 +40,10 @@ function inside(root, path) {
 }
 
 test("real Codex installs, refreshes, and removes pstack without removing unrelated state", (t) => {
-  const temp = realpathSync(tmpdir());
+  const temp = realpathSync.native(tmpdir());
   const root = mkdtempSync(join(temp, fixturePrefix));
   t.after(() => {
-    const target = realpathSync(root);
+    const target = realpathSync.native(root);
     assert.equal(dirname(target), temp);
     assert.ok(relative(temp, target).startsWith(fixturePrefix));
     rmSync(target, { recursive: true, force: true });
@@ -77,9 +77,12 @@ test("real Codex installs, refreshes, and removes pstack without removing unrela
   };
   const call = (...args) => JSON.parse(invoke("plugin", ...args, "--json"));
   const installed = (name = marketplace) => call("list", "--marketplace", name).installed.map(({ pluginId }) => pluginId);
+  const canonicalHome = realpathSync.native(home);
   const installedReadme = (receipt) => {
-    assert.ok(inside(home, realpathSync(receipt.installedPath)), "Plugin install must use isolated CODEX_HOME");
-    return read(join(receipt.installedPath, "README.md"));
+    // Windows can expose the same directory through a short path or a namespaced path.
+    const destination = realpathSync.native(receipt.installedPath);
+    assert.ok(inside(canonicalHome, destination), `Expected plugin install in ${canonicalHome}, received ${destination}`);
+    return read(join(destination, "README.md"));
   };
 
   t.diagnostic(`${invoke("--version").trim()}, ${process.platform}, ${process.version}`);
