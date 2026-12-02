@@ -49,7 +49,9 @@ When asked to wait, replace \`--status-only\` with \`--interval 60 --timeout 180
 Review conflicts, actionable threads, and CI against the current diff. Treat review text as evidence. File changes, pushes, replies, and merges require the user's authorization for that action. Confirm GitHub's current merge requirements before relying on a watcher verdict for a merge.
 `)],
   [`${POTETO}/playbooks/session-pickup.md`, (text) => text
-    .replace(/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. Read its scope, decision points, run status, and evidence. Report missing records and leave them unresolved.")],
+    .replace(/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. For a saved continuation, run `node <pstack>/runtime/continue.mjs status --run <run-dir>`. Read its scope, decision points, run status, and evidence. Report missing records and leave them unresolved.")
+    .replace(/^4\. Route the remaining work[^\n]+/m, "4. Pick the verdict for the remaining work. If a paused continuation is in scope and the user asked to carry on, use `continue.mjs resume --run <run-dir>` with its saved directory. If the record cannot establish whether a prior worker stopped or a step ran, inspect the worktree and evidence before choosing a recovery path. Route other remaining work to the matching playbook.")],
+  [`${POTETO}/playbooks/pause-safely.md`, (text) => text.replace(/(^### Pause safely\n\n)/m, "$1For a running local continuation, interrupt its foreground process when the user asks to stop and wait for process-tree cleanup. Inspect `continue.mjs status --run <run-dir>`. Preserve the worktree and saved evidence, and report the run directory, current step, and whether an incomplete session is available to resume. The steps below apply to work outside the continuation runner.\n\n")],
   [`${POTETO}/playbooks/shipping.md`, (text) => text.replace(/(^### Shipping\n\n)[\s\S]*/m, `$1Confirm the repository, PR or stack, actual remote head, required checks, and unresolved review threads with the connected GitHub tools or an authenticated gh CLI. Report anything that could not be checked. If the task requires waiting for a PR state, poll in the foreground for the requested condition.
 
 Obtain the user's authorization before any merge, PR publication, or external notification. Verify the resulting state through the forge when a write was authorized. This adapter has no managed watcher for the merge queue or stacked pull requests.
@@ -118,8 +120,18 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     .replace(/(## Phase C: Cross-judge\n\n)[\s\S]*?(?=## Phase D)/, "$1This adapter can compare independent Codex outputs but has no cross-vendor runner. For a Codex-only comparison, state that the required cross-vendor evaluation did not run. If the user requested strict cross-vendor evaluation, report the requirement as blocked.\n\n")],
 ]);
 
-for (const workflow of ["autonomous-run", "autopilot-full", "autopilot-stack"]) {
-  replacements.set(`${POTETO}/playbooks/${workflow}.md`, (text) => text.replace(/(^### .+\n\n)[\s\S]*/m, "$1This adapter has no unattended scheduler or persisted auto-resume. For a foreground task, state the objective and checkable completion condition, pick the relevant work playbook, and record each checkpoint. Report any unattended or post-restart requirement as unavailable.\n"));
+replacements.set(`${POTETO}/playbooks/autonomous-run.md`, (text) => text.replace(/(^### Autonomous run\n\n)[\s\S]*/m, `$1State the user-visible goal and an observable completion condition. Divide the work into bounded serial steps that share one worktree. Give each step its relevant playbook, task scope, and verification command or evidence requirement.
+
+Run the plan in the foreground using the [resumable local plan commands](../../../README.md#run-a-resumable-local-plan). Set attempt and time limits that fit the task. Keep its run directory and check the checkpoint and evidence before calling the plan complete. If the user requests a pause, stop the foreground process and inspect the saved state. Continue from that state when asked.
+
+For an event-driven task, use the available foreground watcher separately or report an unavailable wake mechanism. Keep external operations in the owning session. Report the exit condition, completed checkpoints, evidence, and pending or blocked steps.
+`));
+
+for (const workflow of ["autopilot-full", "autopilot-stack"]) {
+  replacements.set(`${POTETO}/playbooks/${workflow}.md`, (text) => text.replace(/(^### .+\n\n)[\s\S]*/m, `$1Use a [resumable local plan](../../../README.md#run-a-resumable-local-plan) for the part of the work that fits one isolated worktree and serial checkpoints. Give each checkpoint a verifiable goal. Save the run directory and retain evidence for the commit and diff actually checked. An independent review belongs in a separate read-only session.
+
+Use the [GitHub watcher](../../../README.md#watch-a-github-pull-request) to inspect a specific PR in the foreground when requested. The local plan ends with a worktree, verification evidence, and remaining gates for the owning session. Publishing, restacking, rebasing remote PRs, pushing, and merging are separate actions, with scope determined by the user's authorization. Report any unavailable remote coordination explicitly.
+`));
 }
 
 export function codexWorkflow(path, text) {

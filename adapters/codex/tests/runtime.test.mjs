@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readCodexEvents } from '../runtime/codex-session.mjs';
 
 const exec = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -196,4 +197,27 @@ test('a blocked report and a zero-exit process without a report remain distingui
     assert.equal(JSON.parse(error.stdout).status, 'failed');
     return true;
   });
+});
+
+test('Codex recovery preserves the terminal-turn message and tolerates only an incomplete final line', async (t) => {
+  const { gitRoot } = fixture(t);
+  const path = join(dirname(gitRoot), '回復 events.jsonl');
+  const sessionId = 'dec9315d-c9c6-410b-84e4-2de551b12516';
+  const message = '{"status":"complete"}';
+  const events = [
+    { type: 'thread.started', thread_id: sessionId },
+    { type: 'turn.started' },
+    { type: 'item.completed', item: { type: 'agent_message', text: message } },
+    { type: 'turn.completed' },
+  ].map((event) => JSON.stringify(event)).join('\r\n');
+  const incomplete = '{"type":"turn.fail';
+  writeFileSync(path, `${events}\r\n${incomplete}`);
+  assert.deepEqual(await readCodexEvents(path, { allowPartial: true }), {
+    sessionId, turn: { type: 'turn.completed' }, lastMessage: message, partial: true,
+  });
+  await assert.rejects(readCodexEvents(path), SyntaxError);
+  writeFileSync(path, `${events}\r\n${incomplete}\r\n`);
+  await assert.rejects(readCodexEvents(path, { allowPartial: true }), SyntaxError);
+  writeFileSync(path, `${events}\r\n{"type":"turn.started"}`);
+  assert.deepEqual(await readCodexEvents(path), { sessionId, turn: undefined, lastMessage: undefined, partial: false });
 });

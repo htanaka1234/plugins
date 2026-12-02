@@ -70,6 +70,43 @@ The watcher emits newline-delimited JSON by default. `--status-only` returns one
 
 In Codex, invoke `$pstack:poteto-mode` and ask it to watch a specific GitHub PR. The session can follow the [Babysit playbook](./skills/poteto-mode/playbooks/babysit.md) and wait for the result. The watcher reads GitHub status, review threads, and CI. Persistent unattended runs and resuming after a closed session are separate features.
 
+## Run a resumable local plan
+
+Use a continuation when a task has ordered steps that can share one isolated Git worktree. Write a UTF-8 Markdown brief for each step. State the scope and the checks required for that step to count as complete.
+
+```json
+{
+  "steps": [
+    { "id": "reproduce", "taskFile": "reproduce.md", "skill": "poteto-mode" },
+    { "id": "fix", "taskFile": "fix.md", "skill": "poteto-mode" },
+    { "id": "verify", "taskFile": "verify.md", "skill": "poteto-mode" }
+  ]
+}
+```
+
+Save the plan as `plan.json` and place the briefs next to it. The adapter resolves the task paths relative to the plan and saves their contents at startup. Give each step a distinct lowercase ID. A step defaults to `poteto-mode` when it omits `skill`.
+
+The default `--kind worker` starts from the current commit in a writable worktree. Use `--kind review` for a read-only review of the current snapshot. One worktree and kind apply to the entire plan. Use `--base <ref>` to set a worker's starting commit or a review's comparison ref. This command allows up to six launches, including resumptions, before an elapsed deadline of one hour.
+
+```text
+node "<pstack>/runtime/continue.mjs" start --plan "<path-to-plan.json>" --cwd "<target-repo>" --kind worker --max-attempts 6 --timeout-seconds 3600
+```
+
+Keep the run directory printed to stderr. Press Ctrl+C in the foreground to pause, then wait for the process to finish stopping. To inspect the run or resume it in a later terminal, point to that same directory:
+
+```text
+node "<pstack>/runtime/continue.mjs" status --run "<run-dir>"
+node "<pstack>/runtime/continue.mjs" resume --run "<run-dir>"
+```
+
+Resume uses the saved Codex session of the incomplete step and skips completed checkpoints. The defaults are eight launches and a 1,800-second deadline measured from creation. The launch count includes retries and resumed Codex sessions. The deadline includes any time spent paused. Resume on the same host, or in the same WSL distro, with the same installed package, Codex home, and worktree.
+
+Inspect `run.json` and the results and logs under `attempts/` before integrating changes. If a run needs review after an ambiguous interruption, verify that the prior worker has stopped and reconcile its changes and evidence. Then `resume --run "<run-dir>" --retry-incomplete` can retry that incomplete step within the original limits. This reuses the recorded session when available and starts a fresh one when the record has no session ID.
+
+Run directories default to `$CODEX_HOME/pstack/continuations` or `~/.codex/pstack/continuations`. Use `--state-dir` when starting a plan to select a directory outside the checkout and the installed package. The commands run in the foreground and handle local work only. GitHub polling uses the separate watcher. Publishing, pushing, or merging remain actions for the owning session.
+
+The `start` and `resume` exit codes are `0` for complete, `1` for failed, `2` for blocked, `3` for a limit reached, `4` for needs review, and `130` for interrupted.
+
 ## Model and effort
 
 To select a model for independent runs, create `.codex/pstack.json` in the target Git repository. Replace `your-model-id` with an ID supported by your account and listed in `codex debug models --bundled`. Select a corresponding effort from the model's `supported_reasoning_levels`.
@@ -99,7 +136,8 @@ Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list
 | UI, interactive CLI, formal verification, video | Conditional on an available project harness, PTY, browser controller, or toolchain. See the [dependency list](./dependencies.json). |
 | Manual PR actions | Conditional on the connected GitHub plugin or an authenticated `gh` installation and permission for the action. |
 | GitHub PR monitoring | Supported with the prepared watcher, Bun, and authenticated `gh`. |
+| Resumable local plans | Serial execution in a single worktree with saved checkpoints and a manual foreground resume. |
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
-| Unattended continuation and resume, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
+| Unattended scheduling, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
 
 The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs` to verify install, refresh, and removal against your local Codex CLI in an isolated home.

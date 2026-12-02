@@ -1,16 +1,14 @@
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, mkdtempSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { codexCommand, readConfig, runCommand, stateDirectory, verifyExec, verifySelection } from './common.mjs';
-import { runManagedProcess } from './process.mjs';
-import { addWorktree, commitAt, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, snapshotReview, worktreeStatus } from './worktree.mjs';
+import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, verifyCodexSession } from './codex-session.mjs';
+import { readConfig, stateDirectory } from './common.mjs';
+import { addWorktree, commitAt, listWorktrees, prepareStateDirectory, projectRoot, snapshotReview, worktreeStatus } from './worktree.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
-const schema = join(runtimeDirectory, 'result.schema.json');
 const usage = `Usage:
   node pstack.mjs run --kind review|worker --skill <slug> --task-file <markdown> [options]
   node pstack.mjs worktrees [--cwd <path>]
@@ -28,109 +26,6 @@ Results are JSON. Exit codes: 0 complete, 1 failed, 2 blocked, 130 interrupted.`
 const runOptions = Object.fromEntries([
   'kind', 'skill', 'task-file', 'cwd', 'base', 'state-dir', 'model', 'effort', 'timeout-seconds',
 ].map((option) => [option, { type: 'string' }]));
-
-function markdown(path) {
-  return readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
-}
-
-function makePrompt(plugin, result, task) {
-  const { base, sourceHead, kind, skill, worktree } = result;
-  const instructions = [
-    'docs/harness/codex.md',
-    'skills/poteto-mode/worker.md',
-    'agents/poteto-agent.md',
-    'skills/poteto-mode/SKILL.md',
-  ];
-  if (skill !== 'poteto-mode') {
-    instructions.push(`skills/${skill}/SKILL.md`);
-  }
-  const contents = instructions.map((path) => {
-    const absolutePath = join(plugin, path);
-    return `\n--- BEGIN ${absolutePath} ---\n${markdown(absolutePath)}\n--- END ${absolutePath} ---`;
-  });
-  const boundary = kind === 'review'
-    ? `Review only. The shell sandbox is read-only. Report only findings with evidence from commands you can run. Flag a verification as unavailable when it needs writes or unavailable tools. This checkout starts at ${sourceHead} and contains a snapshot of staged, unstaged and Git-visible untracked files. Compare to ${base} and inspect untracked files separately.`
-    : `Implement only the task within this independent worktree, checked out clean at ${base}. Run applicable verification, and leave the resulting changes here for the parent to inspect and integrate.`;
-
-  return [
-    'You are an independent pstack delegate. These invocation and task boundaries apply before the packaged workflows below.',
-    `Use this exact pstack installation for all skill and support file reads: ${plugin}`,
-    `Restrict work to this checkout: ${worktree}`,
-    boundary,
-    'The parent owns delegation and integration. Do not launch other agents, commit, push, post, or make other external changes.',
-    'Return the requested JSON. Record actual commands and output, keep verification gaps explicit, and return status "blocked" if a required step cannot be completed.',
-    `\n--- TASK ---\n${task}`,
-    ...contents,
-  ].join('\n');
-}
-
-function localToolOptions(codex, cwd) {
-  const options = ['--disable', 'apps', '--disable', 'hooks', '--disable', 'plugins'];
-  const response = runCommand(codex, [...options, 'mcp', 'list', '--json'], { cwd, env: gitEnvironment(), timeout: 15_000 });
-  if (response.error || response.status !== 0) {
-    throw new Error(`Cannot list configured MCP servers for the independent run. ${response.error?.message || response.stderr.trim()}`);
-  }
-  const servers = JSON.parse(response.stdout);
-  if (!Array.isArray(servers)) {
-    throw new Error('Codex returned an unexpected MCP server list.');
-  }
-  for (const server of servers) {
-    if (server.enabled === false) {
-      continue;
-    }
-    if (server.enabled !== true || typeof server.name !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(server.name)) {
-      throw new Error('Codex returned an MCP server that cannot be disabled by name.');
-    }
-    options.push('-c', `mcp_servers.${server.name}.enabled=false`);
-  }
-  return options;
-}
-
-async function executeCodex(codex, args, cwd, prompt, artifacts, timeoutSeconds) {
-  const stdout = openSync(artifacts.events, 'wx', 0o600);
-  let stderr;
-  let execution;
-  try {
-    stderr = openSync(artifacts.stderr, 'wx', 0o600);
-    execution = runManagedProcess(codex, args, {
-      cwd, env: gitEnvironment(), stdio: ['pipe', stdout, stderr], input: prompt, timeoutMs: timeoutSeconds * 1_000,
-    });
-  } finally {
-    closeSync(stdout);
-    if (stderr !== undefined) {
-      closeSync(stderr);
-    }
-  }
-  const { code, signal, stopped, stopError } = await execution;
-  return { code, signal, stopped, ...(stopError && { stopError }) };
-}
-
-async function readEvents(path) {
-  let sessionId;
-  let turn;
-  const lines = createInterface({ input: createReadStream(path, { encoding: 'utf8' }), crlfDelay: Infinity });
-  for await (const line of lines) {
-    if (!line.trim()) {
-      continue;
-    }
-    const event = JSON.parse(line);
-    if (event.type === 'thread.started') {
-      sessionId = event.thread_id;
-    } else if (['turn.completed', 'turn.failed'].includes(event.type)) {
-      turn = event;
-    }
-  }
-  return { sessionId, turn };
-}
-
-function agentReport(path) {
-  const report = JSON.parse(markdown(path));
-  if (!report || !['complete', 'blocked'].includes(report.status) || typeof report.summary !== 'string'
-      || !Array.isArray(report.verification) || !Array.isArray(report.findings)) {
-    throw new Error('Codex did not return the expected structured result.');
-  }
-  return report;
-}
 
 async function run(options) {
   const kind = options.kind;
@@ -150,9 +45,7 @@ async function run(options) {
   const plugin = realpathSync(pluginDirectory);
   const config = readConfig(repo);
   const selection = { model: options.model ?? config.model, effort: options.effort ?? config.effort };
-  const codex = codexCommand();
-  verifyExec(codex, repo);
-  verifySelection(codex, selection, repo);
+  const codex = verifyCodexSession(repo, selection);
   const sourceHead = commitAt(repo, 'HEAD');
   const base = options.base ? commitAt(repo, options.base) : sourceHead;
   const state = prepareStateDirectory(repo, resolve(options['state-dir'] || stateDirectory()));
@@ -178,21 +71,9 @@ async function run(options) {
     if (kind === 'review') {
       result.snapshot = snapshotReview(repo, result.worktree, sourceHead, runDirectory);
     }
-    const sandbox = kind === 'review' ? 'read-only' : 'workspace-write';
-    const toolOptions = localToolOptions(codex, result.worktree);
-    const args = [...toolOptions, '--ask-for-approval', 'never', 'exec', '--cd', result.worktree, '--sandbox', sandbox,
-      '--json', '--output-schema', schema, '--output-last-message', result.artifacts.message];
-    if (kind === 'worker') {
-      args.push('-c', 'sandbox_workspace_write.writable_roots=[]', '-c', 'sandbox_workspace_write.network_access=false');
-    }
-    if (selection.model !== undefined) {
-      args.push('--model', selection.model);
-    }
-    if (selection.effort !== undefined) {
-      args.push('-c', `model_reasoning_effort=${JSON.stringify(selection.effort)}`);
-    }
-    result.sandbox = sandbox;
-    result.process = await executeCodex(codex, [...args, '-'], result.worktree, prompt, result.artifacts, timeoutSeconds);
+    const context = prepareCodexSession({ repo, worktree: result.worktree, plugin, kind, selection, codex });
+    result.sandbox = context.sandbox;
+    result.process = await executeCodexTurn({ context, prompt, artifacts: result.artifacts, timeoutMs: timeoutSeconds * 1_000 });
     if (result.process.stopped) {
       result.status = result.process.stopped === 'interrupted' ? 'interrupted' : 'failed';
       result.error = `Codex execution stopped: ${result.process.stopped}.`;
@@ -203,12 +84,12 @@ async function run(options) {
     result.finalHead = commitAt(result.worktree, 'HEAD');
     result.gitStatus = worktreeStatus(result.worktree);
     if (!result.process.stopped) {
-      const { sessionId, turn } = await readEvents(result.artifacts.events);
+      const { sessionId, turn } = await readCodexEvents(result.artifacts.events);
       result.sessionId = sessionId ?? null;
       if (result.process.code !== 0 || turn?.type !== 'turn.completed' || !sessionId) {
         throw new Error(turn?.error?.message || 'Codex did not complete a session. See the event and stderr logs.');
       }
-      result.report = agentReport(result.artifacts.message);
+      result.report = readAgentReport(result.artifacts.message);
       result.status = result.report.status;
     }
   } catch (error) {

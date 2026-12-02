@@ -131,3 +131,24 @@ test('managed subprocess interrupt stops a real process tree before returning', 
   assert.equal(result.stopError, undefined);
   await checkStopped(files);
 });
+
+test('managed subprocess provides its PID synchronously before sending the prompt', async (t) => {
+  const files = fixture(t);
+  const receipt = join(files.directory, 'launched');
+  const command = `
+    const fs = require('node:fs');
+    const prompt = fs.readFileSync(0, 'utf8');
+    if (prompt !== 'hello' || fs.readFileSync(process.argv[1], 'utf8') !== String(process.pid)) process.exitCode = 3;
+  `;
+  let checked = false;
+  const execution = runManagedProcess({ command: process.execPath, args: [] }, ['-e', command, receipt], {
+    stdio: ['pipe', 'ignore', 'ignore'], input: 'hello',
+    onSpawn(pid) {
+      assert.ok(Number.isInteger(pid));
+      writeFileSync(receipt, String(pid));
+      checked = true;
+    },
+  });
+  assert.ok(checked);
+  assert.equal((await execution).code, 0);
+});

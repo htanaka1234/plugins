@@ -16,7 +16,7 @@ Read this file before following a pstack workflow in Codex. Its mappings take pr
 | `environment: "cloud"`, `cloud_base_branch` | Use a local isolated Git worktree. Choose the requested committed base with `--base`. |
 | `environment: "local"` | Use the current session for sequential work. Use separate worktrees if two sessions might edit concurrently. |
 | `run_in_background: true` | Launch independent jobs if the host supports them, retain their handles, then wait for and inspect every result. |
-| `resume` | Wait for a live worker in the current turn. A new adapter run requires a new brief with the earlier evidence. The current adapter has no persisted resume workflow. |
+| `resume` | Wait for a live worker in the current turn. For a saved continuation plan, use `runtime/continue.mjs status --run <run-dir>` to inspect it, then `resume --run <run-dir>` when the task calls for continuing. A standalone worker result can serve as evidence in a new brief. |
 | `file_attachments` | Put applicable absolute or worktree-relative paths in the brief and check that the worker can read them. |
 
 ## Worker kickoff and evidence
@@ -32,6 +32,10 @@ node <pstack>/runtime/pstack.mjs run --kind review|worker --cwd <repo> --skill <
 Replace the placeholders and quote paths in the shell. Use `--kind review` to review the branch with its staged, unstaged, and unignored untracked changes, and `--kind worker` for a clean, writable worktree at the chosen commit. Include the merge base via `--base` when reviewing a branch against its target branch. Wait for each result and inspect its recorded base, worktree, status, and evidence before preparing the next phase. The parent owns rerunning findings and integrating patches. Run built-ins that need to write build output in a separate writable verification worktree if necessary.
 
 The exit status, session completion, and reported verification answer different questions. For each claimed behavior, capture the command, observed output or artifact, and the commit or diff it ran against. Verify a fix with the same command before and after the change. A check that could not run remains unverified. For display checks, follow the project's verification procedure using the test harness, browser controller, or PTY currently available. The availability of a tool must come from the current session or actual discovery. Return discovered limitations in the result.
+
+## Continuation
+
+For bounded local work with verifiable serial steps, follow the [resumable-plan commands](../../README.md#run-a-resumable-local-plan). Use a single review or worker sandbox for the plan. Give each step one objective and record the exact evidence required to finish it. Wait for the foreground process and report the run directory, checkpoints, and outstanding work. After an explicit stop, wait for the process tree to stop before declaring the run paused. On pickup, inspect the recorded status before requesting resume. Use the saved worktree and Codex session, and preserve prior evidence when a process or session cannot be recovered.
 
 ## Models and setup
 
@@ -67,6 +71,6 @@ If a workflow needs an unavailable capability, name the step and the missing cap
 | Cursor Automations, routines, Benny, `make-bot-ui`, `SendToUser` | Requires the Cursor service or a future Codex implementation. |
 | Bugbot | Existing PR comments can be read as GitHub review evidence. Starting or waiting for Bugbot requires that service. |
 | Cursor's `agent-transcripts`, `recall`, and session pickup | Use this run's result and evidence files or a session supplied through Codex's public interface. The adapter does not scan account-wide transcript stores. |
-| Persistent autonomous runs and autopilot | Unattended coordination and resume are beyond this release. Keep polling within the current Codex session. |
+| Persistent autonomous runs and autopilot | Bound local steps with the continuation runner and resume from a saved run directory. Event-driven wakeups, scheduler hooks, and remote PR orchestration require a separate service. |
 | Worktree cleanup | Inspect the runtime's worktree list and use Git's non-forced remove on a reviewed, clean, inactive worktree. Keep worktrees with unknown activity or unrecovered changes. |
 | TLA+, Lean, diagram rendering, and video | Conditional on the corresponding toolchain being installed and an applicable verification command actually running. |

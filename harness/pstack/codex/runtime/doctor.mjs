@@ -126,7 +126,12 @@ function check({ cwd, stateDir, watchPrStateDir }) {
     return `GitHub CLI is authenticated and the watcher is prepared at ${prepared.cacheDir}.`;
   });
   record("project-verification", "prepare", "Confirm the target project's tests and browser or terminal driver when needed.");
-  record("autonomous-resume", "unsupported", "Durable pstack continuation is outside the initial adapter.");
+  probe("autonomous-resume", false, () => {
+    const help = command(codex, ["exec", "resume", "--help"]);
+    const missing = ["--json", "--output-schema", "--output-last-message"].filter((flag) => !help.includes(flag));
+    if (missing.length) throw new Error(`Codex exec resume lacks ${missing.join(", ")}.`);
+    return "Codex supports resuming a saved continuation session.";
+  });
   record("cross-vendor", "unsupported", "Workers use Codex sessions. Cross-vendor judging requires another runner.");
   record("cursor-services", "unsupported", "Cursor transcript access, Automations, Cloud Agents, and routines require separate adapters.");
   return checks;

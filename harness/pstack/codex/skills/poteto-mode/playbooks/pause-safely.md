@@ -1,5 +1,7 @@
 ### Pause safely
 
+For a running local continuation, interrupt its foreground process when the user asks to stop and wait for process-tree cleanup. Inspect `continue.mjs status --run <run-dir>`. Preserve the worktree and saved evidence, and report the run directory, current step, and whether an incomplete session is available to resume. The steps below apply to work outside the continuation runner.
+
 **You own a clean stop. Leave a checkpoint a cold-start agent can resume from.** This is explicit only. On "keep going", "going to bed, keep going", or "don't stop", do not pause.
 
 1. Stop at a safe boundary. Finish the current atomic step or back out of it. Start nothing new, and cancel any nested subagents.

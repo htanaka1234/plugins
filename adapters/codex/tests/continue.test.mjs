@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const plugin = join(root, 'harness', 'pstack', 'codex');
+const cli = join(plugin, 'runtime', 'continue.mjs');
+const firstSession = '00000000-0000-0000-0000-000000000001';
+const secondSession = '00000000-0000-0000-0000-000000000002';
+
+const fakeCodex = String.raw`
+import assert from 'node:assert/strict';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const args = process.argv.slice(2);
+const data = process.env.CONTINUATION_FIXTURE;
+const mode = process.env.CONTINUATION_MODE;
+if (args.includes('--help')) {
+  console.log('--json --sandbox --cd --output-schema --output-last-message');
+} else if (args.includes('mcp')) {
+  console.log('[]');
+} else {
+  const event = (value) => console.log(JSON.stringify(value));
+  const prompt = readFileSync(0, 'utf8');
+  const step = prompt.match(/Continuation step: (first|second)\./)?.[1];
+  assert.ok(step, prompt);
+  assert.match(prompt, new RegExp('ORIGINAL_' + step.toUpperCase()));
+  assert.equal(args.at(-1), '-');
+  const resumed = args.includes('resume');
+  const id = '00000000-0000-0000-0000-00000000000' + (step === 'first' ? '1' : '2');
+  if (resumed) assert.equal(args.at(-2), id);
+  appendFileSync(join(data, 'launches.jsonl'), JSON.stringify({ step, resumed, id, pid: process.pid }) + '\n');
+  if (mode === 'uncertain' && !existsSync(join(data, 'first-launch-failed'))) {
+    writeFileSync(join(data, 'first-launch-failed'), 'no session was recorded');
+    process.exit(7);
+  }
+  event({ type: 'thread.started', thread_id: id });
+  event({ type: 'turn.started' });
+  if (!resumed) appendFileSync('effects.txt', step + '\n');
+  if (mode === 'pause' && step === 'second' && !resumed || mode === 'timeout') {
+    writeFileSync(join(data, 'waiting'), 'ready');
+    await wait(60_000);
+  }
+  if (mode === 'crash' && step === 'first') {
+    writeFileSync(join(data, 'waiting'), 'ready');
+    while (!existsSync(join(data, 'release'))) await wait(25);
+  }
+  const report = {status:'complete', summary:'Step ' + step,
+    verification:[{command:'test fixture',outcome:'passed',output:step}],findings:[]};
+  event({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(report) } });
+  event({ type: 'turn.completed' });
+  // The crash case leaves a partial last-message file and a truncated trailing
+  // event; the complete terminal event must still recover its checkpoint.
+  const crash = mode === 'crash' && step === 'first';
+  writeFileSync(args[args.indexOf('--output-last-message') + 1], crash ? '{' : JSON.stringify(report));
+  if (crash) process.stdout.write('{');
+}
+`;
+
+const signalShim = String.raw`
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+if (process.argv[1]?.endsWith('continue.mjs')) {
+  const timer = setInterval(() => {
+    if (existsSync(join(process.env.CONTINUATION_FIXTURE, 'interrupt'))) {
+      clearInterval(timer);
+      process.emit('SIGINT');
+    }
+  }, 15);
+  timer.unref();
+}
+`;
+
+async function until(check, description, timeoutMs = 15_000) {
+  const before = Date.now() + timeoutMs;
+  do {
+    if (check()) return;
+    await wait(35);
+  } while (Date.now() < before);
+  throw new Error(`Timed out waiting for ${description}.`);
+}
+
+function fixture(t, mode) {
+  const scratch = join(root, 'dist');
+  mkdirSync(scratch, { recursive: true });
+  const parent = realpathSync(scratch);
+  const directory = mkdtempSync(join(parent, 'pstack-continuation-日本語 '));
+  const repo = join(directory, 'git repo');
+  const store = join(directory, '状態 store');
+  const plan = join(directory, 'plan.json');
+  const mock = join(directory, 'fixture.mjs');
+  const shim = join(directory, 'signal.mjs');
+  t.after(() => {
+    assert.equal(dirname(realpathSync(directory)), parent);
+    rmSync(directory, { recursive: true, force: true, maxRetries: 4 });
+  });
+  mkdirSync(repo);
+  mkdirSync(join(directory, 'codex home'));
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '--template=');
+  git('config', 'user.name', 'pstack fixture');
+  git('config', 'user.email', 'pstack@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+  writeFileSync(join(repo, 'effects.txt'), 'baseline\n');
+  git('add', 'effects.txt');
+  git('commit', '-m', 'fixture baseline');
+  writeFileSync(plan, JSON.stringify({ steps: [{ id: 'first', taskFile: 'first.md' }, { id: 'second', taskFile: 'second.md' }] }));
+  writeFileSync(join(directory, 'first.md'), 'ORIGINAL_FIRST');
+  writeFileSync(join(directory, 'second.md'), 'ORIGINAL_SECOND');
+  writeFileSync(mock, fakeCodex);
+  writeFileSync(shim, signalShim);
+  const env = { ...process.env, CODEX_HOME: join(directory, 'codex home'), PSTACK_CODEX: mock,
+    CONTINUATION_FIXTURE: directory, CONTINUATION_MODE: mode };
+
+  function call(args, emitSignal = false) {
+    const nodeArgs = [cli, ...args];
+    if (emitSignal) nodeArgs.unshift('--import', pathToFileURL(shim).href);
+    const child = spawn(process.execPath, nodeArgs, { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    const done = new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', (code, signal) => {
+        try {
+          resolve({ code, signal, stdout, stderr, state: stdout.trim() ? JSON.parse(stdout) : null });
+        } catch (error) {
+          reject(new Error(`Unexpected continuation output: ${stderr}${stdout}`, { cause: error }));
+        }
+      });
+    });
+    return { child, done };
+  }
+
+  return {
+    directory, repo, store, plan,
+    start: (options = [], emitSignal = false) => call(['start', '--plan', plan, '--cwd', repo, '--state-dir', store, ...options], emitSignal),
+    resume: (run, ...options) => call(['resume', '--run', run, ...options]).done,
+    status: (run) => call(['status', '--run', run]).done,
+    runs: () => join(store, readdirSync(store).find((name) => name.startsWith('continuation-'))),
+    launches: () => readFileSync(join(directory, 'launches.jsonl'), 'utf8').trim().split('\n').map((row) => JSON.parse(row)),
+    waitPoint: () => until(() => existsSync(join(directory, 'waiting')), 'in-flight step'),
+  };
+}
+
+test('a stopped plan resumes the incomplete step by session ID and skips completed checkpoints', { timeout: 45_000 }, async (t) => {
+  const f = fixture(t, 'pause');
+  const start = f.start([], process.platform === 'win32');
+  await f.waitPoint();
+  if (process.platform === 'win32') writeFileSync(join(f.directory, 'interrupt'), 'stop');
+  else start.child.kill('SIGINT');
+  const stopped = await start.done;
+  assert.equal(stopped.code, 130, stopped.stderr + stopped.stdout);
+  assert.equal(stopped.state.status, 'interrupted');
+  assert.equal(stopped.state.steps[0].status, 'complete');
+  assert.equal(stopped.state.attempts[1].sessionId, secondSession);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false]]);
+  const run = f.runs();
+  assert.equal((await f.status(run)).state.status, 'interrupted');
+  writeFileSync(join(f.directory, 'second.md'), 'UNEXPECTED_REPLACEMENT');
+  const resumed = await f.resume(run);
+  assert.equal(resumed.code, 0, resumed.stderr + resumed.stdout);
+  assert.equal(resumed.state.attempts[2].sessionId, secondSession);
+  assert.equal(resumed.state.steps[0].completedBy, 1);
+  assert.equal(resumed.state.steps[1].completedBy, 3);
+  const effects = readFileSync(join(resumed.state.worktree, 'effects.txt'), 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(effects, 'baseline\nfirst\nsecond\n');
+  assert.match(readFileSync(join(f.repo, 'effects.txt'), 'utf8'), /^baseline\r?\n$/);
+  assert.equal((await f.resume(run)).state.attempts.length, 3);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false], ['second', true]]);
+});
+
+test('a restarted runner recovers a terminal receipt even when the checkpoint write never ran', { timeout: 45_000 }, async (t) => {
+  const f = fixture(t, 'crash');
+  const start = f.start();
+  await f.waitPoint();
+  const [first] = f.launches();
+  assert.equal(first.id, firstSession);
+  assert.ok(start.child.kill('SIGKILL'));
+  await start.done;
+  try {
+    const occupied = await f.resume(f.runs());
+    assert.equal(occupied.code, 4, occupied.stderr + occupied.stdout);
+    assert.match(occupied.state.reason, /still has a live process/);
+    assert.equal(f.launches().length, 1);
+  } finally {
+    writeFileSync(join(f.directory, 'release'), 'finish');
+  }
+  await until(() => {
+    try {
+      process.kill(first.pid, 0);
+      return false;
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+      return true;
+    }
+  }, 'detached fixture exit');
+  const state = (await f.resume(f.runs())).state;
+  assert.equal(state.status, 'complete', JSON.stringify(state));
+  assert.equal(state.attempts[0].recovered, true);
+  assert.equal(state.steps[0].completedBy, 1);
+  assert.equal(state.steps[1].completedBy, 2);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['second', false]]);
+});
+
+test('the saved attempt budget still applies after a restart', { timeout: 30_000 }, async (t) => {
+  const f = fixture(t, 'normal');
+  const first = await f.start(['--max-attempts', '1']).done;
+  assert.equal(first.code, 3, first.stderr + first.stdout);
+  assert.equal(first.state.steps[0].status, 'complete');
+  assert.equal(first.state.steps[1].status, 'pending');
+  assert.equal((await f.resume(f.runs())).code, 3);
+  assert.deepEqual(f.launches().map(({ step }) => step), ['first']);
+});
+
+test('a step without a saved session requires explicit reconciliation before it can start again', { timeout: 30_000 }, async (t) => {
+  const f = fixture(t, 'uncertain');
+  const failed = await f.start().done;
+  assert.equal(failed.code, 1, failed.stderr + failed.stdout);
+  assert.equal(failed.state.attempts[0].sessionId, null);
+  const guarded = await f.resume(f.runs());
+  assert.equal(guarded.code, 4);
+  assert.equal(f.launches().length, 1);
+  const retried = await f.resume(f.runs(), '--retry-incomplete');
+  assert.equal(retried.code, 0, retried.stderr + retried.stdout);
+  assert.deepEqual(f.launches().map(({ step, resumed }) => [step, resumed]), [['first', false], ['first', false], ['second', false]]);
+});
+
+test('the saved deadline limits a slow run and prevents fresh launches after it expires', { timeout: 30_000 }, async (t) => {
+  const f = fixture(t, 'timeout');
+  const original = await f.start(['--timeout-seconds', '4']).done;
+  assert.equal(original.code, 3, original.stderr + original.stdout);
+  assert.equal(original.state.status, 'limited');
+  const after = await f.resume(f.runs());
+  assert.equal(after.code, 3, after.stderr + after.stdout);
+  assert.equal(after.state.attempts.length, original.state.attempts.length);
+  assert.equal(after.state.deadline, original.state.deadline);
+  assert.equal(after.state.steps[1].status, 'pending');
+});

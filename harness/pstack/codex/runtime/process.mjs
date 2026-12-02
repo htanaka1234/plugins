@@ -46,10 +46,11 @@ async function stopTree(child, signal) {
   signalGroup(child.pid, 'SIGKILL');
 }
 
-export function runManagedProcess(spec, args, { input, timeoutMs, ...options } = {}) {
+export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...options } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(spec.command, [...spec.args, ...args], { ...options, detached: true, windowsHide: true });
     let abnormalExit;
+    let persistenceError;
     let stopped;
     let stopSignal;
     let stopping;
@@ -69,21 +70,31 @@ export function runManagedProcess(spec, args, { input, timeoutMs, ...options } =
     process.on('SIGTERM', terminate);
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => stop('timeout', 'SIGTERM'), timeoutMs);
     child.once('error', (error) => { abnormalExit = error; });
-    if (input !== undefined) {
-      // The command can reject its arguments and exit before consuming stdin.
-      child.stdin.on('error', () => {});
-      child.stdin.end(input, 'utf8');
-    }
     child.once('close', (code, signal) => {
       clearTimeout(timer);
       void finish(code, signal);
     });
+    if (child.pid) {
+      try {
+        onSpawn?.(child.pid);
+      } catch (error) {
+        persistenceError = error instanceof Error ? error : new Error(String(error));
+        stop('spawn-callback-failed', 'SIGTERM');
+      }
+    }
+    if (input !== undefined && !persistenceError) {
+      // The command can reject its arguments and exit before consuming stdin.
+      child.stdin.on('error', () => {});
+      child.stdin.end(input, 'utf8');
+    }
 
     async function finish(code, signal) {
       const stopError = await stopping;
       process.off('SIGINT', interrupt);
       process.off('SIGTERM', terminate);
-      if (abnormalExit && !stopped) {
+      if (persistenceError) {
+        reject(stopError ? new Error(`${persistenceError.message} ${stopError}`, { cause: persistenceError }) : persistenceError);
+      } else if (abnormalExit && !stopped) {
         reject(abnormalExit);
       } else {
         resolve({ code, signal, stopped, stopSignal, ...(stopError && { stopError }) });
