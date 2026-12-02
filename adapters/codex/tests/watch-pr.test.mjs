@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { copyFixtureTree } from './fixture-files.mjs';
 
 const exec = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -156,11 +157,9 @@ function fixture(t) {
   const bun = join(directory, 'fake Bun.mjs');
   const runtime = join(bundle, 'runtime');
   mkdirSync(project);
-  cpSync(join(repoRoot, 'adapters/codex/runtime'), runtime, { recursive: true });
-  cpSync(join(repoRoot, 'pstack/skills/poteto-mode/scripts'), join(bundle, 'skills/poteto-mode/scripts'), {
-    recursive: true,
-    filter: (path) => !/(?:^|[\\/])node_modules(?:[\\/]|$)/.test(path),
-  });
+  copyFixtureTree(join(repoRoot, 'adapters/codex/runtime'), runtime);
+  copyFixtureTree(join(repoRoot, 'pstack/skills/poteto-mode/scripts'), join(bundle, 'skills/poteto-mode/scripts'),
+    (path) => !/(?:^|[\\/])node_modules(?:[\\/]|$)/.test(path));
   writeFileSync(bun, bunFixture);
   const launcher = join(runtime, 'watch-pr.mjs');
   const target = ['--owner', 'fixture', '--repo', 'app', '--pr', '23'];
@@ -268,7 +267,7 @@ test('watch-pr retries checks that span a changed head or base and refreshes its
   const readerFile = join(directory, 'watch-pr-reader.mjs');
   cpSync(join(repoRoot, 'adapters/codex/runtime/watch-pr-reader.mjs'), readerFile);
   cpSync(join(repoRoot, 'adapters/codex/runtime/watch-pr-deadline.mjs'), join(directory, 'watch-pr-deadline.mjs'));
-  cpSync(join(repoRoot, 'pstack/skills/poteto-mode/scripts/watch-pr'), join(directory, 'watch-pr'), { recursive: true });
+  copyFixtureTree(join(repoRoot, 'pstack/skills/poteto-mode/scripts/watch-pr'), join(directory, 'watch-pr'));
   const { VerifiedGitHubReader } = await import(pathToFileURL(readerFile));
   const context = { owner: 'fixture', repo: 'app', number: 23 };
   const firstHead = 'a'.repeat(40);

@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { codexCommand, runCommand } from "../runtime/common.mjs";
+import { copyFixtureTree } from "./fixture-files.mjs";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const marketplace = "pstack-codex";
@@ -57,7 +58,7 @@ test("real Codex installs, refreshes, and removes pstack without removing unrela
   mkdirSync(runs, { recursive: true });
   mkdirSync(cwd);
   cpSync(join(repo, ".agents", "plugins", "marketplace.json"), join(source, ".agents", "plugins", "marketplace.json"));
-  cpSync(join(repo, "harness", "pstack", "codex"), packageRoot, { recursive: true });
+  copyFixtureTree(join(repo, "harness", "pstack", "codex"), packageRoot);
   makeOtherMarketplace(independent);
 
   const config = join(home, "config.toml");

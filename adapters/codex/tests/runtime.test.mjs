@@ -1,11 +1,12 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readCodexEvents } from '../runtime/codex-session.mjs';
+import { copyFixtureTree } from './fixture-files.mjs';
 
 const exec = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -123,7 +124,7 @@ function fixture(t) {
   git(['add', '--', tracked, binary]);
   writeFileSync(join(gitRoot, tracked), 'UNSTAGED\r\nSTAGED\r\nthird\r\n');
   writeFileSync(join(gitRoot, untracked), 'untracked\n');
-  cpSync(join(repoRoot, 'adapters/codex/runtime'), join(plugin, 'runtime'), { recursive: true });
+  copyFixtureTree(join(repoRoot, 'adapters/codex/runtime'), join(plugin, 'runtime'));
   for (const [file, content] of Object.entries({
     'docs/harness/codex.md': 'Pinned Codex harness',
     'skills/poteto-mode/worker.md': 'Pinned worker',

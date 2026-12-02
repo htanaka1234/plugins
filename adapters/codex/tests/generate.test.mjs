@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { CODEX_GUIDE_SOURCE, renderCodex } from "../generate.mjs";
 import { codexWorkflow } from "../workflow-overrides.mjs";
+import { copyFixtureTree } from "./fixture-files.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const files = renderCodex(root);
@@ -75,7 +76,7 @@ test("the harness check reports unmanaged root entries and generation preserves 
     rmSync(target, { recursive: true });
   });
   for (const source of ["adapters", "cursor-team-kit", "pstack", "scripts"]) {
-    cpSync(join(root, source), join(fixture, source), { recursive: true });
+    copyFixtureTree(join(root, source), join(fixture, source));
   }
   const generate = (...args) => spawnSync(process.execPath, ["scripts/generate-pstack-harness-trees.mjs", ...args], {
     cwd: fixture, encoding: "utf8",
