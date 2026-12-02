@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -101,6 +101,48 @@ test('a review snapshot leaves both indexes untouched when tracked content only 
   assert.equal(existsSync(join(repo, 'hook-ran')), false);
   assert.equal(existsSync(join(worktree, 'hook-ran')), false);
   assert.deepEqual(indexes.map((path) => readFileSync(path)), indexContents);
+});
+
+test('a review snapshot compares file state across branch-specific diff settings', (t) => {
+  const { git, message, repo, scratch } = fixture(t);
+  const worktree = join(scratch, 'review worktree');
+  const renamed = 'renamed review file.txt';
+  const edited = 'sections.txt';
+  const removed = 'removed.txt';
+  const attributes = join(repo, '.gitattributes');
+  const lines = ['SECTION Alpha', ...Array.from({ length: 10 }, (_, index) => `ordinary line ${index}`)];
+  writeFileSync(attributes, `${readFileSync(attributes, 'utf8')}${edited} diff=reviewstyle\n`);
+  writeFileSync(join(repo, edited), `${lines.join('\r\n')}\r\n`);
+  writeFileSync(join(repo, removed), 'tracked entry\r\n');
+  git(['add', '--', '.gitattributes', edited, removed]);
+  git(['commit', '-m', 'review fixture diff driver']);
+  git(['switch', '-c', 'pstack-review-source']);
+  git(['config', '--local', 'diff.renames', 'true']);
+  const branchConfig = join(repo, '.git', 'review-diff.conf');
+  git(['config', '--file', branchConfig, 'diff.renames', 'false']);
+  git(['config', '--file', branchConfig, 'diff.reviewstyle.xfuncname', '^SECTION .*$']);
+  git(['config', '--local', 'includeIf.onbranch:pstack-review-source.path', 'review-diff.conf']);
+  git(['mv', '--', message, renamed]);
+  lines[9] = 'edited line';
+  const editedContents = `${lines.join('\r\n')}\r\n`;
+  writeFileSync(join(repo, edited), editedContents);
+  unlinkSync(join(repo, removed));
+  mkdirSync(join(repo, removed));
+  writeFileSync(join(repo, removed, 'untracked.txt'), 'replacement directory\n');
+  const head = commitAt(repo, 'HEAD');
+  const stagedStatus = ['diff', '--cached', '--name-status', '-z'];
+  assert.match(git(stagedStatus), /A\0renamed review file\.txt\0D\0/);
+  assert.match(git(['diff', '--', edited]), /@@ SECTION Alpha/);
+  addWorktree(repo, worktree, head, join(scratch, 'disabled-hooks'));
+
+  snapshotReview(repo, worktree, head, scratch);
+
+  assert.match(git(stagedStatus, worktree), /^R100\0/);
+  assert.doesNotMatch(git(['diff', '--', edited], worktree), /@@ SECTION Alpha/);
+  assert.equal(git(['ls-files', '--stage', '-z'], worktree), git(['ls-files', '--stage', '-z']));
+  assert.equal(readFileSync(join(worktree, renamed), 'utf8'), readFileSync(join(repo, renamed), 'utf8'));
+  assert.equal(readFileSync(join(worktree, edited), 'utf8'), editedContents);
+  assert.equal(readFileSync(join(worktree, removed, 'untracked.txt'), 'utf8'), 'replacement directory\n');
 });
 
 test('a divergent destination cannot be accepted as a review snapshot', (t) => {
