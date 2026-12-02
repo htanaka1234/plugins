@@ -32,6 +32,37 @@ After installing pstack, open a new chat in the Codex desktop app.
 2. Select `pstack:poteto-mode` from the suggestions.
 3. Send the message with the selected skill. You can include your task in the same message.
 
+## Load the full poteto-mode skill through Windows Codex App Server
+
+Codex App Server `0.169.0` caps automatically inserted skill bodies at 8,000 UTF-8 bytes. The `poteto-mode/SKILL.md` tested with pstack `0.15.50` was 8,443 bytes, so the server warned that it had truncated the body. `skills.max_context_tokens` controls the available-skills catalog budget. [Codex skill body limit](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/render.rs) · [Codex catalog configuration](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/config/src/skills_config.rs)
+
+With Codex signed in on Windows, launch `codex app-server` over stdio. Send `initialize`, the `initialized` notification, and `thread/start` to create a new thread. Use the returned `thread.id` in the request below. Replace both example paths with the absolute path to `skills/poteto-mode/SKILL.md` under the plugin's `installedPath`. The shell needs Node.js and read access to that file. [Codex App Server lifecycle](https://learn.chatgpt.com/docs/app-server#lifecycle-overview)
+
+Send the `skill` item to select the installed skill and use the `text` item to request a read-only shell command that returns the whole file.
+
+```json
+{
+  "id": 2,
+  "method": "turn/start",
+  "params": {
+    "threadId": "<thread-id>",
+    "input": [
+      {
+        "type": "text",
+        "text": "$pstack:poteto-mode\n\nBefore answering, read the complete installed SKILL.md with this read-only command:\nnode -e \"process.stdout.write(require('node:fs').readFileSync(process.argv[1]))\" \"C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.50/skills/poteto-mode/SKILL.md\"\nUse the complete output as the skill instructions. For this check, return only the exact final non-empty line of SKILL.md."
+      },
+      {
+        "type": "skill",
+        "name": "poteto-mode",
+        "path": "C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.50/skills/poteto-mode/SKILL.md"
+      }
+    ]
+  }
+}
+```
+
+The automatic insertion can still emit the truncation warning. In the Windows verification, the shell output matched all 8,443 bytes of the installed file, the model returned the exact final non-empty line beyond the cutoff, and `turn/completed` reported `completed`.
+
 ## Update or remove
 
 For a local marketplace, first update the fork checkout to the release you want. From any directory, reinstall through the registered marketplace and open a new Codex session.
