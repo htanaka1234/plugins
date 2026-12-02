@@ -142,6 +142,8 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     [/^1\. Spawn `Task`[^\n]+/m, "1. Start a fresh native Codex subagent with the absolute path to this package's `agents/comment-sicko.md` and the scope. Ask for a read-only list of findings. Review the proposed deletions and edits in the parent session."],
   ]],
   ["skills/poteto-help/SKILL.md", [
+    ["The links here point into the installed plugin, which the user may not be able to open, so give the user the file's public copy: `https://github.com/cursor/plugins/blob/main/pstack/` followed by its path.",
+      "To cite a bundled source, append its path relative to the Codex package root to `https://github.com/htanaka1234/plugins/blob/main/harness/pstack/codex/`. For an external source, reuse its existing URL."],
     [", and mention once that a Custom Mode keeps it on", ""],
     [/^- No `~\/\.cursor\/rules\/pstack-models\.mdc`[^\n]+\n/m, "- Without a `.codex/pstack.json` override, independent runs use the Codex configuration default.\n"],
     [/## Get set up\n[\s\S]*?(?=## Pick a skill)/,

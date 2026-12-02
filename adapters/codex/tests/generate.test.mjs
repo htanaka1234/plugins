@@ -21,6 +21,13 @@ test("generated poteto-help preserves the activation key and single front matter
   assert.equal([...help.matchAll(/^# Poteto help$/gm)].length, 1);
 });
 
+test("generated poteto-help cites bundled sources in the fork's Codex package", () => {
+  const help = generated("skills/poteto-help/SKILL.md");
+  assert.ok(help.includes("https://github.com/htanaka1234/plugins/blob/main/harness/pstack/codex/"));
+  assert.match(help, /path relative to the Codex package root/);
+  assert.doesNotMatch(help, /github\.com\/cursor\/plugins\/blob\/[^/]+\/pstack\//);
+});
+
 test("an override reports a missing or ambiguous match even when earlier rules still match", () => {
   const path = "skills/poteto-help/SKILL.md";
   const source = readFileSync(join(root, "pstack", path), "utf8").replaceAll("\r\n", "\n");
