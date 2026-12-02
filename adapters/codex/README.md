@@ -142,6 +142,20 @@ The run times out after 1,800 seconds by default. Set `--timeout-seconds` to cha
 
 Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
 
+## Acceptance verification
+
+On 2026-12-02 (JST), we verified [commit `6e0381b`](https://github.com/htanaka1234/plugins/commit/6e0381b6b77e7827a60b94f50a67ce3a3aa7a736) on native Windows and Ubuntu in WSL2. Both environments used Codex CLI `0.169.0`, Node.js `24.15.0`, and the live `gpt-6.2-sol` model. The reasoning effort was `ultra` on Windows and `low` on WSL2.
+
+| Scenario | Native Windows | WSL2 |
+| --- | --- | --- |
+| Read-only investigation | Traced the arguments to the output path. The CLI preview confirmed `reports/daily.json` by default and `explicit.json` when given `--output`. | Traced argument parsing to the output branch. Running the CLI without an output path printed `Report: 3 widgets` to stdout. |
+| Bug fix | Reproduced a threshold error where `[2, 3, 4]` at minimum `3` returned `[4]`. Changing `>` to `>=` made the same test pass with `[3, 4]`. | Reproduced the same class of error where the minimum `5` excluded `5`. The same test exited `1` before the one-line fix and `0` afterward. |
+| Parallel review | Two overlapping read-only sessions reproduced a zero-limit error and an in-place reversal of the caller's array. | Two overlapping read-only sessions reproduced a staged threshold error and an unstaged mutation of the caller's array. |
+
+The two reviewers on each platform used distinct worktrees with matching staged, unstaged, and untracked snapshots. Comparing the original checkouts before and after the runs confirmed that their Git state matched.
+
+Both platforms ran `watch-pr` with Bun `1.3.14` and authenticated `gh` (`2.90.0` on Windows, `2.45.0` on WSL2) against [cursor/plugins#1385](https://github.com/cursor/plugins/pull/1385). Status mode returned `STATUS` (exit `0`) with the PR head, zero unresolved review threads, and a successful `validate` check. Normal monitoring returned `BLOCKER` for the draft PR (exit `6`). A separate run with a one-second deadline returned `TIMEOUT` (exit `5`).
+
 ## Compatibility
 
 | Workflow | Status |
