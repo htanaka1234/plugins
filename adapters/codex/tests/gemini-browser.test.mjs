@@ -146,6 +146,27 @@ test('Gemini browser only records a Gemini answer after claim and persists a cle
   assert.equal(command('claim', '--run', runDirectory).json.errorCategory, 'browser-run-unavailable');
 });
 
+test('Gemini browser persists the model label from the completed reply', (t) => {
+  const { command, file, stage } = fixture(t);
+  const { runDirectory } = stage();
+  assert.equal(command('claim', '--run', runDirectory).status, 0);
+  const answer = ['--run', runDirectory, '--control', 'chrome-extension', '--page-url',
+    'https://gemini.google.com/app/abcd1234', '--response-file', file('answer.md', 'PSTACK_GEMINI_SMOKE_42')];
+  for (const invalidModel of ['', '4 Neon\nextra text', fixtureToken]) {
+    const invalid = command('record', ...answer, '--actual-model', invalidModel);
+    assert.equal(invalid.json?.errorCategory, 'invalid-browser-receipt', invalid.stderr);
+    assert.ok(!invalid.stdout.includes(fixtureToken));
+  }
+  const failedWithModel = command('record', '--run', runDirectory, '--failure', 'timeout', '--actual-model', '4 Neon');
+  assert.equal(failedWithModel.json.errorCategory, 'invalid-browser-receipt');
+
+  const completed = command('record', ...answer, '--actual-model', '4 Neon');
+  assert.equal(completed.status, 0, completed.stderr || completed.stdout);
+  assert.equal(completed.json.actualModel, '4 Neon');
+  assert.equal(command('status', '--run', runDirectory).json.actualModel, '4 Neon');
+  assert.equal(JSON.parse(readFileSync(completed.json.artifacts.result, 'utf8')).actualModel, '4 Neon');
+});
+
 test('Gemini browser accepts a Computer Use answer for a receipt prepared before the control field was stored', (t) => {
   const { command, file, stage } = fixture(t);
   const previousReceipt = stage();

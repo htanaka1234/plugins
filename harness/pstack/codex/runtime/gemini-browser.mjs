@@ -27,14 +27,14 @@ const commandOptions = {
   claim: runOption,
   record: {
     ...runOption, control: { type: 'string' }, 'page-url': { type: 'string' },
-    'response-file': { type: 'string' }, failure: { type: 'string' },
+    'response-file': { type: 'string' }, 'actual-model': { type: 'string' }, failure: { type: 'string' },
   },
   status: runOption,
 };
 const usage = `Usage: node gemini-browser.mjs <prepare|claim|record|status> --cwd <repo> [--state-dir <dir>]
   prepare --task-file <file> --scope-file <file> --allow-external --external-access scoped [--base <ref>] [--timeout-seconds <n>]
   claim --run <directory>
-  record --run <directory> (--control <chrome-extension|computer-use> --page-url <url> --response-file <file> | --failure <reason>)
+  record --run <directory> (--control <chrome-extension|computer-use> --page-url <url> --response-file <file> [--actual-model <label>] | --failure <reason>)
   status --run <directory>`;
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -126,13 +126,19 @@ function record(directory, result, options) {
   const { control, failure } = options;
   const url = options['page-url'];
   const responseFile = options['response-file'];
+  const model = options['actual-model'];
   const invalid = failure === undefined ? !controls.has(control) || !url || !responseFile
-    : !failures.has(failure) || control !== undefined || url !== undefined || responseFile !== undefined;
+    : !failures.has(failure) || control !== undefined || url !== undefined || responseFile !== undefined || model !== undefined;
   if (invalid) {
     throw new AgentError('invalid-browser-receipt', 'Specify a Chrome control method, Gemini page URL and response file or one known browser failure.');
   }
+  const actualModel = model?.trim() ?? null;
+  if (actualModel !== null && (!actualModel || actualModel.length > 128 ||
+      /[\p{Cc}\p{Zl}\p{Zp}]/u.test(model) || redactSecrets(actualModel) !== actualModel)) {
+    throw new AgentError('invalid-browser-receipt', 'The actual model must be a short, single-line label from the Gemini reply.');
+  }
   const completed = failure ? { status: 'failed', errorCategory: failure } : {
-    status: 'complete', dispatchPhase: 'sent', actualProvider: provider, control,
+    status: 'complete', dispatchPhase: 'sent', actualProvider: provider, actualModel, control,
     pageUrl: pageUrl(url), response: redactSecrets(readText(responseFile, 'Browser response')),
   };
   const receipt = { ...result, ...completed, finishedAt: new Date().toISOString() };
