@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const mcpMode = process.env.PSTACK_FIXTURE_MCP || '';
 const mcpTable = 'mcp_servers={"github.com"={enabled=false},"test_mcp"={enabled=false}}';
 if (args[0] === '--version') {
-  console.log('codex-cli fixture');
+  console.log(process.env.PSTACK_FIXTURE_VERSION || 'codex-cli fixture');
 } else if (args[0] === 'login') {
   console.log('Fixture login active');
 } else if (args.includes('--help')) {
@@ -52,6 +52,11 @@ if (args[0] === '--version') {
   assert.equal(process.env.GIT_DIR, undefined);
   assert.equal(args.at(-1), '-');
   const prompt = readFileSync(0, 'utf8');
+  if (prompt.includes('APP_SERVER_ACCESS_DENIED')) {
+    console.error('startup warning '.repeat(800));
+    console.error('Error: failed to initialize in-process app-server client: アクセスが拒否されました。 (os error 5)');
+    process.exit(1);
+  }
   for (const text of ['Pinned Codex harness', 'Pinned worker', 'Pinned role', 'Pinned Poteto', '日本語 task']) {
     assert.ok(prompt.includes(text), text);
   }
@@ -297,6 +302,99 @@ test('doctor checks current model metadata and reports unsafe MCP overrides befo
   });
 });
 
+test('doctor and workers resolve the Desktop runtime before a different PATH CLI', async (t) => {
+  const { gitRoot, state, env, plugin } = fixture(t);
+  const moduleUrl = new URL('../runtime/common.mjs', import.meta.url).href;
+  const probe = `import { codexCommand } from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(codexCommand()));`;
+  const selected = async (override) => JSON.parse((await exec(process.execPath, ['--input-type=module', '-e', probe], {
+    cwd: gitRoot, env: { ...env, PSTACK_CODEX: override, CODEX_APP_RUNTIME_CLI_PATH: process.execPath },
+  })).stdout);
+  assert.deepEqual(await selected(''), { command: process.execPath, args: [] });
+  assert.deepEqual(await selected(env.PSTACK_CODEX), { command: process.execPath, args: [env.PSTACK_CODEX] });
+  await assert.rejects(exec(process.execPath, [join(plugin, 'runtime/doctor.mjs'), '--cwd', gitRoot, '--state-dir', state, '--json'], { env }),
+    (error) => {
+      const { checks } = JSON.parse(error.stdout);
+      assert.ok(checks.find(({ id }) => id === 'codex').detail.includes(env.PSTACK_CODEX));
+      return true;
+    });
+});
+
+test('doctor checks the Codex installation ID open required by the child runtime', async (t) => {
+  const { gitRoot, state, env, plugin } = fixture(t);
+  const home = join(dirname(gitRoot), 'codex home');
+  const id = join(home, 'installation_id');
+  const probe = async (version = '0.173.0-alpha.4.1', selectedHome = relative(gitRoot, home)) => {
+    const result = await exec(process.execPath, [join(plugin, 'runtime/doctor.mjs'), '--cwd', gitRoot,
+      '--state-dir', state, '--json'], { env: { ...env, CODEX_HOME: selectedHome,
+        [process.platform === 'win32' ? 'USERPROFILE' : 'HOME']: dirname(gitRoot),
+        PSTACK_FIXTURE_VERSION: 'codex-cli ' + version } })
+      .catch((error) => error);
+    const check = JSON.parse(result.stdout).checks.find((entry) => entry.id === 'codex-installation-id');
+    assert.ok(check, 'doctor should report the installation ID prerequisite');
+    return check;
+  };
+  assert.equal((await probe()).required, true, 'explicit CODEX_HOME must exist');
+  assert.equal((await probe(undefined, '')).required, false, 'a missing default home may be created on first startup');
+  assert.equal(existsSync(home), false);
+  mkdirSync(home);
+  assert.equal((await probe()).status, 'ready');
+  assert.deepEqual(readdirSync(home), [], 'a first-run check must leave no ID or probe file behind');
+  if (process.platform === 'win32') {
+    writeFileSync(id, '970e86ce-d5f4-4d4e-92c3-577055ea6fde');
+    chmodSync(id, 0o444);
+  } else {
+    // Even when the Linux test runs as root, a directory cannot be opened r+ as a file.
+    mkdirSync(id);
+  }
+  const blocked = await probe();
+  assert.equal(blocked.status, 'prepare');
+  assert.equal(blocked.required, true);
+  assert.match(blocked.detail, /installation_id/);
+  assert.equal((await probe('0.169.0')).required, true);
+  assert.equal((await probe('0.40.0')).required, false);
+  assert.equal((await probe('0.173.0-alpha.1')).required, false);
+  if (process.platform === 'win32') {
+    assert.equal(readFileSync(id, 'utf8'), '970e86ce-d5f4-4d4e-92c3-577055ea6fde');
+    chmodSync(id, 0o600);
+    assert.equal((await probe('0.173.0')).status, 'ready');
+  }
+});
+
+test('doctor identifies missing worker instructions and result schema in a partial installation', async (t) => {
+  const { gitRoot, state, env, plugin } = fixture(t);
+  const generated = join(repoRoot, 'harness/pstack/codex');
+  for (const path of ['plugin.json', 'upstream.lock.json', 'dependencies.json', 'agents/comment-sicko.md',
+    ...['control-cli', 'control-ui', 'deslop'].map((name) => `skills/${name}/SKILL.md`)]) {
+    mkdirSync(dirname(join(plugin, path)), { recursive: true });
+    writeFileSync(join(plugin, path), readFileSync(join(generated, path)));
+  }
+  for (const path of ['skills/poteto-mode/worker.md', 'runtime/result.schema.json']) rmSync(join(plugin, path));
+  const options = { env: { ...env, PSTACK_FIXTURE_MCP: 'supported' } };
+  const output = await exec(process.execPath, [join(plugin, 'runtime/doctor.mjs'), '--cwd', gitRoot,
+    '--state-dir', state, '--json'], options).catch((error) => error);
+  const bundle = JSON.parse(output.stdout).checks.find(({ id }) => id === 'bundle');
+  assert.equal(bundle.status, 'prepare');
+  assert.match(bundle.detail, /skills\/poteto-mode\/worker\.md/);
+  assert.match(bundle.detail, /runtime\/result\.schema\.json/);
+});
+
+test('doctor requires a working Windows process-tree stop before reporting readiness',
+  { skip: process.platform !== 'win32' }, async (t) => {
+    const { gitRoot, state, env, plugin } = fixture(t);
+    writeFileSync(join(plugin, 'runtime/process.mjs'), `
+      export async function runManagedProcess() {
+        return { stopped: 'timeout', stopError: 'Could not confirm that the Windows process tree stopped: fixture timeout.' };
+      }
+    `);
+    const output = await exec(process.execPath, [join(plugin, 'runtime/doctor.mjs'), '--cwd', gitRoot,
+      '--state-dir', state, '--json'], { env })
+      .catch((error) => error);
+    const probe = JSON.parse(output.stdout).checks.find(({ id }) => id === 'process-tree-stop');
+    assert.equal(probe?.required, true);
+    assert.equal(probe.status, 'prepare');
+    assert.match(probe.detail, /Could not confirm that the Windows process tree stopped/);
+  });
+
 test('a blocked report and a zero-exit process without a report remain distinguishable', async (t) => {
   const { start } = fixture(t);
   await assert.rejects(start('review', 'BLOCKED_RESULT'), (error) => {
@@ -307,6 +405,17 @@ test('a blocked report and a zero-exit process without a report remain distingui
   await assert.rejects(start('review', 'BAD_RESULT'), (error) => {
     assert.equal(error.code, 1);
     assert.equal(JSON.parse(error.stdout).status, 'failed');
+    return true;
+  });
+});
+
+test('worker identifies a Desktop startup permission failure before a thread exists', async (t) => {
+  const { start } = fixture(t);
+  await assert.rejects(start('worker', 'APP_SERVER_ACCESS_DENIED'), (error) => {
+    const result = JSON.parse(error.stdout);
+    assert.equal(result.status, 'failed');
+    assert.equal(result.sessionId, null);
+    assert.match(result.error, process.platform === 'win32' ? /app-server.*access denied/i : /did not complete a session/i);
     return true;
   });
 });

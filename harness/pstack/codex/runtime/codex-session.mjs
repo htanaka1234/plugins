@@ -1,4 +1,4 @@
-import { closeSync, createReadStream, openSync, readFileSync } from 'node:fs';
+import { closeSync, createReadStream, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { codexCommand, runCommand, validateSelection, verifyExec } from './common.mjs';
 import { runManagedProcess } from './process.mjs';
@@ -146,6 +146,24 @@ export async function executeCodexTurn({ context, prompt, artifacts, timeoutMs, 
   }
   const { code, signal, stopped, stopError } = await execution;
   return { code, signal, stopped, ...(stopError && { stopError }) };
+}
+
+export function startupDiagnostic(path) {
+  if (process.platform !== 'win32') return;
+  let fd;
+  try {
+    fd = openSync(path, 'r');
+    const buffer = Buffer.alloc(8192);
+    const offset = Math.max(0, fstatSync(fd).size - buffer.length);
+    const count = readSync(fd, buffer, 0, buffer.length, offset);
+    if (/^Error: failed to initialize in-process app-server client:[^\r\n]*\(os error 5\)\s*$/m.test(buffer.toString('utf8', 0, count))) {
+      return 'Codex app-server startup failed with access denied (OS error 5). See the saved stderr log for details.';
+    }
+  } catch {
+    // The log is supplementary. Preserve the actual process result if it is unavailable.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 }
 
 export async function readCodexEvents(path, { allowPartial = false } = {}) {

@@ -46,6 +46,7 @@ if (args.includes('--help')) {
   appendFileSync(join(data, 'launches.jsonl'), JSON.stringify({ step, resumed, id, network, pid: process.pid }) + '\n');
   if (mode === 'uncertain' && !existsSync(join(data, 'first-launch-failed'))) {
     writeFileSync(join(data, 'first-launch-failed'), 'no session was recorded');
+    console.error('Error: failed to initialize in-process app-server client: Access is denied. (os error 5)');
     process.exit(7);
   }
   event({ type: 'thread.started', thread_id: id });
@@ -284,6 +285,7 @@ test('a step without a saved session requires explicit reconciliation before it 
   const f = fixture(t, 'uncertain');
   const failed = await f.start().done;
   assert.equal(failed.code, 1, failed.stderr + failed.stdout);
+  assert.match(failed.state.reason, process.platform === 'win32' ? /app-server.*access denied/i : /did not produce a completed structured report/i);
   assert.equal(failed.state.attempts[0].sessionId, null);
   const guarded = await f.resume(f.runs());
   assert.equal(guarded.code, 4);

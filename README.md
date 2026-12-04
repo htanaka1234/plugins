@@ -4,6 +4,8 @@ Official Cursor plugins for popular developer tools, frameworks, and SaaS produc
 
 This fork also packages [pstack for Codex](harness/pstack/codex/README.md), with installation instructions and workflow examples. In the Codex desktop app, open a new chat, type `$` in the message box, select `pstack:poteto-mode` from the suggestions, and send the message.
 
+The [Windows Desktop compatibility report](adapters/codex/docs/desktop-compatibility-report.md) records which workflows passed on the installed plugin and which required host approval. The [acceptance procedure](adapters/codex/docs/desktop-acceptance-test.md) includes an independent bug-fix fixture and a cache integrity check.
+
 ## Plugins
 
 | `name` | Plugin | Author | Category | `description` (from marketplace) |

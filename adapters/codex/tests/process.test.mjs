@@ -96,6 +96,8 @@ async function checkStopped(files) {
 
 test('managed subprocess timeout waits for the real child and grandchild to stop', async (t) => {
   const files = fixture(t);
+  const sibling = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio: 'ignore', windowsHide: true });
+  t.after(() => sibling.kill());
   const result = await runManagedProcess({ command: process.execPath, args: [] }, files.args, {
     cwd: files.directory, stdio: 'ignore', timeoutMs: 2_000,
   });
@@ -103,6 +105,8 @@ test('managed subprocess timeout waits for the real child and grandchild to stop
   assert.equal(result.stopSignal, 'SIGTERM');
   assert.equal(result.stopError, undefined);
   await checkStopped(files);
+  assert.equal(sibling.exitCode, null);
+  assert.doesNotThrow(() => process.kill(sibling.pid, 0), 'a separately launched process must survive');
 });
 
 for (const signal of ['SIGINT', 'SIGHUP']) {
@@ -136,6 +140,29 @@ for (const signal of ['SIGINT', 'SIGHUP']) {
   });
 }
 
+test('a failing POSIX group leader cannot leave a grandchild holding its output pipe', { skip: process.platform === 'win32' }, async (t) => {
+  const files = fixture(t);
+  const [leader] = files.args;
+  writeFileSync(leader, `
+    import { spawn } from 'node:child_process';
+    import { existsSync } from 'node:fs';
+    import { setTimeout as wait } from 'node:timers/promises';
+    const [grandchild, heartbeat, ready] = process.argv.slice(2);
+    spawn(process.execPath, [grandchild, heartbeat, ready], { stdio: ['ignore', 'inherit', 'ignore'] });
+    while (!existsSync(ready)) await wait(20);
+    process.exit(7);
+  `);
+  const start = performance.now();
+  const result = await runManagedProcess({ command: process.execPath, args: [] }, files.args, {
+    cwd: files.directory, stdio: ['ignore', 'pipe', 'ignore'], timeoutMs: 5000,
+  });
+  assert.equal(result.code, 7);
+  assert.equal(result.stopped, undefined);
+  assert.equal(result.stopError, undefined);
+  assert.ok(performance.now() - start < 9000, 'the supervisor waited for the grandchild to exit on its own');
+  await checkStopped(files);
+});
+
 test('managed subprocess provides its PID synchronously before sending the prompt', async (t) => {
   const files = fixture(t);
   const receipt = join(files.directory, 'launched');
@@ -156,3 +183,13 @@ test('managed subprocess provides its PID synchronously before sending the promp
   assert.ok(checked);
   assert.equal((await execution).code, 0);
 });
+
+test('Windows reports an unverified tree at the deadline when an exited root left a pipe open',
+  { skip: process.platform !== 'win32' }, async () => {
+    const program = `start "" /b "${process.execPath}" -e "setTimeout(() => {}, 4000)" & exit /b 9`;
+    const result = await runManagedProcess({ command: process.env.ComSpec, args: [] }, ['/d', '/s', '/c', program],
+      { stdio: ['ignore', 'pipe', 'ignore'], windowsVerbatimArguments: true, timeoutMs: 1200 });
+    assert.equal(result.code, 9);
+    assert.equal(result.stopped, 'timeout');
+    assert.match(result.stopError, /root exited.*descendants/);
+  });

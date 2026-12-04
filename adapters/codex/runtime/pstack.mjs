@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
-  readPromptInstructions, verifyCodexSession } from './codex-session.mjs';
+  readPromptInstructions, startupDiagnostic, verifyCodexSession } from './codex-session.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
 import { addReviewWorktree, addWorktree, commitAt, listWorktrees, prepareStateDirectory, projectRoot, worktreeStatus } from './worktree.mjs';
 
@@ -95,7 +95,8 @@ async function run(options) {
       const { sessionId, turn } = await readCodexEvents(result.artifacts.events);
       result.sessionId = sessionId ?? null;
       if (result.process.code !== 0 || turn?.type !== 'turn.completed' || !sessionId) {
-        throw new Error(turn?.error?.message || 'Codex did not complete a session. See the event and stderr logs.');
+        const startup = !sessionId && result.process.code !== 0 && startupDiagnostic(result.artifacts.stderr);
+        throw new Error(turn?.error?.message || startup || 'Codex did not complete a session. See the event and stderr logs.');
       }
       result.report = readAgentReport(result.artifacts.message);
       result.status = result.report.status;

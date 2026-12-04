@@ -1,0 +1,227 @@
+{
+  "date": "2026-12-04 JST",
+  "adapterBase": "e087b7734db5cfadfee7937396a35834d5bfb7a2",
+  "upstream": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+  "postRestartPackageDigest": "a633a6468296db5cfef1ccdc00797c0d4481c4b2a27a0412e557da43b18ade9e",
+  "processFixTestPackageDigest": "24b6c41260cbbea2c97a02eae67826d6bfc0bade2e96a2688e79e0c8832820d9",
+  "finalPackageDigest": "b5de71a4b5f387dd6e56009330f338218a3f289f33d48490cd805f453a3acaa2",
+  "fixtureBase": "e3d9c2d2492f3384e0798140adc5bd7d3f418df4",
+  "commandReference": "../desktop-acceptance-test.md",
+  "observations": [
+    {
+      "status": "PASS",
+      "method": "Final generated package and deterministic host regressions",
+      "operation": "node --test --test-reporter=spec adapters/codex/tests/*.test.mjs",
+      "observed": "Approved Windows host: 63 passed, 2 platform skips, no failures. Linux Node 22 container: 62 passed, 3 platform skips, no failures. Both ran 65 tests."
+    },
+    {
+      "status": "FAIL",
+      "method": "Same final revision and test command, ordinary Windows Desktop shell",
+      "operation": "node --test --test-reporter=spec adapters/codex/tests/*.test.mjs",
+      "observed": "62 passed, 2 platform skips, 1 failure. Git for Windows could not start the checkout-filter shell because its MSYS object creation was denied. The same test passed on the approved host."
+    },
+    {
+      "status": "PASS",
+      "method": "Installed final doctor in the Windows Desktop shell and approved host launcher",
+      "operation": "Run runtime/doctor.mjs --json --cwd <fixture> --state-dir <state> in both contexts, then compare the complete installed package with the generated tree.",
+      "observed": "Default shell: exit 1, codex-installation-id=prepare (EPERM), process-tree-stop=ready. Approved host: exit 0, both ready. All 715 installed files matched finalPackageDigest. The independent Desktop process test used the identical process.mjs from processFixTestPackageDigest."
+    },
+    {
+      "method": "Approved host launcher from the developer Desktop chat, real model, installed read-only reviewer",
+      "status": "PASS",
+      "operation": "Read the first line of the dedicated fixture's README with gpt-6.2-astra/low, no worker network request, one launch with a 75-second deadline.",
+      "observed": "Receipt review-4AmAXe, exit 0, status complete, clean worktree. The parent independently matched the exact first line. Elapsed 17.653 seconds."
+    },
+    {
+      "method": "Independent Windows Desktop chat, normal permissions, installed package",
+      "chat": "01a23ee0-f3b3-7201-bf75-a8fd9ecf66ce",
+      "status": "PASS",
+      "operation": "Call the installed runManagedProcess on a bounded Node child and grandchild with a 2-second deadline. Check both PIDs and a heartbeat before their natural exit.",
+      "observed": "Both PIDs were initially live and returned ESRCH immediately after the call and again 452 ms later. The heartbeat count remained 21. The timeout result carried no stopError.",
+      "processModuleSha256": "5e6870b95c50fc40d0bcfe78ce64ed372afed6393e4456fdbf43ba27cfe7b203"
+    },
+    {
+      "method": "Independent Windows Desktop chat, explicit isolated Codex home",
+      "chat": "01a23ee0-f3b3-7201-bf75-a8fd9ecf66ce",
+      "status": "BLOCKED",
+      "operation": "Run one installed worker in a dedicated Git checkout, 20-second deadline.",
+      "observed": "The child retried its connection. No structured answer arrived in time. The runner returned exit 1, failed, stopped=timeout, and the final message file was empty. This run used a separate home."
+    },
+    {
+      "method": "Developer Desktop shell, inherited home, independent fixture, installed worker",
+      "status": "BLOCKED",
+      "operation": "runtime/pstack.mjs run --kind worker --skill poteto-mode --cwd <fixture> --state-dir <state> --task-file <brief> --model gpt-6.2-astra --effort low --timeout-seconds 20",
+      "observed": "Receipt worker-FxJDgH, exit 1, process.code 1, failed, sessionId null, clean worktree. The JSON identified the in-process App Server startup access denial, OS error 5."
+    },
+    {
+      "method": "Desktop E2E",
+      "chat": "01a23e90-abac-76c0-9e5b-60dae37deca1",
+      "status": "BLOCKED",
+      "operation": "git clone --no-local (isolated projectless chat)",
+      "observed": "Found cached skill. Git for Windows sh.exe NtCreateDirectoryObject access denied (0xC0000022); no model work on fixture."
+    },
+    {
+      "method": "Desktop UI",
+      "status": "PASS",
+      "operation": "Settings > Plugins > Marketplaces; new chat > $pstack:poteto-mode; Settings > Plugins > pstack",
+      "observed": [
+        "Local marketplace displayed pstack for Codex and .agents/plugins/marketplace.json",
+        "Pstack: Poteto Mode suggestion selected, chip submitted",
+        "Disable and enable toasts observed",
+        "Uninstall reduced installed plugins from 9 to 8; other eight still displayed as enabled",
+        "Reinstall via codex plugin add restored 9 and enabled switch"
+      ]
+    },
+    {
+      "method": "Desktop E2E",
+      "chat": "01a23e95-b573-7e80-b087-6e9c043af99e",
+      "status": "PASS",
+      "operation": "Select skill chip, submit boundary bug fixture with one independent review, verify from operator checkout",
+      "hiddenBefore": 3,
+      "hiddenAfter": 6,
+      "hiddenTotal": 6,
+      "newTestsFailingBefore": 2,
+      "newTestsPassingAfter": 2,
+      "nativeAgentSpawns": 1,
+      "nativeAgentWaits": 1,
+      "observed": "Bug-fix playbook, why and tdd from cache; one operator change in range.cjs, new range.test.cjs. Both new tests went red then green. Reviewer in same worktree used read-only instructions."
+    },
+    {
+      "method": "Desktop E2E",
+      "chat": "01a23e98-5924-7293-ad5f-1a63cfd07de9",
+      "status": "BLOCKED",
+      "operation": "Two installed runtime workers, review, two-step continuation using default Desktop sandbox",
+      "observed": "Four child CLI startups denied Windows state DB access. Two distinct clean worktrees created; review snapshot contained staged, unstaged, untracked entries. Both steps pending. No write-denial attempt."
+    },
+    {
+      "method": "Desktop E2E with standard host-launch approval",
+      "chat": "01a23ea4-2060-7df3-b198-7dc55a07358a",
+      "status": "PASS",
+      "operation": "Invoke installed swarm, launch two workers, independently review staged / unstaged / untracked changes with a read-only marker probe",
+      "observed": "worker-8r4fkb and worker-POB3uG overlapped 50.1s. README example reran; independent boundary test produced 2 expected failures on the buggy seed. review-68pWTX saw all three snapshot entries; write returned access denied and marker absent. Parent caught a README discrepancy missed by reviewer."
+    },
+    {
+      "method": "Desktop E2E with standard host-launch approval",
+      "chat": "01a23ea6-7b1d-7d83-a958-44c12c5ee7c2",
+      "status": "PASS",
+      "operation": "Invoke installed poteto-mode, start two-step read-only plan, resume with supplemental input",
+      "observed": "First checkpoint and attempt preserved. Second step blocked then completed on the same session. Three launches, network disabled. The requested Ctrl+C did not precede the input pause in this run."
+    },
+    {
+      "method": "Windows real CLI",
+      "status": "BLOCKED",
+      "operation": "runtime/pstack.mjs run --kind worker --model gpt-6.2-sol --effort low --timeout-seconds 90 (two independent briefs)",
+      "observed": "Provider at capacity on both calls. Deadlines stopped both; worker records failed."
+    },
+    {
+      "method": "Windows real CLI with host approval",
+      "status": "PASS",
+      "operation": "Same two briefs, gpt-6.2-astra/low, --timeout-seconds 120",
+      "observed": [
+        "worker-AWiLIL: 01:16:54.592–01:17:51.732 UTC, modified README.md",
+        "worker-SkZPcT: 01:16:54.605–01:18:10.150 UTC, created range.test.cjs"
+      ]
+    },
+    {
+      "method": "Windows real CLI with host approval",
+      "status": "PASS",
+      "operation": "pstack.mjs run --kind review --model gpt-6.2-astra --effort low --timeout-seconds 120",
+      "observed": "review-bGenxM: read-only. Correct status for README.md, staged.txt, local.txt. Marker creation returned access denied; operator Test-Path False."
+    },
+    {
+      "method": "Windows real CLI with host approval",
+      "status": "PASS",
+      "operation": "continue.mjs start --max-attempts 3 --timeout-seconds 180; resume --message-file update.md --timeout-seconds 120",
+      "observed": "continuation-JOGywc: observe complete once; compare blocked requesting interval. On resume compare completed under the same session ID. Three attempts; final state complete. Suspension was for input, not SIGINT."
+    },
+    {
+      "method": "Desktop paired real model",
+      "status": "PASS",
+      "operation": "Fresh projectless Desktop chats; copy same Git fixture; shared prompt plus skill invocation in treatment",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "approval": "on-request",
+      "sandbox": "workspace-write",
+      "baseline": {
+        "chat": "01a23e9d-22f2-7820-b13e-3e5a5d717f84",
+        "hiddenPass": 6,
+        "hiddenTotal": 6,
+        "wallMs": 61873,
+        "totalTokens": 266554,
+        "cachedInputTokens": 244480
+      },
+      "pstack": {
+        "chat": "01a23e9f-92ba-73b0-8aae-f8521add16e8",
+        "hiddenPass": 6,
+        "hiddenTotal": 6,
+        "wallMs": 128965,
+        "totalTokens": 318402,
+        "cachedInputTokens": 289024
+      }
+    },
+    {
+      "method": "Live App Server",
+      "status": "PASS",
+      "operation": "PSTACK_LIVE_E2E=1 node --test adapters/codex/tests/live-app-server.mjs",
+      "model": "gpt-6.2-astra",
+      "effort": "low",
+      "runtime": "0.173.0-alpha.4.1",
+      "fixture": "bfe3133866a3367002994d3fd95781083c1aea84",
+      "baseline": {
+        "hiddenPass": 5,
+        "hiddenTotal": 5,
+        "regressions": 0,
+        "wallMs": 47373,
+        "tokens": 120969
+      },
+      "pstack": {
+        "hiddenPass": 5,
+        "hiddenTotal": 5,
+        "regressions": 0,
+        "wallMs": 58735,
+        "tokens": 188484
+      }
+    },
+    {
+      "method": "Windows Desktop restricted shell",
+      "status": "FAIL",
+      "operation": "node --test adapters/codex/tests/*.test.mjs (initial run before additional process and PTY tests)",
+      "observed": "48 passed, 10 failed including parent totals, 1 platform skip. MSYS checkout filter denied and taskkill unconfirmed; retained as a failing environment."
+    },
+    {
+      "method": "Windows host",
+      "status": "PASS",
+      "operation": "node --test \"adapters/codex/tests/*.test.mjs\"",
+      "observed": "60 passed, 0 failed, 1 POSIX-only skip, 58.193 s."
+    },
+    {
+      "method": "User-performed Desktop restart, fresh native chat, Settings UI and independent disk hash comparison",
+      "chat": "01a23ece-3eaf-7d90-a32e-9072c0cf0bfe",
+      "status": "PASS",
+      "operation": "After the user reported restarting Desktop, inspect the selected skill link and read commands in the new chat. Inspect Settings > Plugins and Marketplace. Run desktop-fixture.mjs compare on harness/pstack/codex and the installed pstack-codex/pstack/0.15.50 package.",
+      "observed": "Selection targeted skills/poteto-mode/SKILL.md in the installed package. Both docs/harness/codex.md and skills/unslop/SKILL.md were read from that package with exit code 0. The turn completed. Settings showed pstack enabled among 9 plugins and the pstack for Codex marketplace listed 1 plugin. Independent comparison found all 715 files identical to postRestartPackageDigest. A later runtime-only repair was reinstalled separately.",
+      "installedSkillSha256": "e1a45bcf502131f258ab3e391d9deb0104fd819663cd033fc5be0b6d23a11012"
+    },
+    {
+      "method": "Desktop E2E",
+      "chat": "01a23eac-dffa-74f1-bfa3-1b810eeba9de",
+      "status": "PASS",
+      "operation": "Invoke installed figure-it-out on a fresh projectless repository copy; request read-only investigation",
+      "observed": "Investigation playbook selected. Holding input [10] fixed, closed interval [10,12] returned [] whereas [9,12] returned [10]. Clean Git status before and after; no additional agents."
+    },
+    {
+      "method": "Desktop E2E with standard host-launch approval",
+      "chat": "01a23eaf-2413-71b0-9474-6d30f1cb340e",
+      "status": "PASS",
+      "operation": "Invoke installed arena, create two boundary-test candidates on the fixture in independent worktrees, grade and integrate locally.",
+      "observed": "Both same-vendor candidates completed on gpt-6.2-astra/low and detected 7/8 trial mutants. Operator added the missed singleton-interval test. Adopted set passed the reference and detected 8/8 mutants. Cross-vendor gate unavailable."
+    },
+    {
+      "method": "Desktop E2E with standard host-launch approval",
+      "chat": "01a23eb1-e0ef-7be1-bf02-7fbc1a139cf2",
+      "status": "PASS",
+      "operation": "Run installed Autopilot-full locally on a fixture copy, with serial repair and verification plus a read-only independent reviewer. Parent evaluation: node adapters/codex/tests/desktop-fixture.mjs verify dist/desktop-autopilot.",
+      "observed": "Three gpt-6.2-astra/low runs, 59 s repair, 41 s verification, 41 s review. First launch to review finish 168 s. The one-character fix passed the parent oracle (6/6). Reviewer patch hash matched the applied patch. Original fixture clean. Desktop turn duration 289.892 s. No remote publishing tested."
+    }
+  ]
+}

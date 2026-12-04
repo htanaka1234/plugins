@@ -1,9 +1,7 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { promisify } from 'node:util';
 
-const exec = promisify(execFile);
 const gracePeriod = 1_500;
 const windowsStopTimeout = 5_000;
 
@@ -21,16 +19,27 @@ function signalGroup(pid, signal) {
 
 async function stopTree(child, signal) {
   if (process.platform === 'win32') {
-    const taskkill = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
-    try {
-      await exec(taskkill, ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: windowsStopTimeout });
-      return;
-    } catch (error) {
-      child.kill('SIGKILL');
-      const detail = error.killed ? `taskkill did not finish within ${windowsStopTimeout / 1_000} seconds.`
-        : error.stderr?.trim() || error.message;
-      throw new Error(`Could not confirm that the Windows process tree stopped: ${detail}`);
+    const system = join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+    // Keep libuv's process handle open while the helper acquires the PID. Returning to
+    // the event loop here could release an exited child's handle and allow PID reuse.
+    const options = { cwd: system, windowsHide: true, timeout: windowsStopTimeout, encoding: 'utf8' };
+    const script = `
+      $ErrorActionPreference = 'Stop'
+      if (-not [Diagnostics.Process].GetMethod('Kill', [type[]]@([bool]))) { exit 125 }
+      $child = [Diagnostics.Process]::GetProcessById(${child.pid})
+      if ($child.HasExited) { throw 'The root exited before tree termination.' }
+      $child.Kill($true)
+    `;
+    let result = spawnSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', script], options);
+    if (result.error?.code === 'ENOENT' || result.status === 125) {
+      result = spawnSync(join(system, 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], options);
     }
+    if (result.status === 0) return;
+    child.kill('SIGKILL');
+    // A surviving descendant can retain a pipe even after the direct child is reaped.
+    for (const stream of child.stdio) stream?.destroy();
+    const detail = result.error?.message || result.stderr?.trim() || `exit ${result.status}`;
+    throw new Error(`Could not confirm that the Windows process tree stopped: ${detail}`);
   }
 
   if (!signalGroup(child.pid, signal)) {
@@ -56,12 +65,19 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
     let stopping;
 
     function stop(reason, signal) {
-      if (stopped || !child.pid || child.exitCode !== null || child.signalCode !== null) {
+      const exited = child.exitCode !== null || child.signalCode !== null;
+      if (stopped || !child.pid || (exited && process.platform !== 'win32')) {
         return;
       }
       stopped = reason;
       stopSignal = signal;
-      stopping = stopTree(child, signal).catch((error) => error.message);
+      if (exited) {
+        // Only inherited pipes can still be open here. A reused PID cannot identify the old tree.
+        stopping = Promise.resolve('The Windows process root exited before cancellation. Its descendants could not be verified.');
+        for (const stream of child.stdio) stream?.destroy();
+      } else {
+        stopping = stopTree(child, signal).catch((error) => error.message);
+      }
     }
 
     const interrupt = () => stop('interrupted', 'SIGINT');
@@ -84,6 +100,15 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
       schedule();
     }
     child.once('error', (error) => { abnormalExit = error; });
+    if (process.platform !== 'win32') {
+      child.once('exit', (code, signal) => {
+        // A grandchild can keep the pipes open after the group leader dies.
+        // Start cleanup at exit, before close waits for the remaining handles.
+        if (!stopping && (code !== 0 || signal)) {
+          stopping = stopTree(child, 'SIGTERM').catch((error) => error.message);
+        }
+      });
+    }
     child.once('close', (code, signal) => {
       clearTimeout(timer);
       void finish(code, signal);

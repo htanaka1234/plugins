@@ -59,6 +59,34 @@ test("generated workflow instructions name the Codex skills, settings, and conti
   }
 });
 
+test("packaged playbooks delegate using the Codex model configuration", () => {
+  for (const [path, { bytes }] of files) {
+    if (!path.includes("/playbooks/")) continue;
+    assert.doesNotMatch(bytes.toString(), /claude-opus-[\w-]+-fast/, path);
+  }
+});
+
+test("each concrete skill invocation, explicit-only policy, and router playbook resolves", () => {
+  for (const [path, { bytes, original }] of files) {
+    if (!path.endsWith(".md")) continue;
+    for (const match of bytes.toString().matchAll(/\$pstack:([a-z0-9-]+)(<[^>]+>)?/g)) {
+      if (!match[2]) assert.ok(files.has(`skills/${match[1]}/SKILL.md`), `${path}: ${match[0]}`);
+    }
+    const skill = path.match(/^skills\/([^/]+)\/SKILL\.md$/)?.[1];
+    if (!skill) continue;
+    const policy = files.get(`skills/${skill}/agents/openai.yaml`);
+    const header = readFileSync(join(root, original), "utf8").split(/^---\s*$/m)[1];
+    assert.equal(Boolean(policy), /^disable-model-invocation:\s*true\s*$/m.test(header), path);
+    if (policy) assert.match(policy.bytes.toString(), /^  allow_implicit_invocation: false$/m);
+  }
+
+  const routeList = generated("skills/poteto-mode/SKILL.md").trim().split("\n").at(-1);
+  const routed = routeList.replace(/\.$/, "").toLowerCase().split(", ").map(title => title.replaceAll(" ", "-"));
+  const available = [...files.keys()].filter(path => path.startsWith("skills/poteto-mode/playbooks/"))
+    .map(path => path.split("/").at(-1).replace(/\.md$/, ""));
+  assert.deepEqual(routed.sort(), available.sort());
+});
+
 test("generated plugin skills fit the prompt budget and route longer workflows to references", () => {
   for (const [path, { bytes }] of files) {
     if (/^skills\/[^/]+\/SKILL\.md$/.test(path)) assert.ok(bytes.length <= 8_000, path);

@@ -1,0 +1,783 @@
+{
+  "upstreamCommit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+  "adapterBase": "e087b7734db5cfadfee7937396a35834d5bfb7a2",
+  "target": "Native Windows Codex desktop, local adapter working tree based on adapterBase. Paths are repository-relative source paths.",
+  "packageRoot": "harness/pstack/codex",
+  "mapping": "Remove pstack/ or adapters/codex/ from source paths, or cursor-team-kit/ for dependency skills. Benny is excluded. Script lists include test programs and executable model fixtures. Generated references and policies are validated separately from the feature inventory.",
+  "classification": "The classification describes the implementation path. Where paths share a mechanism and acceptance procedure they are grouped. Desktop behavior is assessed separately from package coverage.",
+  "verification": {
+    "static": {
+      "status": "PASS",
+      "method": "Static",
+      "command": "node --test adapters/codex/tests/capability-matrix.test.mjs adapters/codex/tests/generate.test.mjs",
+      "observed": "The tests compare source paths against these groups, check generated paths and the skill routes, invocation policies, relative Markdown links and prompt size."
+    },
+    "desktop": {
+      "status": "NOT_TESTED",
+      "method": "Desktop E2E",
+      "observed": "Default for paths without a corresponding Desktop E2E entry in observationsBySource. Tool and CLI observations retain their own evidence levels."
+    }
+  },
+  "observations": {
+    "boundedTreeStop": {
+      "status": "PASS",
+      "method": "Native process integration tests, Windows Desktop shell and Linux container",
+      "command": "node --test adapters/codex/tests/process.test.mjs",
+      "observed": "A live root and its grandchild stopped on timeout, SIGINT and SIGHUP. The independent sibling survived. On POSIX, group cleanup also ran when the leader exited with code 7 while its grandchild held the output pipe.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "windowsOrphan": {
+      "status": "FAIL",
+      "method": "Native Windows subprocess integration",
+      "command": "node --test --test-name-pattern=\"exited root\" adapters/codex/tests/process.test.mjs",
+      "observed": "After the root exited, the runner released an inherited pipe at the deadline and reported that descendant termination could not be confirmed. The orphan was not reclaimed.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "desktopRestart": {
+      "status": "PASS",
+      "method": "Native Desktop chat after a user-performed restart, Settings UI and independent hash comparison",
+      "command": "Select the installed poteto-mode in a fresh chat after restart, inspect the selected path and dependency reads, and compare the installed cache to the generated package.",
+      "observed": "The new chat selected poteto-mode and read the adapter and unslop from the installed cache. Settings showed the plugin enabled and marketplace registered. All 715 files matched.",
+      "evidence": "evidence/desktop-runs.json"
+    },
+    "desktopAutopilotLocal": {
+      "status": "PASS",
+      "method": "Desktop E2E with approved host launcher, local stages only",
+      "command": "Run installed Autopilot-full against a separate fixture copy with a serial repair, verification and read-only independent review; run desktop-fixture.mjs verify on the copy.",
+      "observed": "Three real model sessions completed in 168 seconds from first launch to review completion. Reviewer patch hash matched. Parent oracle passed 6/6 and the original fixture stayed clean. Remote delivery and stack were not exercised.",
+      "evidence": "evidence/desktop-runs.json"
+    },
+    "desktopArena": {
+      "status": "PASS",
+      "method": "Desktop E2E with approved host launcher, same-vendor comparison only",
+      "command": "Invoke $pstack:arena on the dedicated measurement fixture with two independent candidates; run and compare their boundary tests.",
+      "observed": "Two real worker worktrees, same base and model. Both missed the singleton interval. The final graft caught 8/8 trial mutants; cross-vendor judging was unavailable.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "desktopInvestigation": {
+      "status": "PASS",
+      "method": "Desktop E2E in a fresh projectless chat",
+      "command": "Invoke $pstack:figure-it-out on the read-only measurement fixture and ask for the cause and a reproducer.",
+      "observed": "The installed investigation playbook was selected. The public API dropped 10 from [10] at lower bound 10 and retained it at lower bound 9. The subject left its checkout clean.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "video": {
+      "status": "PASS",
+      "method": "Desktop subagent explicitly read the installed skill and rendered its task video",
+      "command": "Encode two captioned slides as a VP8 WebM with the installed FFmpeg, decode every frame, and inspect both caption regions.",
+      "observed": "131 frames at 640x360 and 4 fps; two captioned scenes each held for 16 seconds. The output hash and visual inspection are recorded.",
+      "evidence": "evidence/dependency-skills.md"
+    },
+    "ptyInterruptResume": {
+      "status": "PASS",
+      "method": "Real-model CLI through a native Windows pseudoconsole using the Desktop distribution's executable",
+      "command": "Start a two-step read-only continuation, send Ctrl+C while the second step has a live command, and resume the saved run with continue.mjs.",
+      "observed": "The first step remained complete. The second used its original session ID on resume and the run finished. Three attempts in 72.146 seconds.",
+      "evidence": "evidence/windows-interrupt.md"
+    },
+    "realCompaction": {
+      "status": "PASS",
+      "method": "Authenticated App Server, real model gpt-6.2-astra/low",
+      "command": "Select installed poteto-mode on turn/start, call thread/compact/start, then turn/start on the same test thread without repeating the marker.",
+      "observed": "A completed contextCompaction was observed and the second turn returned the exact random task identifier. Both turns used no tools. Only the dedicated test thread was archived.",
+      "evidence": "evidence/upstream-and-optional-tests.md"
+    },
+    "dependencyCli": {
+      "status": "PASS",
+      "method": "Desktop subagent explicitly read the installed dependency skill",
+      "command": "Run the interactive fixture in a native Windows ConPTY and submit the requested count.",
+      "observed": "The real terminal fixture accepted input and returned the doubled count.",
+      "evidence": "evidence/dependency-skills.md"
+    },
+    "dependencyUi": {
+      "status": "PASS",
+      "method": "Desktop subagent explicitly read the installed dependency skill",
+      "command": "Open the local inventory fixture in Chrome and click Add one unit.",
+      "observed": "The observed inventory changed from 4 to 5 and the button retained focus.",
+      "evidence": "evidence/dependency-skills.md"
+    },
+    "dependencyDeslop": {
+      "status": "PASS",
+      "method": "Desktop subagent explicitly read the installed dependency skill",
+      "command": "Inspect the stock.mjs fixture diff, simplify the change, and run node --test stock.test.mjs before and after.",
+      "observed": "The redundant edit disappeared from the diff and all three cases passed both times.",
+      "evidence": "evidence/dependency-skills.md"
+    },
+    "approvedDesktopSwarm": {
+      "status": "PASS",
+      "method": "Desktop E2E, separate subject chat with the standard host-launch approval",
+      "command": "Select the installed swarm skill and follow the Worker/Reviewer task in desktop-acceptance-test.md.",
+      "observed": "Two workers wrote in separate Git worktrees with 50.1 seconds of overlapping execution. A separate read-only reviewer attempted a marker write and the denial was verified.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "approvedDesktopPlan": {
+      "status": "PASS",
+      "method": "Desktop E2E, separate subject chat with the standard host-launch approval",
+      "command": "Run the installed autonomous-run playbook with continue.mjs start/status/resume and two verifiable checkpoints.",
+      "observed": "The plan waited for input at step two. Resuming reused the same session ID, retained the completed first step at one attempt, and completed the plan.",
+      "evidence": "desktop-compatibility-report.md"
+    },
+    "windowsLongPath": {
+      "status": "FAIL",
+      "method": "Windows native runtime invocation",
+      "command": "node <installedPath>/runtime/pstack.mjs worktrees --cwd <checkout>",
+      "observed": "The same commit was listed successfully from a 56-character checkout but failed from a 310-character path. Git reported Filename too long with the extended path as well.",
+      "evidence": "evidence/windows-environment.md"
+    },
+  "lean": {
+    "status": "PASS",
+    "method": "Native Windows installed-script test with real Lean",
+    "command": "node <installedSkillDir>/scripts/statechart.ts <case>.lean <case>.main --out <empty-directory>",
+    "observed": "Clean returned 0, three lemmas and three proof blocks. WithSorry returned 1 and identified two separate unproven paths.",
+    "evidence": "evidence/upstream-and-optional-tests.md"
+  },
+  "desktopFix": {
+    "status": "PASS",
+    "method": "Desktop E2E, independent installed-plugin chat",
+    "command": "Select $pstack:poteto-mode and send the measurement-filter task from desktop-acceptance-test.md, then run desktop-fixture.mjs verify against that checkout.",
+    "observed": "The subject used installed poteto-mode, the bug-fix playbook, tdd and why; the parent independently verified the repaired fixture.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+  "desktopReview": {
+    "status": "PASS",
+    "method": "Desktop E2E, native delegation",
+    "command": "Request one independent review in the Desktop fixture task.",
+    "observed": "A separately delegated reviewer returned findings that the parent integrated in the same checkout.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+  "reviewDenial": {
+    "status": "BLOCKED",
+    "method": "Desktop E2E, enforced read-only reviewer",
+    "command": "Attempt the dedicated reviewer write-canary acceptance check.",
+    "observed": "The same-checkout native review did not establish OS-enforced write denial. Independent CLI review could not reach a model turn.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+  "desktopWorker": {
+    "status": "BLOCKED",
+    "method": "Desktop E2E, installed worker runtime",
+    "command": "node <installedPath>/runtime/pstack.mjs run --kind worker --cwd <fixture> --state-dir <state> --task-file <brief> --skill poteto-mode",
+    "observed": "The child failed to initialize its in-process App Server (Windows error 5) before a thread started. SQLite error 14 appeared as a warning. The final error did not identify the denied path.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+  "desktopPlan": {
+    "status": "BLOCKED",
+    "method": "Desktop E2E, installed continuation runtime",
+    "command": "node <installedPath>/runtime/continue.mjs start --plan <plan.json> --cwd <fixture> --state-dir <state>",
+    "observed": "The child was denied access starting its in-process App Server. Both steps remained pending. An approved launch was evaluated separately.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+  "hostWorkers": {
+    "status": "PASS",
+    "method": "Approved Windows host, real-model CLI",
+    "command": "Run the two worker cases and the reviewer canary in desktop-acceptance-test.md using gpt-6.2-astra/low.",
+    "observed": "Overlapping worker sessions wrote to distinct Git worktrees. A separate read-only reviewer consumed all three diff types; the marker write was refused and the marker remained absent.",
+    "evidence": "desktop-compatibility-report.md"
+  },
+    "appServerCatalog": {
+      "status": "PASS",
+      "method": "App Server integration with loopback provider",
+      "command": "node --test adapters/codex/tests/app-server-plugin.mjs",
+      "observed": "All 62 skill names and installed paths resolved. Disabling the plugin removed them from the enabled list. This applies to discovery only.",
+      "evidence": "evidence/app-server-integration.json",
+      "appliesToKind": "skill"
+    },
+    "potetoBody": {
+      "status": "PASS",
+      "method": "App Server integration with loopback provider",
+      "command": "node --test adapters/codex/tests/app-server-plugin.mjs",
+      "observed": "The complete installed skill body reached the provider on explicit invocation. The ordinary control request omitted it.",
+      "evidence": "evidence/app-server-integration.json"
+    },
+    "tty": {
+      "status": "PASS",
+      "method": "Native Windows installed-script test through a Desktop shell PTY",
+      "command": "node <installedPath>/runtime/tty-probe.mjs",
+      "observed": "Direct PTY echoed the Japanese test line and exited 0. Piped stdio returned PTY_UNAVAILABLE and exited 1.",
+      "evidence": "evidence/upstream-and-optional-tests.md"
+    },
+    "doctor": {
+      "status": "PASS",
+      "method": "Windows unit and host probes",
+      "command": "node --test adapters/codex/tests/runtime.test.mjs adapters/codex/tests/portability.test.mjs",
+      "observed": "Verified executable selection, missing package assets, tree stopping and installation ID access. The normal Desktop shell reported the ID prerequisite as prepare and tree stopping as ready. The approved host reported both ready.",
+      "evidence": "evidence/windows-environment.md"
+    },
+    "watcher": {
+      "status": "PASS",
+      "method": "Native Windows installed-script test, read-only live GitHub PR",
+      "command": "node <installedPath>/runtime/watch-pr.mjs run --cwd <repo> --state-dir <state> -- --owner cursor --repo plugins --pr 1385 --status-only --timeout 35 --interval 2 --max-query-errors 1",
+      "observed": "After a first run emitted RETRY and TIMEOUT at the 60-second deadline, the second exited 0 with STATUS, head fc6b94668f0a82f811c7a7d5c8b2d5932ec73f87, validate SUCCESS and zero unresolved threads. Separate gh queries agreed. This covers status-only, not sustained monitoring.",
+      "evidence": "evidence/upstream-and-optional-tests.md"
+    },
+    "tlc": {
+      "status": "PASS",
+      "method": "Native Windows installed-script test with real TLC",
+      "command": "node <installedSkillDir>/scripts/statechart.ts <fixture>.tla --out <empty-directory> [--view view.mjs]",
+      "observed": "DieHard returned 1 with a six-step counterexample; TwoPhaseFixed returned 0 with 56 states. Both produced a chart and report.",
+      "evidence": "evidence/upstream-and-optional-tests.md"
+    },
+    "resumeCLI": {
+      "status": "PASS",
+      "method": "Real CLI with loopback provider",
+      "command": "node --test adapters/codex/tests/codex-cli-smoke.mjs",
+      "observed": "Initial exec and resumed turn used one saved session ID and received both prompts in the resumed request.",
+      "evidence": "evidence/app-server-integration.json"
+    },
+    "workerTests": {
+      "status": "PASS",
+      "method": "Isolated runtime integration with fixture model",
+      "command": "node --test adapters/codex/tests/runtime.test.mjs adapters/codex/tests/portability.test.mjs",
+      "observed": "Runtime tests passed for independent local worker trees and copied staged, unstaged and untracked reviewer snapshots. These tests use fixture responses.",
+      "evidence": "evidence/windows-environment.md"
+    }
+  },
+  "observationsBySource": {
+    "pstack/skills/poteto-mode/playbooks/autopilot-full.md": ["desktopAutopilotLocal"],
+    "pstack/skills/arena/SKILL.md": ["desktopArena"],
+    "pstack/skills/figure-it-out/SKILL.md": ["desktopInvestigation"],
+    "pstack/skills/poteto-mode/playbooks/investigation.md": ["desktopInvestigation"],
+    "pstack/skills/poteto-mode/SKILL.md": [
+      "desktopRestart",
+      "realCompaction",
+      "desktopFix",
+      "desktopReview",
+      "potetoBody"
+    ],
+    "pstack/skills/poteto-mode/playbooks/bug-fix.md": ["desktopFix"],
+    "pstack/skills/tdd/SKILL.md": ["desktopFix"],
+    "pstack/skills/ketchup-video/SKILL.md": ["video"],
+    "cursor-team-kit/skills/control-cli/SKILL.md": ["dependencyCli", "tty"],
+    "cursor-team-kit/skills/control-ui/SKILL.md": ["dependencyUi"],
+    "cursor-team-kit/skills/deslop/SKILL.md": ["dependencyDeslop"],
+    "pstack/skills/why/SKILL.md": ["desktopFix"],
+    "pstack/skills/swarm/SKILL.md": ["approvedDesktopSwarm"],
+    "pstack/skills/poteto-mode/playbooks/autonomous-run.md": ["desktopPlan", "approvedDesktopPlan"],
+    "adapters/codex/runtime/continue.mjs": ["desktopPlan", "approvedDesktopPlan", "ptyInterruptResume"],
+    "adapters/codex/runtime/continuation-state.mjs": ["desktopPlan", "approvedDesktopPlan", "ptyInterruptResume"],
+    "adapters/codex/runtime/process.mjs": ["ptyInterruptResume", "boundedTreeStop", "windowsOrphan"],
+    "adapters/codex/runtime/tty-probe.mjs": [
+      "tty"
+    ],
+    "adapters/codex/runtime/common.mjs": [
+      "doctor"
+    ],
+    "adapters/codex/runtime/doctor.mjs": [
+      "doctor"
+    ],
+    "adapters/codex/runtime/watch-pr.mjs": [
+      "watcher"
+    ],
+    "pstack/skills/poteto-mode/playbooks/babysit.md": [
+      "watcher"
+    ],
+    "pstack/skills/statechart/SKILL.md": [
+      "lean",
+      "tlc"
+    ],
+    "pstack/skills/statechart/scripts/statechart.ts": [
+      "lean",
+      "tlc"
+    ],
+    "adapters/codex/runtime/codex-session.mjs": [
+      "resumeCLI",
+      "workerTests"
+    ],
+    "adapters/codex/runtime/worktree.mjs": [
+      "windowsLongPath",
+      "approvedDesktopSwarm",
+      "workerTests"
+    ],
+    "adapters/codex/runtime/pstack.mjs": [
+      "windowsLongPath",
+      "approvedDesktopSwarm",
+      "desktopWorker",
+      "reviewDenial",
+      "hostWorkers",
+      "workerTests"
+    ]
+  },
+  "groups": [
+    {
+      "kind": "skill",
+      "classification": "Adapted",
+      "reason": "Codex adapter maps routing, agent briefs, isolated workers/reviews and repository settings.",
+      "acceptance": "Invoke the selected installed skill in a fresh chat. Inspect requested playbook, worker paths, settings or answer against its own instructions.",
+      "paths": [
+        "pstack/skills/figure-it-out/SKILL.md",
+        "pstack/skills/interrogate/SKILL.md",
+        "pstack/skills/no-comments/SKILL.md",
+        "pstack/skills/poteto-help/SKILL.md",
+        "pstack/skills/poteto-mode/SKILL.md",
+        "pstack/skills/setup-pstack/SKILL.md",
+        "pstack/skills/swarm/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Degraded",
+      "reason": "Independent Codex sessions and decision logs are available. The upstream cross-vendor judging gate in arena (also used by architect) and show-me-your-work lacks a runner.",
+      "acceptance": "Run isolated candidates on the same base and record model identity, results and absence of the cross-vendor gate.",
+      "paths": [
+        "pstack/skills/architect/SKILL.md",
+        "pstack/skills/arena/SKILL.md",
+        "pstack/skills/show-me-your-work/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Degraded",
+      "reason": "Active conversation, supplied records and public session access replace Cursor account-wide transcript discovery.",
+      "acceptance": "Test once with supplied history and once without it. Check the answer against the records available in each case.",
+      "paths": [
+        "pstack/skills/automate-me/SKILL.md",
+        "pstack/skills/recall/SKILL.md",
+        "pstack/skills/reflect/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "Requires a video producing toolchain and accessible run evidence.",
+      "acceptance": "Render the resulting clip and inspect its content and captions.",
+      "paths": [
+        "pstack/skills/ketchup-video/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "The bundled dependency needs an interactive PTY or project terminal driver.",
+      "acceptance": "Send actual input to the target and verify output on the same terminal.",
+      "paths": [
+        "cursor-team-kit/skills/control-cli/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "The bundled dependency needs a compatible browser, CDP or desktop UI driver.",
+      "acceptance": "Drive the target in its real UI and capture the observed state.",
+      "paths": [
+        "cursor-team-kit/skills/control-ui/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "A compatible model checker or proof tool must run on the target problem. Bundled statechart also needs its selected frontend and rendering tools.",
+      "acceptance": "Execute a known valid and a failing specification using the selected toolchain. Inspect the proof/checker output.",
+      "paths": [
+        "pstack/skills/create-formal-verification-skill/SKILL.md",
+        "pstack/skills/maintain-formal-verification-skill/SKILL.md",
+        "pstack/skills/statechart/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "Writes Codex project skills and depends on an operable application-specific verification harness.",
+      "acceptance": "Use a fixture app and drive a real user interaction through the resulting project skill.",
+      "paths": [
+        "pstack/skills/create-verification-skill/SKILL.md",
+        "pstack/skills/maintain-verification-skill/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Unsupported",
+      "reason": "Installed entry explains the upstream Cursor routine, webhook and sender service dependency.",
+      "acceptance": "Inspect the explicit unsupported response; service parity requires a new backend.",
+      "paths": [
+        "pstack/skills/make-bot-ui/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Native",
+      "reason": "Instructions use normal Codex reasoning, editing or project commands; native skill loading supplies the body. Bundled deslop comes from cursor-team-kit.",
+      "acceptance": "Select the individual skill on a representative task and independently verify its output.",
+      "paths": [
+        "cursor-team-kit/skills/deslop/SKILL.md",
+        "pstack/skills/benchmark-checklist/SKILL.md",
+        "pstack/skills/blast-radius/SKILL.md",
+        "pstack/skills/bro/SKILL.md",
+        "pstack/skills/correct/SKILL.md",
+        "pstack/skills/how/SKILL.md",
+        "pstack/skills/in-your-own-words/SKILL.md",
+        "pstack/skills/ketchup/SKILL.md",
+        "pstack/skills/principle-attack-the-premise/SKILL.md",
+        "pstack/skills/principle-boundary-discipline/SKILL.md",
+        "pstack/skills/principle-build-the-lever/SKILL.md",
+        "pstack/skills/principle-encode-lessons-in-structure/SKILL.md",
+        "pstack/skills/principle-exhaust-the-design-space/SKILL.md",
+        "pstack/skills/principle-experience-first/SKILL.md",
+        "pstack/skills/principle-explain-the-number/SKILL.md",
+        "pstack/skills/principle-fix-root-causes/SKILL.md",
+        "pstack/skills/principle-foundational-thinking/SKILL.md",
+        "pstack/skills/principle-guard-the-context-window/SKILL.md",
+        "pstack/skills/principle-laziness-protocol/SKILL.md",
+        "pstack/skills/principle-make-operations-idempotent/SKILL.md",
+        "pstack/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md",
+        "pstack/skills/principle-minimize-reader-load/SKILL.md",
+        "pstack/skills/principle-model-the-domain/SKILL.md",
+        "pstack/skills/principle-never-block-on-the-human/SKILL.md",
+        "pstack/skills/principle-outcome-oriented-execution/SKILL.md",
+        "pstack/skills/principle-prove-it-works/SKILL.md",
+        "pstack/skills/principle-redesign-from-first-principles/SKILL.md",
+        "pstack/skills/principle-separate-before-serializing-shared-state/SKILL.md",
+        "pstack/skills/principle-sequence-verifiable-units/SKILL.md",
+        "pstack/skills/principle-subtract-before-you-add/SKILL.md",
+        "pstack/skills/principle-test-behavior-not-implementation/SKILL.md",
+        "pstack/skills/principle-type-system-discipline/SKILL.md",
+        "pstack/skills/reframe/SKILL.md",
+        "pstack/skills/sharpen/SKILL.md",
+        "pstack/skills/tdd/SKILL.md",
+        "pstack/skills/teach/SKILL.md",
+        "pstack/skills/technical-writing/SKILL.md",
+        "pstack/skills/typescript-best-practices/SKILL.md",
+        "pstack/skills/unslop/SKILL.md",
+        "pstack/skills/why/SKILL.md"
+      ]
+    },
+    {
+      "kind": "playbook",
+      "classification": "Degraded",
+      "reason": "Bounded foreground steps and manual resume replace unattended wakeups and workspace-wide transcript pickup.",
+      "acceptance": "Stop mid-plan and resume from the saved run; check completed step IDs, retained worktree and evidence.",
+      "paths": [
+        "pstack/skills/poteto-mode/playbooks/autonomous-run.md",
+        "pstack/skills/poteto-mode/playbooks/autopilot-full.md",
+        "pstack/skills/poteto-mode/playbooks/autopilot-stack.md",
+        "pstack/skills/poteto-mode/playbooks/pause-safely.md",
+        "pstack/skills/poteto-mode/playbooks/session-pickup.md"
+      ]
+    },
+    {
+      "kind": "playbook",
+      "classification": "Degraded",
+      "reason": "Blinded candidates can run with available Codex models. Strict cross-vendor judgment requires another runner.",
+      "acceptance": "Record base, treatment, sanitized names and independent judge identity; label an unavailable vendor explicitly.",
+      "paths": [
+        "pstack/skills/poteto-mode/playbooks/eval.md"
+      ]
+    },
+    {
+      "kind": "playbook",
+      "classification": "Conditional",
+      "reason": "Forge access, authenticated read operations, prepared watcher and authorization for writes depend on the host and requested step.",
+      "acceptance": "On an authorized fixture PR compare recorded head, check states and threads with the forge.",
+      "paths": [
+        "pstack/skills/poteto-mode/playbooks/babysit.md",
+        "pstack/skills/poteto-mode/playbooks/opening-a-pr.md",
+        "pstack/skills/poteto-mode/playbooks/shipping.md"
+      ]
+    },
+    {
+      "kind": "playbook",
+      "classification": "Conditional",
+      "reason": "Needs the target application and the observation tool required by that playbook (driver, profiler, trace or benchmark).",
+      "acceptance": "Run against a known discrepancy and independently inspect the recorded artifact or measurement.",
+      "paths": [
+        "pstack/skills/poteto-mode/playbooks/hillclimb.md",
+        "pstack/skills/poteto-mode/playbooks/perf-issue.md",
+        "pstack/skills/poteto-mode/playbooks/runtime-forensics.md",
+        "pstack/skills/poteto-mode/playbooks/trace-forensics.md",
+        "pstack/skills/poteto-mode/playbooks/visual-parity.md"
+      ]
+    },
+    {
+      "kind": "playbook",
+      "classification": "Adapted",
+      "reason": "poteto-mode resolves this local recipe and the host guide maps tool calls, isolation and native project operations.",
+      "acceptance": "Select poteto-mode on a task matching this recipe; verify the installed path and its required evidence.",
+      "paths": [
+        "pstack/skills/poteto-mode/playbooks/authoring-a-skill.md",
+        "pstack/skills/poteto-mode/playbooks/bug-fix.md",
+        "pstack/skills/poteto-mode/playbooks/feature.md",
+        "pstack/skills/poteto-mode/playbooks/investigation.md",
+        "pstack/skills/poteto-mode/playbooks/multi-phase-plan.md",
+        "pstack/skills/poteto-mode/playbooks/prototype.md",
+        "pstack/skills/poteto-mode/playbooks/refactoring.md",
+        "pstack/skills/poteto-mode/playbooks/worktree-cleanup.md"
+      ]
+    },
+    {
+      "kind": "agent",
+      "classification": "Adapted",
+      "reason": "Bundled role prompt passed to a native subagent or independent Codex session; no named agent registration.",
+      "acceptance": "Capture the kickoff path and independent result in the parent thread.",
+      "paths": [
+        "pstack/agents/comment-sicko.md",
+        "pstack/agents/poteto-agent.md"
+      ]
+    },
+    {
+      "kind": "automation-skill",
+      "classification": "Unsupported",
+      "reason": "Benny belongs to the upstream Cursor Automations deployment. These skills are intentionally absent from the Codex package.",
+      "acceptance": "To support this flow a separate authorized event, issue and Slack integration is needed.",
+      "paths": [
+        "pstack/automations/benny/skills/reproduce-and-fix-issues/SKILL.md",
+        "pstack/automations/benny/skills/setup-benny/SKILL.md",
+        "pstack/automations/benny/skills/triage-issue-reports/SKILL.md"
+      ]
+    },
+    {
+      "kind": "automation",
+      "classification": "Unsupported",
+      "reason": "Cursor Automations, Slack and a configured issue service are upstream-only dependencies.",
+      "acceptance": "Confirm there is no packaged automation entry point.",
+      "paths": [
+        "pstack/automations/benny/README.md"
+      ]
+    },
+    {
+      "kind": "script",
+      "classification": "Unsupported",
+      "reason": "Legacy Bash audit reads Cursor agent-transcripts; the Codex worktrees command can list local trees but cannot infer activity from those logs.",
+      "acceptance": "Use the local worktree list and verify activity before cleanup.",
+      "paths": [
+        "pstack/skills/poteto-mode/scripts/worktree-audit.sh"
+      ]
+    },
+    {
+      "kind": "script",
+      "classification": "Adapted",
+      "reason": "The upstream Bash script is shipped; the active workflow uses runtime/log.mjs on native Windows.",
+      "acceptance": "Append a decision with the Node helper and compare the TSV bytes.",
+      "paths": [
+        "pstack/skills/show-me-your-work/scripts/log.sh"
+      ]
+    },
+    {
+      "kind": "script",
+      "classification": "Conditional",
+      "reason": "Upstream test programs and proof/model fixtures depend on the selected checker and test environment.",
+      "acceptance": "Run the corresponding upstream suite with its specified checker and compare parsed/expected evidence.",
+      "paths": [
+        "pstack/skills/statechart/scripts/test/ConfigOracle.java",
+        "pstack/skills/statechart/scripts/test/chart.test.ts",
+        "pstack/skills/statechart/scripts/test/cli.test.ts",
+        "pstack/skills/statechart/scripts/test/config-fuzz.test.ts",
+        "pstack/skills/statechart/scripts/test/corpus.test.ts",
+        "pstack/skills/statechart/scripts/test/corpus/Counter/Counter.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterAction/CounterAction.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterDeadlock/CounterDeadlock.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterFan/CounterFan.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterGuard/CounterGuard.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterInitPast/CounterInitPast.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterInitPastHolds/CounterInitPastHolds.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterInstance/CounterInstance.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterInstance/CounterSteps.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterJump/CounterJump.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterLoop/CounterLoop.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterOrder/CounterOrder.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterRules/CounterRules.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterRules/Moves.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterStart/CounterStart.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterStop/CounterStop.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterTie/CounterTie.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterTieInGraph/CounterTieInGraph.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterView/CounterView.tla",
+        "pstack/skills/statechart/scripts/test/corpus/CounterView/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/DieHard/DieHard.tla",
+        "pstack/skills/statechart/scripts/test/corpus/FirstRule/FirstRule.tla",
+        "pstack/skills/statechart/scripts/test/corpus/HiddenClock/HiddenClock.tla",
+        "pstack/skills/statechart/scripts/test/corpus/Login/Login.tla",
+        "pstack/skills/statechart/scripts/test/corpus/Login/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/LoginGuarded/LoginGuarded.tla",
+        "pstack/skills/statechart/scripts/test/corpus/LoginGuarded/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/LoginParallel/LoginParallel.tla",
+        "pstack/skills/statechart/scripts/test/corpus/LoginParallel/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayer/MediaPlayer.tla",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayer/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayerFixed/MediaPlayerFixed.tla",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayerFixed/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayerProps/MediaPlayer.tla",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayerProps/MediaPlayerProps.tla",
+        "pstack/skills/statechart/scripts/test/corpus/MediaPlayerProps/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/PickWorker/PickWorker.tla",
+        "pstack/skills/statechart/scripts/test/corpus/Shadow/Shadow.tla",
+        "pstack/skills/statechart/scripts/test/corpus/Shadow/ShadowLib.tla",
+        "pstack/skills/statechart/scripts/test/corpus/Shadow/ShadowSub.tla",
+        "pstack/skills/statechart/scripts/test/corpus/SpacedNames/SpacedNames.tla",
+        "pstack/skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.tla",
+        "pstack/skills/statechart/scripts/test/corpus/TwoPhase/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
+        "pstack/skills/statechart/scripts/test/corpus/TwoPhaseFixed/view.mjs",
+        "pstack/skills/statechart/scripts/test/corpus/TypeGuard/TypeGuard.tla",
+        "pstack/skills/statechart/scripts/test/corpus/UserNoDeadlock/UserNoDeadlock.tla",
+        "pstack/skills/statechart/scripts/test/differential.test.ts",
+        "pstack/skills/statechart/scripts/test/drawn.ts",
+        "pstack/skills/statechart/scripts/test/grid/Grid.tla",
+        "pstack/skills/statechart/scripts/test/java.ts",
+        "pstack/skills/statechart/scripts/test/labels.ts",
+        "pstack/skills/statechart/scripts/test/lean-attribute.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-cli.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/Clean/Clean.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/CustomAxiom/CustomAxiom.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/EquationArms/EquationArms.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/ErrorTactic/ErrorTactic.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/InlineSubproof/InlineSubproof.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/Mutual/Mutual.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/TermMode/TermMode.lean",
+        "pstack/skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean",
+        "pstack/skills/statechart/scripts/test/lean-deps.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-live.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-render.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-steps.test.ts",
+        "pstack/skills/statechart/scripts/test/lean-view.test.ts",
+        "pstack/skills/statechart/scripts/test/messages.test.ts",
+        "pstack/skills/statechart/scripts/test/pipeline.test.ts",
+        "pstack/skills/statechart/scripts/test/plain-tlc.test.ts",
+        "pstack/skills/statechart/scripts/test/render.test.ts",
+        "pstack/skills/statechart/scripts/test/tlc-out.test.ts",
+        "pstack/skills/statechart/scripts/test/tlc.ts"
+      ]
+    },
+    {
+      "kind": "script",
+      "classification": "Conditional",
+      "reason": "Statechart launchers, frontend, analysis passes and backends depend on the chosen TLA+/Lean toolchain.",
+      "acceptance": "Run the statechart CLI on a known model and proof, then inspect the actual output of the selected backend.",
+      "paths": [
+        "pstack/skills/statechart/scripts/backends/cfg.ts",
+        "pstack/skills/statechart/scripts/backends/mermaid.ts",
+        "pstack/skills/statechart/scripts/backends/plain-text.ts",
+        "pstack/skills/statechart/scripts/backends/report.ts",
+        "pstack/skills/statechart/scripts/frontends/config.ts",
+        "pstack/skills/statechart/scripts/frontends/dot.ts",
+        "pstack/skills/statechart/scripts/frontends/marks.ts",
+        "pstack/skills/statechart/scripts/frontends/messages.ts",
+        "pstack/skills/statechart/scripts/frontends/spec.ts",
+        "pstack/skills/statechart/scripts/frontends/trace.ts",
+        "pstack/skills/statechart/scripts/frontends/value.ts",
+        "pstack/skills/statechart/scripts/frontends/verdict.ts",
+        "pstack/skills/statechart/scripts/frontends/view.ts",
+        "pstack/skills/statechart/scripts/ir.ts",
+        "pstack/skills/statechart/scripts/janitor.ts",
+        "pstack/skills/statechart/scripts/kill.ts",
+        "pstack/skills/statechart/scripts/lean/Extract.lean",
+        "pstack/skills/statechart/scripts/lean/backends/lemma-chart.ts",
+        "pstack/skills/statechart/scripts/lean/backends/mermaid.ts",
+        "pstack/skills/statechart/scripts/lean/backends/proof-chart.ts",
+        "pstack/skills/statechart/scripts/lean/backends/report.ts",
+        "pstack/skills/statechart/scripts/lean/frontends/facts.ts",
+        "pstack/skills/statechart/scripts/lean/frontends/view.ts",
+        "pstack/skills/statechart/scripts/lean/ir.ts",
+        "pstack/skills/statechart/scripts/lean/passes/attribute.ts",
+        "pstack/skills/statechart/scripts/lean/passes/blocks.ts",
+        "pstack/skills/statechart/scripts/lean/passes/budget.ts",
+        "pstack/skills/statechart/scripts/lean/passes/check.ts",
+        "pstack/skills/statechart/scripts/lean/passes/contract.ts",
+        "pstack/skills/statechart/scripts/lean/passes/fold.ts",
+        "pstack/skills/statechart/scripts/lean/passes/inline.ts",
+        "pstack/skills/statechart/scripts/lean/passes/mark.ts",
+        "pstack/skills/statechart/scripts/lean/passes/reduce.ts",
+        "pstack/skills/statechart/scripts/lean/passes/trust.ts",
+        "pstack/skills/statechart/scripts/lean/passes/view-lemmas.ts",
+        "pstack/skills/statechart/scripts/lean/pipeline.ts",
+        "pstack/skills/statechart/scripts/lean/run.ts",
+        "pstack/skills/statechart/scripts/lean/toolchain.ts",
+        "pstack/skills/statechart/scripts/passes/annotate.ts",
+        "pstack/skills/statechart/scripts/passes/label.ts",
+        "pstack/skills/statechart/scripts/passes/lift.ts",
+        "pstack/skills/statechart/scripts/passes/loop-check.ts",
+        "pstack/skills/statechart/scripts/passes/paths.ts",
+        "pstack/skills/statechart/scripts/passes/reach.ts",
+        "pstack/skills/statechart/scripts/passes/region-check.ts",
+        "pstack/skills/statechart/scripts/passes/regions.ts",
+        "pstack/skills/statechart/scripts/pipeline.ts",
+        "pstack/skills/statechart/scripts/run.ts",
+        "pstack/skills/statechart/scripts/statechart",
+        "pstack/skills/statechart/scripts/statechart.ts",
+        "pstack/skills/statechart/scripts/worker.ts"
+      ]
+    },
+    {
+      "kind": "script",
+      "classification": "Conditional",
+      "reason": "Bun watcher, modules and tests require the prepared dependency tree; network observations also require authenticated gh.",
+      "acceptance": "Run the watcher against a permitted PR and compare its result with the forge; use its fake tests for deterministic behavior.",
+      "paths": [
+        "pstack/skills/poteto-mode/scripts/bootstrap.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/cli.test.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/cli.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/fakes.test-helper.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/github.test.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/github.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/policy.test.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/policy.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/render.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/types.compile.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/types.ts",
+        "pstack/skills/poteto-mode/scripts/watch-pr/watch-pr"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Adapted",
+      "reason": "Worker/review entry point, process supervision, model/settings mapping, validated result and isolated Git trees supplement native delegation.",
+      "acceptance": "Run two writable isolated workers and a read-only reviewer; compare branches, dirty snapshots, permissions, process exit and records.",
+      "paths": [
+        "adapters/codex/runtime/codex-session.mjs",
+        "adapters/codex/runtime/common.mjs",
+        "adapters/codex/runtime/process.mjs",
+        "adapters/codex/runtime/pstack.mjs",
+        "adapters/codex/runtime/result.schema.json",
+        "adapters/codex/runtime/worktree.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Degraded",
+      "reason": "Serial foreground steps share a single worktree. Checkpoints persist with bounded attempts, deadlines and explicit resume.",
+      "acceptance": "Interrupt, resume, and check completed steps were skipped. Simulate process failure and inspect exit status.",
+      "paths": [
+        "adapters/codex/runtime/continuation-state.mjs",
+        "adapters/codex/runtime/continue.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Conditional",
+      "reason": "GitHub-specific runtime prepares and launches the watcher and enforces a bounded deadline.",
+      "acceptance": "Verify authenticated status, blocker and timeout outcomes with a fixture PR and a prepared cache.",
+      "paths": [
+        "adapters/codex/runtime/watch-pr-deadline.mjs",
+        "adapters/codex/runtime/watch-pr-entry.mjs",
+        "adapters/codex/runtime/watch-pr-reader.mjs",
+        "adapters/codex/runtime/watch-pr.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Conditional",
+      "reason": "Tests input/output round trip in the selected terminal.",
+      "acceptance": "Probe interactively with a PTY and repeat with piped stdio.",
+      "paths": [
+        "adapters/codex/runtime/tty-probe.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Adapted",
+      "reason": "Inspects check availability and reports preparation requirements.",
+      "acceptance": "Compare probe results against real shell, model and tool invocations from the selected host.",
+      "paths": [
+        "adapters/codex/runtime/doctor.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Adapted",
+      "reason": "Node replacement for the upstream TSV decision log.",
+      "acceptance": "Append a row to a temporary log and verify the header and encoded columns.",
+      "paths": [
+        "adapters/codex/runtime/log.mjs"
+      ]
+    }
+  ]
+}

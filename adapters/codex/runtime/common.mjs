@@ -6,7 +6,7 @@ import { delimiter, extname, join, resolve } from 'node:path';
 const efforts = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
 
 export function codexCommand() {
-  const override = process.env.PSTACK_CODEX;
+  const override = process.env.PSTACK_CODEX || process.env.CODEX_APP_RUNTIME_CLI_PATH;
   if (override) {
     if (['.js', '.mjs', '.cjs'].includes(extname(override).toLowerCase())) {
       return { command: process.execPath, args: [resolve(override)] };

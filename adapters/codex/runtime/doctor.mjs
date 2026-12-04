@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
-import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmdirSync, statSync, unlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { codexCommand, diagnoseSelection, readConfig, runCommand, stateDirectory, verifyExec } from "./common.mjs";
 import { independentToolOptions } from "./codex-session.mjs";
+import { runManagedProcess } from "./process.mjs";
 import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
 import { commitAt, listWorktrees, projectRoot, resolveStateDirectory } from "./worktree.mjs";
 
@@ -29,7 +32,7 @@ function writable(path) {
   return path;
 }
 
-function check({ cwd, stateDir, watchPrStateDir }) {
+async function check({ cwd, stateDir, watchPrStateDir }) {
   const checks = [];
   const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
   const probe = (id, required, action) => {
@@ -56,11 +59,43 @@ function check({ cwd, stateDir, watchPrStateDir }) {
     if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Node.js 22 or newer is required.");
     return process.version;
   });
+  let version;
   probe("codex", true, () => {
-    const version = command(codex, ["--version"]);
+    version = command(codex, ["--version"]);
     verifyExec(codex, cwd);
-    return version;
+    return `${version} (${[codex.command, ...codex.args].join(" ")})`;
   });
+  // These supported CLI releases open installation_id read/write even when
+  // the existing ID is valid. Other releases may resolve their state differently.
+  const configuredHome = process.env.CODEX_HOME;
+  const home = resolve(cwd, configuredHome || join(homedir(), ".codex"));
+  if (!["codex-cli 0.169.0", "codex-cli 0.173.0", "codex-cli 0.173.0-alpha.4.1"].includes(version)) {
+    record("codex-installation-id", "prepare", "Installation ID access has not been verified for this CLI version.");
+  } else if (!existsSync(home)) {
+    const detail = configuredHome ? `The configured CODEX_HOME must already exist and be accessible: ${home}`
+      : "The default Codex home is not visible yet; check ID access after first startup.";
+    record("codex-installation-id", "prepare", detail, Boolean(configuredHome));
+  } else {
+    probe("codex-installation-id", true, () => {
+      const id = join(home, "installation_id");
+      try {
+        closeSync(openSync(id, "r+"));
+        return "The child runtime can open installation_id for reading and writing.";
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      // A new installation needs to create this file. Leave the ID itself
+      // untouched and test file creation in the actual home, not its parent.
+      const temporary = join(home, `.pstack-doctor-${randomUUID()}`);
+      const fd = openSync(temporary, "wx", 0o600);
+      try {
+        closeSync(fd);
+      } finally {
+        unlinkSync(temporary);
+      }
+      return "No installation_id yet; the child runtime can create a file in its home.";
+    });
+  }
   probe("plugin-cli", true, () => {
     command(codex, ["plugin", "add", "--help"]);
     command(codex, ["plugin", "marketplace", "add", "--help"]);
@@ -88,9 +123,9 @@ function check({ cwd, stateDir, watchPrStateDir }) {
   probe("bundle", true, () => {
     const { bundledSkills } = JSON.parse(readFileSync(join(packageRoot, "dependencies.json"), "utf8"));
     const files = ["plugin.json", "upstream.lock.json", "docs/harness/codex.md",
-      "agents/poteto-agent.md", "agents/comment-sicko.md",
+      "agents/poteto-agent.md", "agents/comment-sicko.md", "skills/poteto-mode/worker.md", "runtime/result.schema.json",
       ...["poteto-mode", "interrogate", ...Object.keys(bundledSkills)].map((skill) => `skills/${skill}/SKILL.md`)];
-    const missing = files.filter((path) => !existsSync(join(packageRoot, path)));
+    const missing = files.filter((path) => !statSync(join(packageRoot, path), { throwIfNoEntry: false })?.isFile());
     if (missing.length) throw new Error(`Incomplete package: ${missing.join(", ")}. Run this command from the generated Codex package.`);
     return "Bundled workflow, agent instructions, and all three dependency skills are present.";
   });
@@ -102,6 +137,16 @@ function check({ cwd, stateDir, watchPrStateDir }) {
     probe(name, false, () => command(executable(name), args).split(/\r?\n/)[0]);
   }
   if (windows) {
+    try {
+      const result = await runManagedProcess({ command: process.execPath, args: [] },
+        ["-e", "setTimeout(() => {}, 8000)"], { cwd, stdio: "ignore", timeoutMs: 250 });
+      if (result.stopError || result.stopped !== "timeout") {
+        throw new Error(result.stopError || "The diagnostic child exited before the Windows tree-stop probe.");
+      }
+      record("process-tree-stop", "ready", "The runner's timed tree-stop command terminated its diagnostic child.", true);
+    } catch (error) {
+      record("process-tree-stop", "prepare", error.message, true);
+    }
     probe("powershell", false, () => {
       try {
         return command(executable("pwsh.exe"), ["--version"]);
@@ -148,7 +193,7 @@ try {
     const cwd = resolve(values.cwd ?? process.cwd());
     const stateDir = values["state-dir"] && resolve(values["state-dir"]);
     const watchPrStateDir = values["watch-pr-state-dir"] && resolve(values["watch-pr-state-dir"]);
-    const checks = check({ cwd, stateDir, watchPrStateDir });
+    const checks = await check({ cwd, stateDir, watchPrStateDir });
     if (values.json) console.log(JSON.stringify({ cwd, checks }, null, 2));
     else for (const { id, status, detail } of checks) console.log(`${status.padEnd(11)} ${id}: ${detail}`);
     if (checks.some(({ required, status }) => required && status !== "ready")) process.exitCode = 1;

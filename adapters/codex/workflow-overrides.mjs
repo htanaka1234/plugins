@@ -56,6 +56,7 @@ Follow the adapter's kickoff and model mapping. Use native subagents for indepen
     [/Cursor's `\/loop` command|`\/loop`/g, "the foreground verification cycle"],
   ]],
   [`${POTETO}/playbooks/eval.md`, [
+    ["An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.", "For dispatch and polling, use the configured Codex model and an effort it supports."],
     [/^6\. \*\*Verify the chain from transcripts[^\n]+/m,
     "6. **Verify the chain from evidence.** Read the candidate's event log and saved evidence to see which files it opened and what commands ran against its version. Mark chain-following unverified when the harness did not capture enough information."],
   ]],
@@ -202,6 +203,12 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     [/(## Phase C: Cross-judge\n\n)[\s\S]*?(?=## Phase D)/, (_, heading) => heading + "This adapter can compare independent Codex outputs but has no cross-vendor runner. For a Codex-only comparison, state that the required cross-vendor evaluation did not run. If the user requested strict cross-vendor evaluation, report the requirement as blocked.\n\n"],
   ]],
 ]);
+
+for (const workflow of ["feature", "hillclimb", "perf-issue", "refactoring"]) {
+  replacements.set(`${POTETO}/playbooks/${workflow}.md`, [
+    [`your configured ${workflow} model (default \`claude-opus-5-5-xhigh-fast\`)`, "the configured Codex model"],
+  ]);
+}
 
 replacements.set(`${POTETO}/playbooks/autonomous-run.md`, [
   [/(^### Autonomous run\n\n)[\s\S]*/m, (_, heading) => heading + `State the user-visible goal and an observable completion condition. Divide the work into bounded serial steps that share one worktree. Give each step its relevant playbook, task scope, and verification command or evidence requirement.

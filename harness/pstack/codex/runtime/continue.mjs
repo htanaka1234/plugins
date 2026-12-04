@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, validateAgentReport } from './codex-session.mjs';
+import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, startupDiagnostic, validateAgentReport } from './codex-session.mjs';
 import { readConfig } from './common.mjs';
 import { pidIsAlive, readState, withRunLock, writeState } from './continuation-state.mjs';
 import { addReviewWorktree, addWorktree, commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory, worktreeStatus } from './worktree.mjs';
@@ -287,7 +287,8 @@ async function finalizeAttempt(directory, state, step, attempt) {
     attempt.error = stopError ?? 'Codex returned a complete report but its process failed. Reconcile this attempt before resuming.';
   } else if (!turn.report) {
     attempt.status = stopped === 'interrupted' ? 'interrupted' : stopped === 'timeout' ? 'limited' : 'failed';
-    attempt.error = attempt.evidenceError ?? turn.turn?.error?.message ?? 'Codex did not produce a completed structured report.';
+    const startup = !stopped && code !== 0 && !turn.sessionId ? startupDiagnostic(attemptFiles(directory, attempt.number).stderr) : undefined;
+    attempt.error = attempt.evidenceError ?? turn.turn?.error?.message ?? startup ?? 'Codex did not produce a completed structured report.';
   }
   recordTurn(state, step, attempt, ['needs-review', 'failed'].includes(attempt.status) ? { ...turn, report: null } : turn);
 }

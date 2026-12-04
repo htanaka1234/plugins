@@ -42,6 +42,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
+        codex: ['0.169.0', '0.173.0']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -54,13 +55,19 @@ jobs:
         run: node scripts/generate-pstack-harness-trees.mjs --check
 
       - name: Test the Codex adapter
+        env:
+          # The Bun fixture and its children import upstream TypeScript on Node 22.
+          NODE_OPTIONS: --experimental-strip-types
         run: node --test "adapters/codex/tests/*.test.mjs"
 
       - name: Install the Codex CLI for lifecycle testing
-        run: npm install --global --ignore-scripts @openai/codex@0.169.0
+        run: npm install --global --ignore-scripts "@openai/codex@${{ matrix.codex }}"
 
       - name: Test Codex plugin install, update, and removal
         run: node --test adapters/codex/tests/plugin-lifecycle.mjs
 
       - name: Test a Codex CLI session and resume
         run: node --test adapters/codex/tests/codex-cli-smoke.mjs
+
+      - name: Verify installed skills and plugin toggles through App Server
+        run: node --test adapters/codex/tests/app-server-plugin.mjs

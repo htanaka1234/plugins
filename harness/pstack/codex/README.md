@@ -32,6 +32,8 @@ After installing pstack, open a new chat in the Codex desktop app.
 2. Select `pstack:poteto-mode` from the suggestions.
 3. Send the message with the selected skill. You can include your task in the same message.
 
+The Desktop skill picker can list explicitly invoked skills even when the automatic skill catalog omits them. For a local marketplace update, verify the installed bytes after reinstalling. The upstream version alone cannot identify which adapter changes are installed. From the development checkout, run `node adapters/codex/tests/desktop-fixture.mjs compare harness/pstack/codex "<installedPath>"`. A mismatch exits nonzero and lists the affected files. Desktop acceptance results and reproduction steps are under `adapters/codex/docs/` in the development checkout.
+
 ## Skill loading in Codex
 
 Codex `0.169.0` inserts at most 8,000 UTF-8 bytes of a plugin skill's `SKILL.md` in the CLI, desktop app, and App Server. The Codex generator enforces this limit, and longer workflows link to files under `references/`. `skills.max_context_tokens` controls the available-skills catalog budget. [Codex skill body limit](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/render.rs) · [Core host skill loading](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/ext/skills/src/host_prompt.rs) · [Codex catalog configuration](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/config/src/skills_config.rs)

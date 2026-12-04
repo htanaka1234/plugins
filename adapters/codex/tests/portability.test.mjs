@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -266,3 +266,24 @@ test('the terminal probe rejects piped input and output', () => {
   assert.match(output.stderr, /^PTY_UNAVAILABLE:/);
   assert.equal(output.stdout, '');
 });
+
+test('the terminal probe reads a Japanese line through a native Windows pseudoconsole',
+  { skip: process.platform !== 'win32' }, async () => {
+    const probe = join(here, '../runtime/tty-probe.mjs');
+    const text = '日本語確認';
+    const output = await new Promise((resolveOutput, reject) => {
+      const child = execFile('conhost.exe', ['--headless', '--width', '80', '--height', '24', process.execPath, probe],
+        { encoding: 'utf8', windowsHide: true, timeout: 10_000 },
+        (error, stdout) => error ? reject(error) : resolveOutput(stdout));
+      let received = '';
+      const enterText = (chunk) => {
+        received += chunk;
+        if (received.includes('PTY_READY:')) {
+          child.stdout.off('data', enterText);
+          child.stdin.write(text + '\r');
+        }
+      };
+      child.stdout.setEncoding('utf8').on('data', enterText);
+    });
+    assert.ok(output.includes(`PTY_INPUT ${JSON.stringify(text)}`));
+  });

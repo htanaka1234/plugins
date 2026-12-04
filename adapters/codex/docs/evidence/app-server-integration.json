@@ -1,0 +1,50 @@
+{
+  "dateJST": "2026-12-04",
+  "baseCommit": "e087b7734db5cfadfee7937396a35834d5bfb7a2",
+  "subject": "Working tree built from the base commit, including the new test harness. Each integration test installed the generated package into its own temporary CODEX_HOME.",
+  "commands": {
+    "appServer": "node --test adapters/codex/tests/app-server-plugin.mjs",
+    "lifecycle": "node --test adapters/codex/tests/plugin-lifecycle.mjs",
+    "resume": "node --test adapters/codex/tests/codex-cli-smoke.mjs",
+    "linuxSuite": "NODE_OPTIONS=--experimental-strip-types node --test adapters/codex/tests/*.test.mjs",
+    "livePreflight": "Set PSTACK_CODEX to the Desktop app/resources/codex.exe, PSTACK_LIVE_E2E=preflight, PSTACK_LIVE_MODEL=gpt-6.2-sol and PSTACK_LIVE_EFFORT=low; run node --test adapters/codex/tests/live-app-server.mjs"
+  },
+  "method": {
+    "appServer": "App Server stdio integration, two HTTP loopback fixture responses. The fixture captured model inputs, not generated reasoning. No Desktop window participated.",
+    "lifecycle": "Real Codex plugin CLI and local marketplace with a second unrelated plugin, preexisting config and run marker, Unicode and space in paths.",
+    "resume": "Real Codex CLI exec and resume under a loopback fixture provider; two requests, one saved session ID."
+  },
+  "runs": [
+    {"platform":"Windows native","runtime":"Desktop app/resources/codex.exe","appVersion":"26.1123.13983.0","codex":"0.173.0-alpha.4.1","node":"24.15.0","appServer":"PASS","lifecycle":"PASS","resume":"PASS"},
+    {"platform":"Windows native","runtime":"PATH @openai/codex","codex":"0.173.0","node":"24.15.0","appServer":"PASS","lifecycle":"PASS","resume":"PASS"},
+    {"platform":"WSL2 Ubuntu","runtime":"Linux app-server-daemon release bin/codex specified using PSTACK_CODEX","codex":"0.169.0","node":"22.14.0","appServer":"PASS","lifecycle":"PASS","resume":"PASS"},
+    {"platform":"WSL2 Ubuntu","runtime":"Linux app-server-daemon release bin/codex specified using PSTACK_CODEX","codex":"0.173.0","node":"22.14.0","appServer":"PASS","lifecycle":"PASS","resume":"PASS"}
+  ],
+  "observed": {
+    "appServer": "plugin/list found the enabled install from a separate consumer Git repo. skills/list returned all 62 enabled names with paths equal to their installed cache files. The explicit poteto-mode turn delivered its complete Markdown body to the local provider; the same ordinary prompt in another thread omitted that body. A process-local config override hid all 62 skills; another process saw the enabled install. Persisted disable, re-enable and uninstall were observed in three new App Server processes.",
+    "lifecycle": "Idempotent add; same-version reinstall replaced README and removed a retired file; version increase changed the cache path; remove deleted both versions. Other plugin content, original config lines and run evidence survived.",
+    "resume": "A structured initial report and a resumed report both passed. The resumed provider request included both prompts and reused the initial session ID.",
+    "livePreflight": {"status":"PASS","method":"App Server using the signed-in runtime; no turn/start calls","runtime":"0.173.0-alpha.4.1","generatedAndInstalledDigest":"a633a6468296db5cfef1ccdc00797c0d4481c4b2a27a0412e557da43b18ade9e","seed":"39a9534056869b885f6443dcb7ff3f68b72928e0","observed":"The control and pstack threads contained zero active MCP servers. Only the treatment exposed poteto-mode. A read-only, network-disabled command/exec returned the initial case outputs; the operator scored 2/5 in each arm, before any edits or model call."},
+    "desktopGUI": "NOT_TESTED by these integration tests"
+  },
+  "regressions": [
+    {
+      "scope": "App Server control arm",
+      "command": "appServer",
+      "before": {"status":"FAIL","observed":"Embedding TOML key quotes in a CLI -c override created a second plugin key with literal double quotes. config/read showed the real plugin enabled, and skills/list still returned 62."},
+      "after": {"status":"PASS","observed":"The unquoted CLI key plugins.pstack@pstack-codex.enabled=false disabled the real plugin for that process only. All four tested runtimes returned zero enabled pstack skills."}
+    },
+    {
+      "scope": "Ubuntu adapter suite with Node 22.14.0",
+      "before": {"status":"FAIL","command":"node --test adapters/codex/tests/*.test.mjs","observed":"54 pass, 2 fail, 1 skip. Two watch-pr test fixtures imported .ts with Node's type stripping disabled (ERR_UNKNOWN_FILE_EXTENSION)."},
+      "after": {"status":"PASS","command":"linuxSuite","observed":"59 pass, 0 fail, 2 skipped on Linux (Windows PTY and Windows process-tree doctor). Concurrent development added the doctor test between runs. The CI test environment now enables type stripping for Node and the test subprocesses."}
+    }
+  ],
+  "sha256": {
+    "adapters/codex/tests/app-server-plugin.mjs": "e35939cc0ee58ce359fcce65fd0c23a4c607106ac425c7891e67065233811e7a",
+    "adapters/codex/tests/app-server.mjs": "2322f8248ecf21ab0516fc15cfcf684f081603b25ae4e38a3657a3b0a5ecbcc9",
+    "adapters/codex/tests/live-app-server.mjs": "eba6595096c7c99564985ebf987cd53def59bb9501a82e8ae304c69ffbd59562",
+    "adapters/codex/tests/local-provider.mjs": "c6b236e9099d3f7c49afbf5c33f60c27da69c1d6bf110252ecd54e475ec54df4",
+    "harness/pstack/codex/skills/poteto-mode/SKILL.md": "e1a45bcf502131f258ab3e391d9deb0104fd819663cd033fc5be0b6d23a11012"
+  }
+}
