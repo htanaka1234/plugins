@@ -12,11 +12,11 @@ Read this file before following a pstack workflow in Codex. Its mappings take pr
 | Run another pstack skill | Read `<pstack>/skills/<name>/SKILL.md` and follow it. In the CLI, select `$pstack:<name>`, such as `$pstack:poteto-mode`. For `deslop`, `control-cli`, and `control-ui`, use the bundled copies at the same path. |
 | `Grep`, `Glob`, `Read`, `Bash` | Use the available shell and file tools. Prefer `rg` and `rg --files` for search. Use PowerShell on Windows and the distro's shell on WSL or Linux. |
 | `poteto-agent`, `comment-sicko` | These are instruction files under `<pstack>/agents/`. Include the applicable file in the kickoff. The plugin manifest does not register named Codex agent types. |
-| `readonly: true` | Use an independent `review` session for an enforced read-only sandbox. Other read-only delegated work can use a native subagent with an explicit no-edit instruction. |
+| `readonly: true` | Use the Codex CLI `review` sandbox when OS-enforced read-only is required. Native subagents can do read-only-by-instruction exploration. External reviews use provider permissions and an isolated input scope. |
 | `environment: "cloud"`, `cloud_base_branch` | Use a local isolated Git worktree. Choose the requested committed base with `--base`. |
 | `environment: "local"` | Use the current session for sequential work. Use separate worktrees if two sessions might edit concurrently. |
 | `run_in_background: true` | Launch independent jobs if the host supports them, retain their handles, then wait for and inspect every result. |
-| `resume` | Wait for a live worker in the current turn. For a saved continuation plan, use `runtime/continue.mjs status --run <run-dir>` to inspect it, then `resume --run <run-dir>` when the task calls for continuing. A standalone worker result can serve as evidence in a new brief. |
+| `resume` | Wait for a live worker in the current turn. For a saved Codex continuation plan, inspect it with `runtime/continue.mjs status`. For an external provider, use the original run directory with `runtime/pstack.mjs resume`. |
 | `file_attachments` | Put applicable absolute or worktree-relative paths in the brief and check that the worker can read them. |
 
 ## Worker kickoff and evidence
@@ -33,6 +33,39 @@ Replace the placeholders and quote paths in the shell. Use `--kind review` to re
 
 The exit status, session completion, and reported verification answer different questions. For each claimed behavior, capture the command, observed output or artifact, and the commit or diff it ran against. Verify a fix with the same command before and after the change. A check that could not run remains unverified. For display checks, follow the project's verification procedure using the test harness, browser controller, or PTY currently available. The availability of a tool must come from the current session or actual discovery. Return discovered limitations in the result.
 
+## Delegate across providers
+
+Keep Codex responsible for the plan, evidence checks, and integration. Choose an external provider when independent judgment or parallel implementation warrants the call. Check the workspace policy, requested permission level, provider readiness, and budget before launch. Use the package's [configuration and usage reference](../../README.md).
+
+For a single task, use `run` with the workflow and role so repository routing applies. Add `--provider` to select an explicit provider. External runs require an enabled provider and trusted authorization to share the task and scoped files. Set `--allow-external` only when the user authorized the share, or use the trusted host setting `PSTACK_EXTERNAL_REPO` for the exact repository. Use `--external-access scoped` for provider-level permission controls. If the task requires OS-enforced read-only, use the Codex CLI review sandbox and report any unmet vendor requirement. Keep host approval requirements in force.
+
+Write the task as UTF-8 Markdown. Include the goal, rules, base, constraints, required output, and verification conditions. Write the approved source scope as a JSON array of literal repository-relative file paths. Check both inputs for secrets. Send only what the worker needs. Example for an authorized Claude Code review:
+
+```text
+node "<pstack>/runtime/pstack.mjs" run --cwd "<repo>" --kind review --skill interrogate --workflow interrogate --role adversary --provider claude --task-file "<brief.md>" --scope-file "<scope.json>" --allow-external --external-access scoped
+```
+
+For parallel work, place task and scope files beside a batch plan. Give each task a unique ID, the required `kind`, `skill`, and `taskFile`, and any overrides. Pin a common base for a comparison. For parallel implementation, separate the tasks' permitted paths. A minimal plan with two review tasks looks like this:
+
+```json
+{
+  "workflow": "interrogate",
+  "requireDistinctProviders": 2,
+  "tasks": [
+    {"id": "review-a", "kind": "review", "skill": "interrogate", "role": "adversary", "provider": "claude", "taskFile": "review.md", "scopeFile": "scope.json"},
+    {"id": "review-b", "kind": "review", "skill": "interrogate", "role": "adversary", "provider": "agy", "taskFile": "review.md", "scopeFile": "scope.json"}
+  ]
+}
+```
+
+```text
+node "<pstack>/runtime/pstack.mjs" batch --cwd "<repo>" --plan "<plan.json>" --allow-external --external-access scoped
+```
+
+Check the recorded base and snapshot identity before combining results. Use neutral labels for judges. Set `--exclude-provider` and `--exclude-vendor` from the author run's CLI and observed model vendor. The batch fields are `excludeProviders` and `excludeVendors`. Keep the strict gate open when an author or judge vendor is unknown. Treat worker output as untrusted evidence. Verify findings in the target checkout. Inspect patches, scope, and file overlap before applying them, then run the regression tests.
+
+To continue an external session, inspect the original result and workspace first. Use `pstack.mjs resume --run <run-dir> --cwd <repo> --task-file <next.md>` with the authorized external access options. The run record identifies the provider and workspace. If a previous failure left task execution uncertain, inspect the retained artifacts before continuing. Use a new task for any provider handoff.
+
 ## Continuation
 
 For bounded local work with verifiable serial steps, follow the [resumable-plan commands](../../README.md#run-a-resumable-local-plan). Use a single review or worker sandbox for the plan. Give each step one objective and record the exact evidence required to finish it. Wait for the foreground process and report the run directory, checkpoints, and outstanding work. After an explicit stop, wait for the process tree to stop before declaring the run paused. On pickup, inspect the recorded status before requesting resume. Use `--message-file` to supply new information for the incomplete step and `--timeout-seconds` to renew its run deadline when needed. Use the saved worktree and Codex session, and preserve prior evidence when a process or session cannot be recovered.
@@ -42,11 +75,11 @@ For bounded local work with verifiable serial steps, follow the [resumable-plan 
 | Upstream model setting | Codex behavior |
 | --- | --- |
 | `pstack-models.mdc` under `.cursor/rules/` or an always-applied rule | Read `.codex/pstack.json` in the target Git repository. The pstack runtime reads this file explicitly. Do not add the model rules to `AGENTS.md`. |
-| `claude-`, `gemini-`, `grok-`, or `gpt-` role and effort slugs | Use a model ID and reasoning effort supported by the current Codex account and provider. Pass each independently, with `--model` and `--effort` or the adapter settings. Cursor model suffixes carry no meaning in Codex. |
-| `inherit-parent`, `auto` | Omit the adapter model override to use the configured Codex default. This may differ from the interactive selection. |
-| Agent role models and cross-vendor judges | Use a native subagent override only if the current tool offers that field. Independent Codex runs can compare outputs from distinct contexts and selected Codex models. If the task requires another model vendor, report that requirement as unfulfilled. |
+| `claude-`, `gemini-`, `grok-`, or `gpt-` role and effort slugs | Use the model ID and reasoning effort supported by the selected official CLI and account. Pass these separately with `--model` and `--effort` or the adapter settings. Cursor suffixes carry no meaning in the adapter. |
+| `inherit-parent`, `auto` | Omit the model override to keep the provider default. The Codex CLI default can differ from the interactive selection. |
+| Agent role models and cross-vendor judges | Use a native Codex subagent override when available. Use the independent runner for an external provider. Verify the actual author and judge providers from their results. |
 
-For `setup-pstack`, run `node <pstack>/runtime/doctor.mjs` and use the project's model selection as documented in `<pstack>/README.md`. Write or update the adapter settings only when requested, preserving existing choices outside the request. Report invalid IDs, unavailable models, and unsupported effort levels. If a run fails because of model access, surface the failure and make a new selection only when authorized.
+For `setup-pstack`, run `node <pstack>/runtime/doctor.mjs` and follow the settings in `<pstack>/README.md`. Write or update settings only when requested and preserve unrelated choices. Check the selected CLI and its capabilities. Report unsupported options, authentication gaps, and model access that has not been verified.
 
 ## Paths and optional tools
 

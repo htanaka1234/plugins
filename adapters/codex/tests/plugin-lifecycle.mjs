@@ -99,6 +99,16 @@ test("real Codex installs, refreshes, and removes pstack without removing unrela
   const manifest = JSON.parse(read(manifestPath));
   const readmePath = join(packageRoot, "README.md");
   const original = read(readmePath);
+  const clean = call("add", plugin);
+  const comparison = runCommand({ command: process.execPath, args: [] }, [
+    join(repo, "adapters", "codex", "tests", "desktop-fixture.mjs"), "compare",
+    join(repo, "harness", "pstack", "codex"), clean.installedPath,
+  ], { cwd, timeout: 15_000 });
+  assert.equal(comparison.status, 0, comparison.stdout || comparison.stderr);
+  const digest = JSON.parse(comparison.stdout);
+  assert.equal(digest.sourceDigest, digest.installedDigest);
+  assert.deepEqual(digest.differences, []);
+  t.diagnostic(`Installed package matches all ${digest.sourceFiles} files, SHA-256 ${digest.sourceDigest}.`);
   const retired = "retired-lifecycle-fixture.txt";
   writeFileSync(join(packageRoot, retired), "Removed in the next payload.\n");
   const first = call("add", plugin);

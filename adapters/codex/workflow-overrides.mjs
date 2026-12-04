@@ -8,6 +8,9 @@ const notes = new Map([
   ["skills/automate-me/SKILL.md", "Use history explicitly available in this session. For authoring use `$skill-creator`, when available, or the project skill instructions. Write project skills in `.agents/skills` and publish only with authorization."],
   ["skills/statechart/SKILL.md", "Run the bundled script with an installed compatible toolchain. On Windows use the native launcher described below and an existing Lean v4.34.1 installation for Lean work. Report the actual command and any unavailable checker or renderer."],
   ["skills/poteto-help/SKILL.md", "Use the package README for Codex installation and model setup. This catalog and its linked upstream guide use Cursor as their original host. Apply the Codex guide when they describe installation, tools, or background features."],
+  [`${POTETO}/playbooks/bug-fix.md`, "Use the configured `debugger` role for an independent hypothesis when the cause is unclear. Run the original reproduction after the fix. If independent recheck is needed, give the `verifier` role the repaired commit and the reproduction command."],
+  [`${POTETO}/playbooks/investigation.md`, "If a second analysis is warranted, use the `debugger` role and an independent review with only the approved evidence. Keep the parent responsible for reproduction and conclusions."],
+  [`${POTETO}/playbooks/feature.md`, "Use the workflow roles `architect`, `implementer`, and `reviewer` at the corresponding checkpoints if configured. Pick one runner per role unless the task calls for independent evidence. The parent verifies the integrated diff."],
   [`${POTETO}/playbooks/opening-a-pr.md`, "Apply PR write steps only when the user authorized them. An implementation request alone can end with local verification and the reviewed diff."],
   [`${POTETO}/playbooks/worktree-cleanup.md`, "Use `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>` to list worktrees. Inspect the intended worktree and recover changes before any cleanup. Leave dirty worktrees intact and use only Git's non-forced remove for an authorized, reviewed, clean worktree."],
   ["skills/create-verification-skill/SKILL.md", "Create the project-local skill under `.agents/skills`. Use the bundled local harness skills and prove the real user-facing behavior. Report any manual step or inaccessible control surface as unverified."],
@@ -30,7 +33,7 @@ Proceed with reversible work within scope. Ask about consequential choices. Get 
 
 ## Subagents
 
-Follow the adapter's kickoff and model mapping. Use native subagents for independent exploration and separate worktrees for concurrent edits or enforced read-only review. Give each worker the relevant package instructions, scope, and verification bar. Verify each result and report unavailable workers or models.
+Use native Codex delegation or follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for an authorized independent review, design, or implementation. Pass the playbook and role to use configured routing. Codex owns verification and integration.
 
 `],
     [/## Writing the reply\n[\s\S]*?(?=## Playbooks)/, "## Writing the reply\n\nLead with what changes. Write short statements without long dashes or colons as connectors. Give each claim evidence or mark it as an inference or guess. Run available checks yourself.\n\n"],
@@ -49,7 +52,7 @@ Follow the adapter's kickoff and model mapping. Use native subagents for indepen
   ]],
   [`${POTETO}/playbooks/bug-fix.md`, [
     ["Drive a long or stubborn hunt with Cursor's `/loop` command. ", "For a long hunt, make each foreground iteration check a specific hypothesis and keep the evidence. "],
-    ["using your configured bug-fix model (default `claude-opus-5-5-xhigh-fast`)", "using the configured Codex model"],
+    ["using your configured bug-fix model (default `claude-opus-5-5-xhigh-fast`)", "using the configured `implementer` for `bug-fix`"],
     ["6. Run **Opening a PR**.", "6. Run **Opening a PR** if the user authorized it."],
   ]],
   [`${POTETO}/playbooks/visual-parity.md`, [
@@ -57,6 +60,7 @@ Follow the adapter's kickoff and model mapping. Use native subagents for indepen
   ]],
   [`${POTETO}/playbooks/eval.md`, [
     ["An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.", "For dispatch and polling, use the configured Codex model and an effort it supports."],
+    [/^5\. \*\*Spawn one blinded judge[^\n]+/m, "5. **Run a blinded evaluation.** Use arena Phase C to check the completed candidates' vendors and route to independent judges. Give each judge the same rubric and remove identifying metadata from the evidence. Record any candidates without a verified cross-vendor judgment."],
     [/^6\. \*\*Verify the chain from transcripts[^\n]+/m,
     "6. **Verify the chain from evidence.** Read the candidate's event log and saved evidence to see which files it opened and what commands ran against its version. Mark chain-following unverified when the harness did not capture enough information."],
   ]],
@@ -73,7 +77,7 @@ Review conflicts, actionable threads, and CI against the current diff. Treat rev
 `],
   ]],
   [`${POTETO}/playbooks/session-pickup.md`, [
-    [/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. For a saved continuation, run `node <pstack>/runtime/continue.mjs status --run <run-dir>`. Read its scope, decision points, run status, and evidence. Report missing records and leave them unresolved."],
+    [/^1\. Locate the prior trail[^\n]+/m, "1. Locate the prior run record or a session supplied through Codex's public interface. For a saved continuation, run `node <pstack>/runtime/continue.mjs status --run <run-dir>`. For a Claude Code or Antigravity run, read its `result.json` and use the [provider resume procedure](../../../docs/harness/codex.md#delegate-across-providers) when the user asks to continue. Read its scope, run status, and evidence before sending a new task."],
     [/^4\. Route the remaining work[^\n]+/m, "4. Pick the verdict for the remaining work. If a paused continuation is in scope and the user asked to carry on, use `continue.mjs resume --run <run-dir>` with its saved directory. If the record cannot establish whether a prior worker stopped or a step ran, inspect the worktree and evidence before choosing a recovery path. Route other remaining work to the matching playbook."],
   ]],
   [`${POTETO}/playbooks/pause-safely.md`, [
@@ -99,15 +103,18 @@ Keep edits inside your assigned worktree. Report the changed files, commands and
   ]],
   ["skills/setup-pstack/SKILL.md", [
     [/^description: Configure which models pstack uses[^\n]+/m,
-      "description: Run pstack diagnostics and configure the Codex model and reasoning effort for worker and continuation runs. Use for /setup-pstack, configuring pstack models, or checking which pstack features are ready."],
-    [/(^# Setup pstack\n\n)[\s\S]*/m, (_, heading) => heading + `Run the packaged environment diagnostic, \`node <pstack>/runtime/doctor.mjs\`, from the target repository. Identify the Codex CLI, configured model and reasoning effort, and any capability this task needs.
+      "description: Run pstack diagnostics and configure the Codex model and reasoning effort, external providers, and role or workflow routing. Use for /setup-pstack, configuring pstack models, or checking which pstack features are ready."],
+    [/(^# Setup pstack\n\n)[\s\S]*/m, (_, heading) => heading + `Run the packaged environment diagnostic, \`node <pstack>/runtime/doctor.mjs --cwd <repo> --json\`. Check the CLI, authentication status where supported, and the capability needed for the task. An available CLI does not establish model access.
 
-When the user asks to configure models, use the options available in their current Codex account. Follow the settings format in the [package README](../../README.md) and update the project's \`.codex/pstack.json\` while preserving other pstack settings. Use the Codex configuration defaults when there is no explicit choice. Run the diagnostic again and report any model, reasoning effort, or tool that could not be verified.
+When asked to configure models, update \`.codex/pstack.json\` using the [package README](../../README.md) and preserve unrelated choices. Use model IDs and efforts accepted by the selected provider. External providers also need trusted authorization to receive the task and scoped files. Keep the existing Codex settings when external providers are disabled. Run the diagnostic again and report missing CLIs, sign-in, permissions, unsupported options, and model access that remains unverified.
 `],
   ]],
+  ["skills/architect/SKILL.md", [
+    ["For a large or contested design, run the **arena** skill instead of sketching alone.", "For a large or contested design, run the **arena** skill. When one independent opinion is sufficient, use the configured `architect` role with `--kind review --workflow architect --role architect`. Send the same constraints and ask for an independent design, tradeoffs, and a way to verify it. Compare the proposals on feasibility, fit with existing code, complexity, maintenance, and verification. Codex owns the decision."],
+  ]],
   ["skills/interrogate/SKILL.md", [
-    [/(## Fan out\n\n)[^\n]+/, (_, heading) => heading + "Choose the target merge base when the review spans a branch. Use the adapter's independent review sessions so each reviews the same committed, staged, unstaged, and unignored untracked scope with a read-only sandbox. Give each session a Codex model available in the current account or leave the configured default. Give each adversary the scope, intent, and this brief:"],
-    ["Keep repros in your own worktree.", "Use commands that can run in the read-only sandbox. Return checks that need to write to the parent for verification in a separate writable worktree. Report unrun checks as unverified."],
+    [/(## Fan out\n\n)[^\n]+/, (_, heading) => heading + "Choose the merge base when reviewing a branch. Launch independent `review` tasks with workflow `interrogate` and role `adversary`. Use the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for a mixed-provider batch. For a strict cross-vendor review, exclude the authoring provider if known and verify the completed reviewers' identities. Give every reviewer the same approved scope, intent, and review criteria. Compare the recorded snapshot identities before combining findings. Record which files each provider received. Require OS-enforced read-only when the task calls for it. Use this brief:"],
+    [/^> Break this change\.[^\n]+/m, "> Challenge this change through the requested review lenses. For each finding, give severity, file and line, trigger, impact, reproduction, proposed fix, and uncertainty. If you can run a check within your permissions, report its command, actual output, and expected behavior. Label checks you propose for the parent to run. No findings is a valid result."],
   ]],
   ["skills/recall/SKILL.md", [
     [/^Transcripts live at [\s\S]*?(?=## Output contract)/m, `Read only the in-scope Codex sessions and run records available through the current session or supplied by the user. State the topic, workspace, and date range. Check branches and related records through read-only project tools. Distinguish past claims from current status, and cite the record or verified command that supports each claim. When history is unavailable, report its absence and use the verified project state.
@@ -136,8 +143,9 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     ["- Keep the harness in `/tmp` unless the repo already has a testing/demo harness.", "- Keep temporary evidence and harnesses in a writable project or OS temporary directory. On Windows use the path provided by the native shell. On WSL run both the driver and target in the distro with Linux paths."],
   ]],
   ["skills/swarm/SKILL.md", [
-    [/^3\. Pick the worker model[^\n]+/m, "3. Use available Codex models with the documented adapter settings or leave the model override unset. For a model comparison, state the model configured for each arm."],
-    [/(## Phase B: Fan out\n\n)[\s\S]*?(?=Every brief stands alone\.)/, (_, heading) => heading + "Start native Codex subagents for disjoint read-only exploration or runtime workers for worktree isolation. For a specific starting commit, pass `--base` to the independent runtime. Give every writer its own worktree. Wait for and collect every result.\n\n"],
+    [/^3\. Pick the worker model[^\n]+/m, "3. Resolve each worker's model from the task or the `swarm` settings. State the provider and model for each race arm. For implementation, split permitted paths by worker and sequence tasks that must edit the same path."],
+    [/(## Phase B: Fan out\n\n)[\s\S]*?(?=Every brief stands alone\.)/, (_, heading) => heading + "Start native Codex subagents for disjoint read-only exploration. For isolated implementation, use a bounded `batch` with workflow `swarm` and role `implementer`. Give each writer its own worktree and pin its base. Collect successful and partial artifacts. Follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers).\n\n"],
+    [/^Read the terminal results\.[^\n]+/m, "Read the terminal results and check that the base and method match the brief. Preserve each failed worker's usable artifacts and record missing slices. Apply the declared selection rule for a race. Inspect each diff for scope and overlap before Codex integrates it. Run the regression checks against the integrated checkout. Follow the run budget and inspect the original worktree and session before retrying a failed task."],
   ]],
   ["skills/no-comments/SKILL.md", [
     [/^1\. Spawn `Task`[^\n]+/m, "1. Start a fresh native Codex subagent with the absolute path to this package's `agents/comment-sicko.md` and the scope. Ask for a read-only list of findings. Review the proposed deletions and edits in the parent session."],
@@ -154,6 +162,7 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     ["Not in pstack:", "Bundled tools and host workflows:"],
     [/^If a skill directory next to this one[^\n]+/m, "For an unlisted skill, route by the description in its `SKILL.md`. See [Playbooks and principles](references/workflows.md) for the `principle-*` skills."],
     ["| Run parallel checks over slices, or race workers, as cloud agents", "| Run parallel checks over slices or race isolated workers"],
+    [/^\| Have different models review a diff[^\n]+/m, (line) => `${line}\n| Delegate directly to Claude Code or Antigravity, or resume a delegated run | [\`$delegate\`](../delegate/SKILL.md) |`],
     [/^Without `\/poteto-mode`,[^\n]+/m, "Select `$poteto-mode` before asking to babysit a PR. Its [Playbooks section](../poteto-mode/SKILL.md#playbooks) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR."],
     [/^pstack has no planning skill[^\n]+/m, "For work that spans phases or stacked PRs, ask `$poteto-mode` for a plan using the [Multi-phase plan playbook](../poteto-mode/playbooks/multi-phase-plan.md). That playbook writes the plan. For a design question, use the Prototype playbook or `$architect` to settle it in code."],
     ["Typing `/principle-<name>` still loads one on demand.", "Select `$pstack:principle-<name>` to load one explicitly."],
@@ -194,26 +203,27 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
   ["skills/show-me-your-work/SKILL.md", [
     ["Use the helper `scripts/log.sh <logfile> <phase> <decision> <why> <evidence> <result>`.", "Use `node <pstack>/runtime/log.mjs <logfile> <phase> <decision> <why> <evidence> <result>` in the owning session. Give concurrent workers separate logs."],
     [/Read this run's transcript [\s\S]*?(?= Walk this run's rows)/, "Use this run's available event log, result records, and evidence files."],
-    ["Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute.", "Before handing back, request an independent review if an appropriate worker is available. Record the model and say if the required cross-vendor review did not run."],
+    ["Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute.", "Before handing back, use the review role and exclude the authoring provider from selection when the task requires a cross-vendor check. Record the provider that completed the review and any gap in coverage. Verify its findings in the parent."],
   ]],
   ["skills/arena/SKILL.md", [
-    [/^3\. Pick the runners[^\n]+/m, "3. Pick at least two candidates using models available to Codex and independent session contexts. Record the model used for each candidate."],
-    [/^4\. Give each candidate[^\n]+/m, "4. Give each candidate its own Git worktree with the adapter's worker runtime. Begin each worker at the same chosen base and keep its changes there until the parent integrates them."],
-    [/^Spawn all N subagents[^\n]+/m, "Launch the isolated candidates with the task, the path to shared grounding, and instructions to produce the artifact and a short rationale naming the alternatives they considered. Wait for and collect each result."],
-    [/(## Phase C: Cross-judge\n\n)[\s\S]*?(?=## Phase D)/, (_, heading) => heading + "This adapter can compare independent Codex outputs but has no cross-vendor runner. For a Codex-only comparison, state that the required cross-vendor evaluation did not run. If the user requested strict cross-vendor evaluation, report the requirement as blocked.\n\n"],
+    [/^2\. Derive the rubric[^\n]+/m, "2. Write the same observable acceptance criteria in every candidate brief. Derive the judge's rubric from those criteria before launching candidates."],
+    [/^3\. Pick the runners[^\n]+/m, "3. Pick at least two independent candidates from the configured Codex, Claude Code, or Antigravity selections. Record the requested and actual providers and models. Check the capabilities required by the candidate tasks."],
+    [/^4\. Give each candidate[^\n]+/m, "4. Pin the same base and approved grounding for all candidates. Give every implementation candidate a separate worktree."],
+    [/^Spawn all N subagents[^\n]+/m, "Use a bounded `batch` with workflow `arena`, role `architect` for designs or `implementer` for implementations, and one task per candidate. Give each the same goal, grounding, constraints, and output contract. Keep other candidate outputs out of the brief. See the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers)."],
+    [/(## Phase C: Cross-judge\n\n)[\s\S]*?(?=## Phase D)/, (_, heading) => heading + "After all candidates finish, prepare judge briefs with the rubric and neutral labels. Remove provider names, run paths, and model markers from evidence provided to the judges. Keep a local map of labels to authoring CLIs and observed model vendors.\n\nRun `review` tasks with role `judge`. Exclude each authoring CLI with `--exclude-provider` and each observed model vendor with `--exclude-vendor`. The batch fields are `excludeProviders` and `excludeVendors`. An unknown author vendor leaves the strict gate open. If no single judge qualifies for all candidates, use separate tasks with the same rubric. Check the recorded judge model vendor before accepting a judgment.\n\n"],
   ]],
 ]);
 
 for (const workflow of ["feature", "hillclimb", "perf-issue", "refactoring"]) {
   replacements.set(`${POTETO}/playbooks/${workflow}.md`, [
-    [`your configured ${workflow} model (default \`claude-opus-5-5-xhigh-fast\`)`, "the configured Codex model"],
+    [`your configured ${workflow} model (default \`claude-opus-5-5-xhigh-fast\`)`, `the configured \`implementer\` for \`${workflow}\``],
   ]);
 }
 
 replacements.set(`${POTETO}/playbooks/autonomous-run.md`, [
   [/(^### Autonomous run\n\n)[\s\S]*/m, (_, heading) => heading + `State the user-visible goal and an observable completion condition. Divide the work into bounded serial steps that share one worktree. Give each step its relevant playbook, task scope, and verification command or evidence requirement.
 
-Run the plan in the foreground using the [resumable local plan commands](../../../README.md#run-a-resumable-local-plan). Set attempt and time limits that fit the task. Keep its run directory and check the checkpoint and evidence before calling the plan complete. If the user requests a pause, stop the foreground process and inspect the saved state. Continue from that state when asked.
+Run the Codex plan in the foreground using the [resumable local plan commands](../../../README.md#run-a-resumable-local-plan). Set attempt and time limits that fit the task. Use an independent provider review at a decision or verification stage when authorized and needed. Keep its run record alongside the checkpoint. If the user requests a pause, stop the foreground process and inspect the saved state before resuming.
 
 For an event-driven task, use the available foreground watcher separately or report an unavailable wake mechanism. Keep external operations in the owning session. Report the exit condition, completed checkpoints, evidence, and pending or blocked steps.
 `],
@@ -221,7 +231,7 @@ For an event-driven task, use the available foreground watcher separately or rep
 
 for (const workflow of ["autopilot-full", "autopilot-stack"]) {
   replacements.set(`${POTETO}/playbooks/${workflow}.md`, [
-    [/(^### .+\n\n)[\s\S]*/m, (_, heading) => heading + `Use a [resumable local plan](../../../README.md#run-a-resumable-local-plan) for the part of the work that fits one isolated worktree and serial checkpoints. Give each checkpoint a verifiable goal. Save the run directory and retain evidence for the commit and diff actually checked. An independent review belongs in a separate read-only session.
+    [/(^### .+\n\n)[\s\S]*/m, (_, heading) => heading + `Use a [resumable local plan](../../../README.md#run-a-resumable-local-plan) for Codex work in one isolated worktree and serial checkpoints. Give each checkpoint a verifiable goal. Save the run directory and retain evidence for the commit and diff actually checked. Route an authorized independent verification stage through the \`verifier\` or \`reviewer\` role when the impact warrants it. Retain its separate run and bind its evidence to the checkpoint. Apply the required read-only guarantee before launching it.
 
 Use the [GitHub watcher](../../../README.md#watch-a-github-pull-request) to inspect a specific PR in the foreground when requested. The local plan ends with a worktree, verification evidence, and remaining gates for the owning session. Publishing, restacking, rebasing remote PRs, pushing, and merging are separate actions, with scope determined by the user's authorization. Report any unavailable remote coordination explicitly.
 `],

@@ -19,7 +19,7 @@ export function markdown(path) {
   return readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
 }
 
-export function readPromptInstructions(plugin, skill) {
+export function readPromptInstructions(plugin, skill, { relativeLabels = false } = {}) {
   const instructions = [
     'docs/harness/codex.md',
     'skills/poteto-mode/worker.md',
@@ -31,7 +31,8 @@ export function readPromptInstructions(plugin, skill) {
   }
   return instructions.map((path) => {
     const absolutePath = join(plugin, path);
-    return `\n--- BEGIN ${absolutePath} ---\n${markdown(absolutePath)}\n--- END ${absolutePath} ---`;
+    const label = relativeLabels ? path : absolutePath;
+    return `\n--- BEGIN ${label} ---\n${markdown(absolutePath)}\n--- END ${label} ---`;
   });
 }
 
@@ -122,7 +123,7 @@ export function prepareCodexSession({ repo, worktree, plugin, kind, selection = 
   return { codex, worktree, sandbox, prefix, modelOptions, schema: join(plugin, 'runtime', 'result.schema.json') };
 }
 
-export async function executeCodexTurn({ context, prompt, artifacts, timeoutMs, sessionId, onSpawn }) {
+export async function executeCodexTurn({ context, prompt, artifacts, timeoutMs, sessionId, onSpawn, abortSignal }) {
   const { codex, worktree, prefix, modelOptions, schema } = context;
   const resuming = sessionId !== undefined && sessionId !== null;
   if (resuming && (typeof sessionId !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sessionId))) {
@@ -136,7 +137,8 @@ export async function executeCodexTurn({ context, prompt, artifacts, timeoutMs, 
   try {
     stderr = openSync(artifacts.stderr, 'wx', 0o600);
     execution = runManagedProcess(codex, args, {
-      cwd: worktree, env: gitEnvironment(), stdio: ['pipe', stdout, stderr], input: prompt, timeoutMs, onSpawn,
+      cwd: worktree, env: { ...gitEnvironment(), PSTACK_DELEGATION_DEPTH: '1', PSTACK_EXTERNAL_REPO: '' },
+      stdio: ['pipe', stdout, stderr], input: prompt, timeoutMs, onSpawn, abortSignal,
     });
   } finally {
     closeSync(stdout);
@@ -168,6 +170,7 @@ export function startupDiagnostic(path) {
 
 export async function readCodexEvents(path, { allowPartial = false } = {}) {
   let sessionId;
+  let model;
   let turn;
   let latestAgentMessage;
   let lastMessage;
@@ -178,6 +181,7 @@ export async function readCodexEvents(path, { allowPartial = false } = {}) {
     const event = JSON.parse(line);
     if (event.type === 'thread.started') {
       sessionId = event.thread_id;
+      if (typeof event.model === 'string') model = event.model;
     } else if (event.type === 'turn.started') {
       turn = undefined;
       latestAgentMessage = undefined;
@@ -186,6 +190,7 @@ export async function readCodexEvents(path, { allowPartial = false } = {}) {
       latestAgentMessage = event.item.text;
     } else if (['turn.completed', 'turn.failed'].includes(event.type)) {
       turn = event;
+      if (typeof event.model === 'string') model = event.model;
       lastMessage = latestAgentMessage;
     }
   }
@@ -206,7 +211,7 @@ export async function readCodexEvents(path, { allowPartial = false } = {}) {
     }
     partial = true;
   }
-  return { sessionId, turn, lastMessage, partial };
+  return { sessionId, turn, lastMessage, partial, ...(model !== undefined && { model }) };
 }
 
 export function readAgentReport(path) {

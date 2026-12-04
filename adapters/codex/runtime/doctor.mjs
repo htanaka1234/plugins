@@ -11,9 +11,10 @@ import { independentToolOptions } from "./codex-session.mjs";
 import { runManagedProcess } from "./process.mjs";
 import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
 import { commitAt, listWorktrees, projectRoot, resolveStateDirectory } from "./worktree.mjs";
+import { externalProviders, probeExternal } from "./agent-providers.mjs";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--json]";
+const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--provider claude|agy] [--json]";
 
 function nearestDirectory(path) {
   let parent = path;
@@ -32,7 +33,7 @@ function writable(path) {
   return path;
 }
 
-async function check({ cwd, stateDir, watchPrStateDir }) {
+async function check({ cwd, stateDir, watchPrStateDir, providers }) {
   const checks = [];
   const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
   const probe = (id, required, action) => {
@@ -124,7 +125,7 @@ async function check({ cwd, stateDir, watchPrStateDir }) {
     const { bundledSkills } = JSON.parse(readFileSync(join(packageRoot, "dependencies.json"), "utf8"));
     const files = ["plugin.json", "upstream.lock.json", "docs/harness/codex.md",
       "agents/poteto-agent.md", "agents/comment-sicko.md", "skills/poteto-mode/worker.md", "runtime/result.schema.json",
-      ...["poteto-mode", "interrogate", ...Object.keys(bundledSkills)].map((skill) => `skills/${skill}/SKILL.md`)];
+      ...["poteto-mode", "interrogate", "delegate", ...Object.keys(bundledSkills)].map((skill) => `skills/${skill}/SKILL.md`)];
     const missing = files.filter((path) => !statSync(join(packageRoot, path), { throwIfNoEntry: false })?.isFile());
     if (missing.length) throw new Error(`Incomplete package: ${missing.join(", ")}. Run this command from the generated Codex package.`);
     return "Bundled workflow, agent instructions, and all three dependency skills are present.";
@@ -179,7 +180,27 @@ async function check({ cwd, stateDir, watchPrStateDir }) {
     if (missing.length) throw new Error(`Codex exec resume lacks ${missing.join(", ")}.`);
     return "Codex supports resuming a saved continuation session.";
   });
-  record("cross-vendor", "unsupported", "Workers use Codex sessions. Cross-vendor judging requires another runner.");
+  let config = {};
+  try { config = readConfig(projectRoot(cwd)); } catch {}
+  const diagnostics = await Promise.all(externalProviders.map(async (provider) => {
+    const settings = config.providers?.[provider];
+    const enabled = config.external !== false && settings?.enabled;
+    if (!enabled && !providers.includes(provider)) return {
+      id: provider, status: "prepare", detail: "Disabled for this repository. Use --provider to inspect the installation.", category: "provider-disabled",
+    };
+    try {
+      const detected = await probeExternal(provider, { cwd: packageRoot, selection: settings ?? {} });
+      const { version, authentication, capabilities } = detected;
+      return { id: provider, status: authentication === "authenticated" ? "ready" : "prepare",
+        detail: `CLI ${version}; authentication ${authentication}. Model access and tool enforcement require an opt-in run.`,
+        category: authentication === "unknown" ? "authentication-unknown" : null, version, authentication, capabilities };
+    } catch (error) {
+      return { id: provider, status: error.category === "unsupported-version" ? "unsupported" : "prepare",
+        detail: error.message, category: error.category ?? "probe-failed", version: error.version ?? null };
+    }
+  }));
+  checks.push(...diagnostics.map((entry) => ({ ...entry, required: false })));
+  record("cross-vendor", "prepare", "Enable and authorize external providers. A completed batch records observed model vendors.");
   record("cursor-services", "unsupported", "Cursor transcript access, Automations, Cloud Agents, and routines require separate adapters.");
   return checks;
 }
@@ -187,13 +208,16 @@ async function check({ cwd, stateDir, watchPrStateDir }) {
 try {
   const { values } = parseArgs({ options: { cwd: { type: "string" }, "state-dir": { type: "string" },
     "watch-pr-state-dir": { type: "string" },
+    provider: { type: "string", multiple: true },
     json: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
   if (values.help) console.log(usage);
   else {
     const cwd = resolve(values.cwd ?? process.cwd());
     const stateDir = values["state-dir"] && resolve(values["state-dir"]);
     const watchPrStateDir = values["watch-pr-state-dir"] && resolve(values["watch-pr-state-dir"]);
-    const checks = await check({ cwd, stateDir, watchPrStateDir });
+    const providers = values.provider ?? [];
+    if (providers.some((provider) => !externalProviders.includes(provider))) throw new Error("--provider must be claude or agy.");
+    const checks = await check({ cwd, stateDir, watchPrStateDir, providers });
     if (values.json) console.log(JSON.stringify({ cwd, checks }, null, 2));
     else for (const { id, status, detail } of checks) console.log(`${status.padEnd(11)} ${id}: ${detail}`);
     if (checks.some(({ required, status }) => required && status !== "ready")) process.exitCode = 1;

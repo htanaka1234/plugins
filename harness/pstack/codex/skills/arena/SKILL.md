@@ -14,19 +14,21 @@ Open a todolist with one entry per phase (Frame, Fan out, Cross-judge, Pick, Gra
 Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
-2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
-3. Pick at least two candidates using models available to Codex and independent session contexts. Record the model used for each candidate.
-4. Give each candidate its own Git worktree with the adapter's worker runtime. Begin each worker at the same chosen base and keep its changes there until the parent integrates them.
+2. Write the same observable acceptance criteria in every candidate brief. Derive the judge's rubric from those criteria before launching candidates.
+3. Pick at least two independent candidates from the configured Codex, Claude Code, or Antigravity selections. Record the requested and actual providers and models. Check the capabilities required by the candidate tasks.
+4. Pin the same base and approved grounding for all candidates. Give every implementation candidate a separate worktree.
 
 ## Phase B: Fan out
 
-Launch the isolated candidates with the task, the path to shared grounding, and instructions to produce the artifact and a short rationale naming the alternatives they considered. Wait for and collect each result.
+Use a bounded `batch` with workflow `arena`, role `architect` for designs or `implementer` for implementations, and one task per candidate. Give each the same goal, grounding, constraints, and output contract. Keep other candidate outputs out of the brief. See the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers).
 
 If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-This adapter can compare independent Codex outputs but has no cross-vendor runner. For a Codex-only comparison, state that the required cross-vendor evaluation did not run. If the user requested strict cross-vendor evaluation, report the requirement as blocked.
+After all candidates finish, prepare judge briefs with the rubric and neutral labels. Remove provider names, run paths, and model markers from evidence provided to the judges. Keep a local map of labels to authoring CLIs and observed model vendors.
+
+Run `review` tasks with role `judge`. Exclude each authoring CLI with `--exclude-provider` and each observed model vendor with `--exclude-vendor`. The batch fields are `excludeProviders` and `excludeVendors`. An unknown author vendor leaves the strict gate open. If no single judge qualifies for all candidates, use separate tasks with the same rubric. Check the recorded judge model vendor before accepting a judgment.
 
 ## Phase D: Pick a base
 

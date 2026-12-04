@@ -1,5 +1,7 @@
 ### Investigation
 
+**Codex:** If a second analysis is warranted, use the `debugger` role and an independent review with only the approved evidence. Keep the parent responsible for reproduction and conclusions.
+
 **You own the answer. Plan, route, write.**
 
 Investigation requests are read-only. They produce a cited explanation or a recommendation, not a code change.

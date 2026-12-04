@@ -55,8 +55,12 @@ async function stopTree(child, signal) {
   signalGroup(child.pid, 'SIGKILL');
 }
 
-export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...options } = {}) {
+export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, abortSignal, ...options } = {}) {
   return new Promise((resolve, reject) => {
+    if (abortSignal?.aborted) {
+      resolve({ code: null, signal: null, stopped: 'interrupted' });
+      return;
+    }
     const child = spawn(spec.command, [...spec.args, ...args], { ...options, detached: true, windowsHide: true });
     let abnormalExit;
     let persistenceError;
@@ -66,12 +70,12 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
 
     function stop(reason, signal) {
       const exited = child.exitCode !== null || child.signalCode !== null;
-      if (stopped || !child.pid || (exited && process.platform !== 'win32')) {
+      if (stopped || !child.pid) {
         return;
       }
       stopped = reason;
       stopSignal = signal;
-      if (exited) {
+      if (exited && process.platform === 'win32') {
         // Only inherited pipes can still be open here. A reused PID cannot identify the old tree.
         stopping = Promise.resolve('The Windows process root exited before cancellation. Its descendants could not be verified.');
         for (const stream of child.stdio) stream?.destroy();
@@ -86,6 +90,7 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
     process.on('SIGINT', interrupt);
     process.on('SIGTERM', terminate);
     process.on('SIGHUP', hangup);
+    abortSignal?.addEventListener('abort', terminate, { once: true });
     let timer;
     if (Number.isFinite(timeoutMs)) {
       const deadline = performance.now() + timeoutMs;
@@ -100,6 +105,8 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
       schedule();
     }
     child.once('error', (error) => { abnormalExit = error; });
+    // A streaming consumer can write after the child has already closed stdin.
+    child.stdin?.on('error', () => {});
     if (process.platform !== 'win32') {
       child.once('exit', (code, signal) => {
         // A grandchild can keep the pipes open after the group leader dies.
@@ -115,15 +122,13 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
     });
     if (child.pid) {
       try {
-        onSpawn?.(child.pid, child);
+        onSpawn?.(child.pid, child, () => stop('protocol', 'SIGTERM'));
       } catch (error) {
         persistenceError = error instanceof Error ? error : new Error(String(error));
         stop('spawn-callback-failed', 'SIGTERM');
       }
     }
     if (input !== undefined && !persistenceError) {
-      // The command can reject its arguments and exit before consuming stdin.
-      child.stdin.on('error', () => {});
       child.stdin.end(input, 'utf8');
     }
 
@@ -132,6 +137,7 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, ...op
       process.off('SIGINT', interrupt);
       process.off('SIGTERM', terminate);
       process.off('SIGHUP', hangup);
+      abortSignal?.removeEventListener('abort', terminate);
       if (persistenceError) {
         reject(stopError ? new Error(`${persistenceError.message} ${stopError}`, { cause: persistenceError }) : persistenceError);
       } else if (abnormalExit && !stopped) {

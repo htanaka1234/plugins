@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Pstack worker run receipt",
+  "type": "object",
+  "required": [
+    "id", "taskId", "parentRunId", "kind", "role", "repo", "worktree", "base",
+    "requestedProvider", "actualProvider", "requestedModel", "actualModel", "cliVersion",
+    "sessionId", "startedAt", "status", "exitCode", "response", "changedFiles", "verification",
+    "artifacts", "errorCategory"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "taskId": { "type": ["string", "null"] },
+    "parentRunId": { "type": ["string", "null"] },
+    "kind": { "enum": ["review", "worker"] },
+    "role": { "type": "string" },
+    "workflow": { "type": ["string", "null"] },
+    "repo": { "type": "string" },
+    "worktree": { "type": "string" },
+    "base": { "type": ["string", "null"] },
+    "sourceHead": { "type": ["string", "null"] },
+    "snapshot": {
+      "type": ["object", "null"],
+      "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+    },
+    "scope": { "type": "array", "items": { "type": "string" } },
+    "permission": { "type": "string" },
+    "osReadOnly": { "type": "boolean" },
+    "requestedProvider": { "enum": ["codex", "claude", "agy"] },
+    "actualProvider": { "enum": ["codex", "claude", "agy", null] },
+    "requestedModel": { "type": ["string", "null"] },
+    "requestedReasoningEffort": { "type": ["string", "null"] },
+    "actualModel": { "type": ["string", "null"] },
+    "actualVendor": { "enum": ["openai", "anthropic", "google", null] },
+    "cliVersion": { "type": ["string", "null"] },
+    "sessionId": { "type": ["string", "null"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["running", "complete", "blocked", "failed", "interrupted"] },
+    "exitCode": { "type": ["integer", "null"] },
+    "response": { "type": ["string", "null"] },
+    "dispatchPhase": { "enum": ["before-send", "sent"] },
+    "mayHaveRun": { "type": "boolean" },
+    "changedFiles": { "type": "array", "items": { "type": "string" } },
+    "verification": { "type": "array", "items": { "type": "object" } },
+    "unverified": { "type": "array", "items": { "type": "string" } },
+    "errorCategory": { "type": ["string", "null"] },
+    "error": { "type": ["string", "null"] },
+    "artifacts": {
+      "type": "object",
+      "required": ["result"],
+      "properties": {
+        "result": { "type": "string" },
+        "diff": { "type": ["string", "null"] },
+        "diagnostic": { "type": "string" },
+        "events": { "type": "string" },
+        "stderr": { "type": "string" }
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { assertOrchestrator } from './agent-config.mjs';
 import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, startupDiagnostic, validateAgentReport } from './codex-session.mjs';
 import { readConfig } from './common.mjs';
 import { pidIsAlive, readState, withRunLock, writeState } from './continuation-state.mjs';
@@ -463,6 +464,7 @@ async function main([command, ...args]) {
     return 0;
   }
   let result;
+  if (command === 'start' || command === 'resume') assertOrchestrator();
   if (command === 'start') {
     const options = { ...strings('plan', 'cwd', 'kind', 'base', 'state-dir', 'max-attempts', 'timeout-seconds'),
       'allow-network': { type: 'boolean' } };

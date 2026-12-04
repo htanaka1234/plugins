@@ -1,12 +1,12 @@
 ---
 name: setup-pstack
-description: Run pstack diagnostics and configure the Codex model and reasoning effort for worker and continuation runs. Use for $pstack:setup-pstack, configuring pstack models, or checking which pstack features are ready.
+description: Run pstack diagnostics and configure the Codex model and reasoning effort, external providers, and role or workflow routing. Use for $pstack:setup-pstack, configuring pstack models, or checking which pstack features are ready.
 ---
 
 # Setup pstack
 
 In Codex, first read [the Codex adapter](../../docs/harness/codex.md) from this package. Its host mappings govern the workflow below.
 
-Run the packaged environment diagnostic, `node <pstack>/runtime/doctor.mjs`, from the target repository. Identify the Codex CLI, configured model and reasoning effort, and any capability this task needs.
+Run the packaged environment diagnostic, `node <pstack>/runtime/doctor.mjs --cwd <repo> --json`. Check the CLI, authentication status where supported, and the capability needed for the task. An available CLI does not establish model access.
 
-When the user asks to configure models, use the options available in their current Codex account. Follow the settings format in the [package README](../../README.md) and update the project's `.codex/pstack.json` while preserving other pstack settings. Use the Codex configuration defaults when there is no explicit choice. Run the diagnostic again and report any model, reasoning effort, or tool that could not be verified.
+When asked to configure models, update `.codex/pstack.json` using the [package README](../../README.md) and preserve unrelated choices. Use model IDs and efforts accepted by the selected provider. External providers also need trusted authorization to receive the task and scoped files. Keep the existing Codex settings when external providers are disabled. Run the diagnostic again and report missing CLIs, sign-in, permissions, unsupported options, and model access that remains unverified.

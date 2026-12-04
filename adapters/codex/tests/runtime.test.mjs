@@ -269,6 +269,9 @@ test('two concurrent workers each start from HEAD and keep changes in their own 
   assert.notEqual(a.worktree, b.worktree);
   assert.equal(readFileSync(join(a.worktree, 'worker-A.txt'), 'utf8'), 'A');
   assert.equal(readFileSync(join(b.worktree, 'worker-B.txt'), 'utf8'), 'B');
+  assert.deepEqual(a.changedFiles, ['worker-A.txt']);
+  assert.deepEqual(b.changedFiles, ['worker-B.txt']);
+  git(['apply', '--check', a.artifacts.diff, b.artifacts.diff]);
   assert.throws(() => readFileSync(join(a.worktree, 'worker-B.txt')), { code: 'ENOENT' });
   assert.throws(() => readFileSync(join(gitRoot, 'worker-A.txt')), { code: 'ENOENT' });
   assert.equal(git(['status', '--porcelain', '-z']), original);

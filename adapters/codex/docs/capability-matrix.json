@@ -4,7 +4,7 @@
   "target": "Native Windows Codex desktop, local adapter working tree based on adapterBase. Paths are repository-relative source paths.",
   "packageRoot": "harness/pstack/codex",
   "mapping": "Remove pstack/ or adapters/codex/ from source paths, or cursor-team-kit/ for dependency skills. Benny is excluded. Script lists include test programs and executable model fixtures. Generated references and policies are validated separately from the feature inventory.",
-  "classification": "The classification describes the implementation path. Where paths share a mechanism and acceptance procedure they are grouped. Desktop behavior is assessed separately from package coverage.",
+  "classification": "The classification describes the implementation path. Paths that share a mechanism and acceptance procedure are grouped. Desktop observations apply to the package and conditions recorded in their evidence.",
   "verification": {
     "static": {
       "status": "PASS",
@@ -300,7 +300,7 @@
     {
       "kind": "skill",
       "classification": "Adapted",
-      "reason": "Codex adapter maps routing, agent briefs, isolated workers/reviews and repository settings.",
+      "reason": "Codex adapter maps role and workflow routing, agent briefs, isolated workers and reviews, and repository settings.",
       "acceptance": "Invoke the selected installed skill in a fresh chat. Inspect requested playbook, worker paths, settings or answer against its own instructions.",
       "paths": [
         "pstack/skills/figure-it-out/SKILL.md",
@@ -314,13 +314,22 @@
     },
     {
       "kind": "skill",
-      "classification": "Degraded",
-      "reason": "Independent Codex sessions and decision logs are available. The upstream cross-vendor judging gate in arena (also used by architect) and show-me-your-work lacks a runner.",
-      "acceptance": "Run isolated candidates on the same base and record model identity, results and absence of the cross-vendor gate.",
+      "classification": "Conditional",
+      "reason": "Independent sessions support Codex and authorized external CLI providers. Cross-vendor judging requires an eligible provider with access to the approved evidence.",
+      "acceptance": "Run isolated candidates on the same base. Check neutral labels and verify that each completed judgment uses a provider distinct from each author in its brief.",
       "paths": [
         "pstack/skills/architect/SKILL.md",
         "pstack/skills/arena/SKILL.md",
         "pstack/skills/show-me-your-work/SKILL.md"
+      ]
+    },
+    {
+      "kind": "skill",
+      "classification": "Conditional",
+      "reason": "Explicit delegation uses a supported vendor CLI, enabled repository routing, trusted consent, and an approved file scope.",
+      "acceptance": "Invoke the installed delegate skill explicitly, check the actual provider, and resume from the recorded run directory.",
+      "paths": [
+        "adapters/codex/skills/delegate/SKILL.md"
       ]
     },
     {
@@ -442,7 +451,7 @@
     {
       "kind": "playbook",
       "classification": "Degraded",
-      "reason": "Bounded foreground steps and manual resume replace unattended wakeups and workspace-wide transcript pickup.",
+      "reason": "Bounded foreground steps and manual resume replace unattended wakeups and workspace-wide transcript pickup. External reviews run as separately recorded local stages.",
       "acceptance": "Stop mid-plan and resume from the saved run; check completed step IDs, retained worktree and evidence.",
       "paths": [
         "pstack/skills/poteto-mode/playbooks/autonomous-run.md",
@@ -454,9 +463,9 @@
     },
     {
       "kind": "playbook",
-      "classification": "Degraded",
-      "reason": "Blinded candidates can run with available Codex models. Strict cross-vendor judgment requires another runner.",
-      "acceptance": "Record base, treatment, sanitized names and independent judge identity; label an unavailable vendor explicitly.",
+      "classification": "Conditional",
+      "reason": "Blinded evaluation uses independent sessions. Strict cross-vendor judgment depends on eligible providers and approved evidence.",
+      "acceptance": "Record base, treatment, sanitized names, and actual judge provider. Confirm the judge differs from each author in its evidence.",
       "paths": [
         "pstack/skills/poteto-mode/playbooks/eval.md"
       ]
@@ -728,6 +737,20 @@
         "adapters/codex/runtime/pstack.mjs",
         "adapters/codex/runtime/result.schema.json",
         "adapters/codex/runtime/worktree.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Conditional",
+      "reason": "Provider selection and scoped external sessions require a supported official CLI, repository settings, and trusted host authorization. Scoped permissions depend on provider capabilities.",
+      "acceptance": "Exercise isolated workers, snapshot consistency, provider selection and exclusions, process budgets, resume identity, and partial failure with fixtures. Run opt-in live acceptance separately.",
+      "paths": [
+        "adapters/codex/runtime/agent-batch.mjs",
+        "adapters/codex/runtime/agent-config.mjs",
+        "adapters/codex/runtime/agent-providers.mjs",
+        "adapters/codex/runtime/agent-result.schema.json",
+        "adapters/codex/runtime/agent-run.mjs",
+        "adapters/codex/runtime/agent-scope.mjs"
       ]
     },
     {

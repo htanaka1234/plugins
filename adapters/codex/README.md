@@ -171,13 +171,59 @@ To select a model for independent runs, create `.codex/pstack.json` in the targe
 }
 ```
 
-Both keys are optional. Setting an effort requires an explicit model. The equivalent command-line options `--model` and `--effort` take precedence. With no override, the runtime uses Codex defaults. An unavailable model or incompatible effort produces an error. Upstream `arena` requires a separate model vendor for its cross-judgment pass.
+Both keys are optional and continue to configure Codex. Setting a Codex effort requires an explicit model. Without a selection, the CLI uses its own defaults. Existing `continue.mjs` plans remain serial Codex sessions.
+
+## External agents
+
+Codex owns task selection, verification, and integration. The same runner can dispatch approved tasks to the official Claude Code (`claude`) and Google Antigravity (`agy`) CLIs. See the [worked examples](examples/multi-provider.md) for direct review, investigation, parallel review, Arena, implementation, and resume.
+
+| Setting | Meaning |
+| --- | --- |
+| `providers.<id>` | Set `enabled` and optionally `model` and `effort`. Claude and Antigravity start disabled. |
+| `roles.<role>` | Select `provider`, `model`, and `effort` for planner, architect, implementer, debugger, reviewer, adversary, judge, or verifier. |
+| `workflows.<name>` | Select a workflow-wide provider, model, or effort. Set `roles.<role>` inside the workflow for a more specific selection. |
+| `external` | Set `false` to disable all external runs in the repository. Source sharing always requires separate authorization. |
+| `fallback` | `none` by default. `codex` permits a separate Codex run after an eligible pre-dispatch failure for an implicitly selected external provider in a standalone task. |
+| `budget` | Set `concurrency`, `perProvider`, `maxCalls`, `maxRetries`, `timeoutSeconds`, and `workerTimeoutSeconds`. Defaults are 3 concurrent tasks, 2 per provider, 8 calls, 0 retries, 3,600 seconds per batch, and 1,800 seconds per task. |
+
+Selection starts with explicit flags, then checks the workflow role, the workflow, the repository role, and the provider defaults. Model and effort apply to the selected provider. Standalone and batch workers respect the smaller configured deadline. Deadlines cover model processes and external CLI probes. Synchronous Git preparation uses the existing worktree runner. Retries consume the call budget and apply only to transient failures before dispatch. Strict judging, explicit provider choices, and batches require the configured provider.
+
+Run `runtime/doctor.mjs --provider claude --provider agy --json` to inspect the CLI installations. The runtime probes version, flags, and Claude's official login status. Antigravity exposes no separate CLI login-status command in the checked release. A model run supplies account and model evidence. The runtime uses native executables on Windows and recognizes the official npm Claude shim's entry point. The process environment can select an absolute executable with `PSTACK_CLAUDE` or `PSTACK_AGY`.
+
+When a Windows shell is marked as network-restricted by Codex, the Claude runner checks its first-party HTTPS endpoint before sending the task. The check sends neither credentials nor task content. If the endpoint is unreachable, `transport-unavailable` identifies a stop before dispatch. Run the scoped task through Desktop's standard approval route or from an authorized host with endpoint access. [Claude Code network requirements](https://code.claude.com/docs/en/network-config#network-access-requirements)
+
+Set `--allow-external` for an approved run or batch. For repeated invocations, set `PSTACK_EXTERNAL_REPO` outside the repository configuration to a trusted checkout's absolute path. Provide `--external-access scoped` and an explicit JSON list of files through `--scope-file`. Use `[]` for a review or design task with no shared files. Reviewers receive only the approved base, staged, working, and untracked file content. Workers receive a separate checkout of approved files with its own Git baseline. The parent reviews and applies the resulting patch.
+
+Claude restricts built-in tools and disables unmanaged customizations in headless mode. Antigravity uses a terminal-agent definition, session policy, and an initialization check before dispatch. Both use vendor tool permissions. A review requiring enforced operating-system read-only access uses the Codex read-only runner. Organization-managed policies, vendor-owned logs, and protection against unrecognized credentials remain outside the adapter's verification. When using a custom state directory, use a trusted location outside projects with CLI customizations. Review task files and the scope before authorizing a transfer.
+
+### Provider capabilities
+
+| Capability | Codex | Claude Code | Antigravity |
+| --- | --- | --- | --- |
+| Independent review | Read-only Codex sandbox | Tool-free review of approved input | Tool allowlist and approved input |
+| Implementation | Git worktree and Codex workspace-write sandbox | Scoped checkout with restricted file tools | Scoped checkout with file-tool allowlist |
+| Shell and worker network | Native shell, network by explicit opt-in | File tools only | File tools only |
+| Session continuation | `continue.mjs` checkpoints | Saved run and Claude session ID | Saved run and initialized conversation ID |
+| Model and effort | Codex selection | Flag support checked on the installed CLI | Flag support checked on the installed CLI |
+| Authentication diagnosis | Codex login status | Claude auth status | Determined at task initialization |
+
+To add a provider, add its identifier and config routes in `runtime/agent-config.mjs`, then implement its CLI probe and turn protocol in `runtime/agent-providers.mjs`. Use the existing scoped workspace, normalized result, deadline, and call budget in `runtime/agent-run.mjs`. Extend the mock CLI tests and update the capability inventory. Only expose permissions and metadata that the new provider can verify.
 
 ## Run records
 
 Run `node "<pstack>/runtime/pstack.mjs" --help` for the worker interface. The runtime stores distinct worktrees and run records under `$CODEX_HOME/pstack/runs` or `~/.codex/pstack/runs` by default. `--state-dir` selects another directory outside the target checkout. The records contain worktree paths and verification evidence, which may include project content.
 
 The run times out after 1,800 seconds by default. Set `--timeout-seconds` to change the limit. A foreground interrupt or terminal hangup starts process-tree cleanup. Inspect `result.json` for the outcome and `events.jsonl` for the Codex CLI evidence before integrating changes.
+
+The result identifies the run, task, parent, provider, requested and observed model, CLI version, session, timestamps, exit status, workspace, snapshot, and artifacts. External runs store bounded response text and a diagnostic summary. A missing observation is `null`. `dispatchPhase` and `mayHaveRun` show whether the CLI could have received the task. `verification` records available evidence and `unverified` identifies gaps. Worker patches and changed paths are candidate evidence until the parent verifies them. Inspect `unexportedPaths` in the retained worktree if a native patch could not include every path.
+
+The [run receipt schema](runtime/agent-result.schema.json) describes saved run metadata. The [Codex response schema](runtime/result.schema.json) describes the structured reply requested from Codex. A batch entry blocked before a worker starts contains the task status and error without a worker receipt.
+
+Use the original run directory with `resume` to continue an external session. The adapter checks the host, checkout, workspace identity, provider, and session binding. A possibly submitted turn with an uncertain outcome blocks automatic continuation. An interrupted batch preserves each completed task and its work area.
+
+Run `batch --plan <original-plan> --resume-batch <batch-directory>` to recover queued tasks with the original remaining call and time budget. The plan, task text, scope manifests, configuration, and checkout identity must match the saved batch. The runtime keeps terminal outcomes and requires manual reconciliation for a task that may have received its prompt.
+
+Strict vendor gates count actual model families reported by the CLI. Use `--exclude-vendor` when the author used Antigravity, whose catalog includes partner models. Codex CLI 0.169 and 0.173 do not report a model in their `exec --json` events, so the strict gate cannot confirm an OpenAI model from those events. Those releases can still submit a Codex proposal to an Arena comparison. [Codex CLI event definition](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec/src/exec_events.rs#L39-L53)
 
 Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
 
@@ -206,6 +252,7 @@ Both platforms ran `watch-pr` with Bun `1.3.14` and authenticated `gh` (`2.90.0`
 | GitHub PR monitoring | Supported with the prepared watcher, Bun, and authenticated `gh`. |
 | Resumable local plans | Serial execution in a single worktree with saved checkpoints and a manual foreground resume. |
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
-| Unattended scheduling, Cursor transcript import, Benny, webhook routines, cross-vendor judging | Deferred. |
+| Cross-vendor Arena, Interrogate, Swarm, and Architect | Available through approved provider routing and bounded batches. Strict gates require observed distinct model vendors. |
+| Unattended scheduling, Cursor transcript import, Benny, webhook routines | Deferred. |
 
 The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs adapters/codex/tests/codex-cli-smoke.mjs` to verify install, refresh, removal, and session resume with a real Codex CLI. The session test uses a local response fixture in an isolated Codex home.

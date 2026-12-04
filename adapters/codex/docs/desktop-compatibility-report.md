@@ -1,6 +1,6 @@
 # pstack Codex Adapter の Windows Desktop 受入結果
 
-2026年12月4日（JST）。**通常権限での総合受入は未合格**。Windows の ChatGPT Desktop からインストール済みの `poteto-mode` を選択し、独立した Git リポジトリで不具合の再現、修正、テスト、ネイティブサブエージェントによるレビューまで実行できた。並列 Worker と再開ランナーは、通常シェルで子 Codex の App Server を初期化する際にアクセスを拒否された。状態 DB を開けない警告も出たが、終了時に拒否されたファイルは特定できていない。
+2026年12月4日（JST）の Codex 単独版の記録では、**通常権限での総合受入は未合格**。Windows の ChatGPT Desktop からインストール済みの `poteto-mode` を選択し、独立した Git リポジトリで不具合の再現、修正、テスト、ネイティブサブエージェントによるレビューまで実行できた。並列 Worker と再開ランナーは、通常シェルで子 Codex の App Server を初期化する際にアクセスを拒否された。状態 DB を開けない警告も出たが、終了時に拒否されたファイルは特定できていない。
 
 対象は `e087b7734db5cfadfee7937396a35834d5bfb7a2` を基点とする作業ツリー。上流 Cursor プラグインは `43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9`。Desktop は `26.1123.13983.0`、同梱 CLI は `0.173.0-alpha.4.1`、Desktop がシェルに指定した CLI は npm 配下の `0.173.0`。WSL2、Windows ホストシェル、Desktop サンドボックスをそれぞれ試験環境として区別した。[環境・権限・モデルの実測](evidence/windows-environment.md)
 
@@ -78,4 +78,105 @@ Desktop は `gpt-6.2-astra/high`、App Server は同モデルの `low`。各対�
 * `ketchup-video` は実際の差分から日本語字幕付きの無音動画を生成した。全131フレームをデコードし、両場面の字幕と各16秒の表示時間を確認した。[動画生成の試験](evidence/dependency-skills.md)
 * `arena` は承認付き Desktop で、同一モデル・同一条件の2候補が独立に作った境界テストを比較し、採用版を専用コピーに残した。各候補は用意した8種類の誤実装のうち7種類を検出し、両方が見落とした上下限一致のケースを追加した採用版は8種類を検出した。これは同一ベンダー内の比較に限る。
 * `Autopilot-full` のローカル工程は承認付き Desktop で PASS。専用コピーで修正、検証、読み取り専用の独立レビューを順に実行した。レビュアーが受け取ったパッチの SHA-256 は実際の変更と一致し、親側の独立検証は6件すべて合格した。3回の実モデル起動は最初の起動からレビュー終了まで2分48秒で、元のテストリポジトリはクリーンだった。
-* 個々の Skill の自動起動頻度、長期運用、長大な履歴全体の保持は NOT_TESTED。Cursor Cloud、Benny、Webhook、他ベンダーによる arena の相互評価には別のサービスまたはランナーが必要。Autopilot-stack の一貫試験、およびリモートへの公開、restack、merge までを通した Autopilot 試験は NOT_TESTED。
+* 個々の Skill の自動起動頻度、長期運用、長大な履歴全体の保持は NOT_TESTED。Cursor Cloud、Benny、Webhook には別のサービスまたはランナーが必要。Autopilot-stack の一貫試験、およびリモートへの公開、restack、merge までを通した Autopilot 試験は NOT_TESTED。
+
+## 外部プロバイダーの事前確認
+
+2026年12月4日（JST）、Windows の Desktop シェルで公式 CLI の PATH 検出、バージョン表示、ヘルプ表示を確認した。
+生成前の Codex 単独版をインストール済みキャッシュと再度比較し、両方715ファイル、差分0件、digest `b5de71a4b5f387dd6e56009330f338218a3f289f33d48490cd805f453a3acaa2` を確認した。
+生成後、Windows の公式 Codex CLI 0.173.0 で隔離ホームにインストールした。
+生成元と隔離キャッシュは全724ファイルが一致し、digest は `a788cc222f4f0eae6aa13b7bda4a952ffb881f852d2716ffb300471ad1c5799e` だった。
+Desktop の使用中のキャッシュは715ファイルの旧版で、新版との比較では38パスに差分があった。[外部プロバイダーの受入手順](desktop-acceptance-test.md#専用-fixture-での実モデル受入)
+
+| 項目 | 判定 | 観測した範囲 |
+| --- | --- | --- |
+| Claude Code の CLI | PASS | `%USERPROFILE%\.local\bin\claude.exe` と WinGet パッケージ内の exe を PATH で検出。`claude.exe --version` は `2.1.336 (Claude Code)`。`--help` で JSON 出力、モデル、推論強度、権限モード、制限モード、`--resume` を確認。 |
+| Antigravity の CLI | PASS | `%LOCALAPPDATA%\agy\bin\agy.exe` を PATH で検出。`agy.exe --version` は `1.5.23`。`--help` で双方向 stream-json、モデル、推論強度、`--conversation`、セッション設定を確認。 |
+| Claude Code の認証 | BLOCKED | 通常の Windows 権限で `claude auth status --json` は終了1、`loggedIn: false` を返した。 |
+| Antigravity の権限事前確認 | BLOCKED | 通常の Windows 権限でも、既存のグローバル MCP 設定を Node.js の厳密 JSON として検査できなかった。アダプターはタスク送信前に停止した。 |
+| クォータとモデルへのアクセス | NOT_TESTED | 実モデルの opt-in と専用 fixture による試行が必要。 |
+| 新規委任、同じセッションの再開、実モデルの arena、interrogate、swarm | NOT_TESTED | 実モデル試験には明示的な許可と専用 fixture が必要。 |
+| 新版の隔離キャッシュ | PASS | 同一版の再インストール、更新、削除を確認。App Server で全63件のスキルパスと明示選択を確認した。 |
+| Desktop の使用中のキャッシュからの外部 CLI 実行 | NOT_TESTED | 使用中のキャッシュには新版を適用していない。 |
+| 外部 CLI の中断と子孫停止 | MOCK | Windows の模擬 CLI でタイムアウト、割り込み、再開を試験した。ルートプロセスが先に終了した場合は、子孫の停止を確認できないことがある。 |
+
+承認された Windows ホストでの全回帰試験は95件合格、プラットフォーム条件による対象外2件だった。
+このうち、外部 CLI を模擬して権限、差分、セッション、バッチとモデル提供元を検証した試験は31件だった。
+生成物の Codex manifest は Agent Plugins 1.0.0 の公式スキーマで検証した。
+リポジトリの Cursor 向け検証スクリプトは、ローカルに `ajv` がなく未実行。
+
+外部レビューの `scoped` は、送るファイルを選び、CLI に提供する操作を制限するモードである。
+書き込みを OS が強制的に拒否する既存の Codex Reviewer とは保証水準が異なる。
+Claude Code は管理ポリシーの影響を受ける。
+Antigravity ではグローバルのフック、プラグイン、MCP 設定を検査し、判定できない構成では起動を止める。
+CLI を使うホストの構成と、Desktop が設定する起動権限は各受入試行で確認する。[制約の根拠](agent-provider-references.md#cli-とホストの制約)
+
+## ログインと設定更新後の再試験
+
+2026年12月4日（JST）、Claude Code の公式ログインと Antigravity のグローバル MCP 設定の事前検査が通った。
+利用者の明示許可を得て、日本語と空白を含むパスに作った専用 fixture で実モデルの受入試験を行った。
+試行には既存の公式 CLI 認証を使用した。
+
+| 試験 | 判定 | 証拠 |
+| --- | --- | --- |
+| Desktop シェルの通常権限 | BLOCKED | Claude Code 2.1.336 は標準入力への書き込み後に期限切れ。Antigravity 1.5.24 は初期化時に認証エラーを返し、依頼文は未送信。 |
+| 標準承認付きの Claude 新規委任と再開 | PASS | Claude Sonnet 5.5 が `range.cjs` の下限除外を指摘。同じセッション ID を再開し、前の依頼の識別子を返した。 |
+| 標準承認付きの Antigravity 初期化 | BLOCKED | 作業領域と権限モードは確認できたが、`init.tools` は `run_command` と `invoke_subagent` を含む60件を報告。デフォルトコンポーネントの除外と `strict` を指定した初期化だけの再試行でも同じ一覧が返った。アダプターは依頼文を送信せず停止した。[公式 CLI の公開課題](https://github.com/google-antigravity/antigravity-cli/issues/1015) |
+| Arena | PARTIAL | Codex と Claude Code が同一スナップショットから応答した。Antigravity は送信前に停止し、厳密な3ベンダー判定は未達。 |
+| Codex と Claude Code の Swarm | PASS | 実行時間が重なり、異なる作業領域から `range.cjs` と `format.cjs` の差分を回収した。検証用 checkout に両方を適用し、範囲6件と書式3件が合格。元の checkout の状態は一致した。 |
+| 外部プロバイダー無効時の Codex | PASS | `external: false` で公式 Codex CLI 0.173.0 の独立レビューが完了した。 |
+| 修正後の隔離キャッシュ | PASS | 生成物と724ファイルが一致した。digest は `aa97277a1716c5e7d9db7d812d552ef16a7b37cc7ae9659efc1a1efe5f7d87b1`。このキャッシュから Antigravity の送信前停止と Codex 単独ルートを再確認した。 |
+| 修正後の Windows 回帰試験 | PASS | 96件合格。Windows 対象外の2件をスキップした。 |
+| Ubuntu WSL2 の回帰と生成差分 | PASS | 対話 Bash から Node.js 26.14.0 を使用。Git の実行ビットを保った Linux ファイルシステム上のコピーで、生成差分なし、95件合格、Windows 専用3件をスキップ。Claude Code と Antigravity は模擬 CLI で試験した。 |
+
+Antigravity の初期化イベントは CLI が公開したツール一覧の証拠である。
+個々のツールが実際に使用できるかは確認していない。
+有効なツールを送信前に確認できないため、許可リストの検査を維持した。
+Antigravity の実モデル応答と再開、厳密な3ベンダー実行、3条件の比較、Desktop の使用中のキャッシュでの実行は未確認。
+
+### Antigravity の代替起動経路
+
+公式の最新版 1.5.24 を空の試験用ディレクトリで起動し、依頼文を送信せずに調べた。
+登録したカスタムエージェントでは、作業領域と `strict` を確認できた。
+存在しないエージェント名では初期化せず終了した。
+ACP でもセッションは作成できたが、応答にはモデル・推論レベル・モードと契約種別があり、実効ツール一覧は含まれなかった。
+ACP はエージェントから届いた承認要求を拒否できる。すべてのツール実行がクライアントの承認を経由する保証はない。
+手元の `PreToolUse` フックを代替する案も、公式仕様ではフックの実行失敗時に判断が無視されるため採用しなかった。[CLI 1.5.24](https://github.com/google-antigravity/antigravity-cli/releases/tag/1.5.24) [ACP のツール実行仕様](https://agentclientprotocol.com/protocol/v1/tool-calls) [フック仕様](https://antigravity.google/docs/build-plugins/#lifecycle-hooks)
+
+Pstack の送信前判定に、指定したカスタムエージェント名との照合を追加した。
+模擬 CLI では、別のエージェント名が返ると送信済みになっていた条件を再現し、修正後は未送信で停止することを確認した。
+生成物と公式 CLI 1.5.24 に空の共有範囲を渡した試行では、`permission-unsupported`、`dispatchPhase: before-send`、`mayHaveRun: false` を確認した。
+実運用で依頼を送れるようにするには、公式 CLI が送信前に実効ツールの範囲を確認できる情報を返すか、同等の制御を公式に提供する必要がある。
+
+## 使用中の Desktop プロファイルでの Claude Code 受入
+
+2026年12月4日（JST）、通常権限では Claude Code の公式ログインを確認できたが、公式 HTTPS 接続先の名前解決が Windows のソケットエラー 11001 で失敗した。
+同じ接続先への認証なしの HEAD は、Desktop の標準承認付きで HTTP 応答を返した。
+Codex のネットワーク制限を示す環境変数は両方で同じだったため、変数の有無だけで実行可否を決めず、接続先への到達性で判定するようにした。[Claude Code のネットワーク要件](https://code.claude.com/docs/en/network-config#network-access-requirements)
+
+| 試行 | 判定 | 証拠 |
+| --- | --- | --- |
+| 使用中のキャッシュ | PASS | 旧 Pstack を退避し、既存のローカル Marketplace から 0.15.50 を再インストール。生成物と全724ファイルが一致した。digest は `22161fa0bbaa5a6721d96220253686efbc222e89f9903ee2b2734e28f71af7ca`。 |
+| 実プロファイルの App Server | PASS | Pstack の63スキルを読み込み、`pstack:delegate` が有効で、更新した同じキャッシュを参照することを確認した。 |
+| Desktop の通常権限 | BLOCKED | `transport-unavailable`、`dispatchPhase: before-send`、`mayHaveRun: false`。モデル実行の期限まで待つ挙動は解消した。 |
+| Desktop の標準承認付き | PASS | 同じキャッシュから Claude Code 2.1.336 と Claude Sonnet 5.5 で新規レビューが完了した。再開も同じセッション ID で完了し、専用 fixture の前回の識別子を返した。 |
+| Windows 回帰試験 | PASS | 99件合格、Windows 対象外2件。送信前の到達性判定、新規実行と再開、中断と元の期限の維持を模擬 CLI で確認した。 |
+
+Claude Code は Desktop の標準承認付き経路で受入完了とする。
+通常権限での実行は、Windows で指定した接続先だけに通信を制限できるようになるまで、Codex 側の対応待ちとする。
+Antigravity の送信再開は、公式 CLI が実効ツールの範囲を確認できるようになるまで保留。
+
+### Claude 用ネットワークプロキシの検証
+
+Codex 0.173.0 の App Server と従来型の `elevated` サンドボックスを使い、一時プロファイルで `api.anthropic.com` と `platform.claude.com` だけを許可した。
+`allow_local_binding`、上流プロキシ、SOCKS5 を無効にし、認証情報を使わずに検証した。[Codex の権限プロファイル](https://learn.chatgpt.com/docs/permissions) [Claude Code のネットワーク要件](https://code.claude.com/docs/en/network-config#network-access-requirements)
+
+| 試行 | 観測結果 |
+| --- | --- |
+| 許可した2ホストへのプロキシ経由の HEAD | TLS 証明書の検証に成功。`api.anthropic.com` は HTTP 404、`platform.claude.com` は HTTP 200。 |
+| 許可していないホストへのプロキシ経由の CONNECT | HTTP 403 で拒否。 |
+| `api.anthropic.com` と試験用の localhost 宛ての直接 TCP 接続 | 両方とも成立。許可リストの強制は受入基準を満たさなかった。 |
+
+試験で登録したポート `3128` は公式セットアップで削除し、プロキシ用ポートの登録が空に戻ったことを確認した。
+Desktop の `config.toml` に一時プロファイルは適用していない。
+MXC の管理ネットワークは localhost の直接接続を許す設定を必要とし、自動承認も検証を拒否した。[Windows サンドボックスの互換性](https://learn.chatgpt.com/docs/windows/windows-sandbox#mxc-compatibility)

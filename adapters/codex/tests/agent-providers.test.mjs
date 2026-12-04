@@ -1,0 +1,739 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { copyFixtureTree } from './fixture-files.mjs';
+
+const exec = promisify(execFile);
+const source = fileURLToPath(new URL('../runtime/', import.meta.url));
+const fixtureRoot = fileURLToPath(new URL('../../../dist/', import.meta.url));
+const tracked = '対象 ファイル.txt';
+const secondTracked = '別の 対象.txt';
+const untracked = '追加 ファイル.txt';
+const privateValue = 'pstack-fixture-private-material';
+const sessionId = '11111111-1111-4111-8111-111111111111';
+const otherSessionId = '22222222-2222-4222-8222-222222222222';
+
+const mock = String.raw`
+import { randomUUID } from 'node:crypto';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const program = basename(fileURLToPath(import.meta.url), '.mjs');
+const config = JSON.parse(readFileSync(new URL('./scenario.json', import.meta.url), 'utf8'));
+const credentials = config[program] ?? {};
+const args = process.argv.slice(2);
+const option = (name) => args.includes(name) ? args[args.indexOf(name) + 1]
+  : args.find((arg) => arg.startsWith(name + '='))?.slice(name.length + 1);
+const has = (name) => args.includes(name) || args.some((arg) => arg.startsWith(name + '='));
+const json = (value) => process.stdout.write(JSON.stringify(value) + '\n');
+const cwd = process.cwd();
+const model = has('--model') ? option('--model') : 'fixture-default';
+const normal = config.sessionId;
+const alternate = config.otherSessionId;
+
+if (args.includes('--version')) {
+  console.log({ claude: '2.1.336 (Claude Code)', agy: '1.5.23', codex: 'codex-cli 0.173.0' }[program]);
+} else if (program === 'codex' && args.includes('mcp') && args.includes('list')) {
+  json([]);
+} else if (program === 'codex' && args.includes('--help')) {
+  console.log('--json --sandbox --cd --output-schema --output-last-message --skip-git-repo-check');
+} else if (args.includes('--help')) {
+  const base = '--print -p --input-format --output-format --model --effort --disable-slash-commands --settings';
+  const flags = program === 'claude'
+    ? '--resume --session-id --restricted --safe-mode --permission-mode --permission-prompts --no-chrome --tools --allowedTools --disallowedTools --disallowed-tools --strict-mcp-config --mcp-config --setting-sources --max-turns --json-schema --agent'
+    : '--conversation --mode --sandbox --log-file --print-timeout --json-schema --agent';
+  if (program === 'agy') console.error(base + ' ' + flags);
+  else console.log(base + ' ' + flags);
+} else if (args[0] === 'auth' && args[1] === 'status') {
+  json({ loggedIn: !credentials.unauthenticated, authMethod: 'claude.ai', apiProvider: 'firstParty' });
+  process.exitCode = credentials.unauthenticated ? 1 : 0;
+} else if (args[0] === 'models') {
+  console.log('fixture-llm    Fixture LLM');
+} else {
+  const resumed = has('--resume') || has('--conversation');
+  const scenario = resumed ? credentials.resume ?? credentials : credentials;
+  const receipt = { args, cwd, program, pid: process.pid, started: Date.now(), model, effort: option('--effort'),
+    resumeId: option(program === 'claude' ? '--resume' : '--conversation') };
+  const path = new URL('./receipt-' + randomUUID() + '.json', import.meta.url);
+  const record = (fields) => writeFileSync(path, JSON.stringify(Object.assign(receipt, fields)));
+  record({});
+  if (program === 'agy') {
+    if (scenario.initFailure) {
+      console.error(scenario.initFailure);
+      process.exit(1);
+    }
+    const reportedCwd = scenario.wrongCwd ? join(cwd, 'wrong') : cwd;
+    json({ event: 'init', conversation_id: scenario.preMismatch ? alternate : normal,
+      init: { cwd: reportedCwd, tools: scenario.tools ?? [], permission_mode: scenario.permissionMode ?? 'request-review',
+        agent: scenario.agent ?? option('--agent'), model } });
+    const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+    for await (const line of lines) {
+      const event = JSON.parse(line);
+      if (event.event !== 'user' || typeof event.message?.content !== 'string') {
+        throw new Error('Invalid fixture task envelope');
+      }
+      record({ prompt: event.message.content });
+      if (scenario.signalReady) {
+        const temporary = new URL('./agy-ready.tmp', import.meta.url);
+        writeFileSync(temporary, String(process.pid));
+        renameSync(temporary, new URL('./agy-ready', import.meta.url));
+      }
+      await wait(scenario.delay ?? 0);
+      if (scenario.truncated) {
+        process.stdout.write('{"event":"result","result":');
+        lines.close();
+        break;
+      }
+      if (scenario.edit) writeFileSync(join(cwd, scenario.editFile ?? config.tracked), scenario.edit);
+      json({ event: 'result', result: { conversation_id: scenario.postMismatch ? alternate : normal,
+        status: 'SUCCESS', response: scenario.response ?? '検証済みの応答', model: scenario.reportedModel ?? model,
+        usage: { input_tokens: 42 } } });
+      record({ finished: Date.now() });
+      break;
+    }
+  } else if (program === 'claude') {
+    const prompt = readFileSync(0, 'utf8');
+    record({ prompt });
+    await wait(scenario.delay ?? 0);
+    if (scenario.malformed) {
+      process.stdout.write('{"type":"result"');
+    } else {
+      if (scenario.edit) writeFileSync(join(cwd, scenario.editFile ?? config.tracked), scenario.edit);
+      const selectedId = option('--resume') ?? option('--session-id') ?? normal;
+      if (scenario.stderr) console.error(scenario.stderr);
+      json({ type: 'result', subtype: 'success', is_error: false, session_id: selectedId,
+        result: scenario.response ?? '検証済みの応答', duration_ms: 17, usage: { input_tokens: 42 }, modelUsage: { [model]: { inputTokens: 42 } } });
+    }
+    record({ finished: Date.now() });
+  } else if (program === 'codex' && args.includes('exec')) {
+    const prompt = readFileSync(0, 'utf8');
+    record({ prompt, finished: Date.now() });
+    const report = { status: 'complete', summary: '検証済みの応答', verification: [], findings: [] };
+    writeFileSync(option('--output-last-message'), JSON.stringify(report));
+    json({ type: 'thread.started', thread_id: normal });
+    json({ type: 'turn.completed' });
+  } else {
+    throw new Error('Unexpected fixture binary');
+  }
+}
+`;
+
+function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked] } = {}) {
+  mkdirSync(fixtureRoot, { recursive: true });
+  const directory = mkdtempSync(join(fixtureRoot, 'pstack 提携 '));
+  t.after(() => {
+    const target = relative(fixtureRoot, resolve(directory));
+    assert.ok(target && !isAbsolute(target) && target !== '..' && !target.startsWith(`..${sep}`));
+    rmSync(directory, { recursive: true, force: true, maxRetries: 4 });
+  });
+  const repo = join(directory, '対象 Git');
+  const plugin = join(directory, '配布 plugin');
+  const state = join(directory, '実行 結果');
+  const home = join(directory, '擬似 Home');
+  mkdirSync(repo);
+  mkdirSync(home);
+  const gitEnv = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), GIT_TERMINAL_PROMPT: '0' };
+  function git(...args) {
+    return execFileSync('git', args, {
+      cwd: repo, env: { ...process.env, ...gitEnv }, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  }
+  git('init', '--template=');
+  git('config', 'user.email', 'pstack-provider-test@example.invalid');
+  git('config', 'user.name', 'Pstack provider fixture');
+  git('config', 'commit.gpgsign', 'false');
+  writeFileSync(join(repo, '.gitattributes'), '* -text\n');
+  writeFileSync(join(repo, tracked), 'initial selected content\n');
+  writeFileSync(join(repo, secondTracked), 'initial second file\n');
+  writeFileSync(join(repo, '.env'), `FIXTURE_PRIVATE=${privateValue}\n`);
+  git('add', '.');
+  git('commit', '-m', 'external provider fixture');
+  writeFileSync(join(repo, tracked), 'staged selected content\n');
+  git('add', '--', tracked);
+  writeFileSync(join(repo, tracked), 'unstaged selected content\n');
+  writeFileSync(join(repo, untracked), 'untracked selected content\n');
+  mkdirSync(join(repo, '.codex'));
+  writeFileSync(join(repo, '.codex', 'pstack.json'), JSON.stringify({
+    providers: { claude: { enabled: true }, agy: { enabled: true } },
+    ...config,
+  }));
+
+  copyFixtureTree(source, join(plugin, 'runtime'));
+  for (const path of ['docs/harness/codex.md', 'agents/poteto-agent.md', 'skills/poteto-mode/worker.md',
+    'skills/poteto-mode/SKILL.md', 'skills/interrogate/SKILL.md', 'skills/swarm/SKILL.md']) {
+    mkdirSync(dirname(join(plugin, path)), { recursive: true });
+    writeFileSync(join(plugin, path), `Fixture instruction ${path}\n`);
+  }
+  for (const name of ['claude', 'agy', 'codex']) writeFileSync(join(directory, `${name}.mjs`), mock);
+  writeFileSync(join(directory, 'scenario.json'), JSON.stringify({ sessionId, otherSessionId, tracked, ...scenario }));
+  const scope = join(directory, '共有 対象.json');
+  writeFileSync(scope, JSON.stringify(allowed));
+  const runner = join(plugin, 'runtime', 'pstack.mjs');
+  const env = {
+    ...process.env, ...gitEnv, HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex'),
+    PSTACK_CODEX: join(directory, 'codex.mjs'),
+    PSTACK_CLAUDE: join(directory, 'claude.mjs'), PSTACK_AGY: join(directory, 'agy.mjs'),
+  };
+  delete env.PSTACK_EXTERNAL_REPO;
+  delete env.PSTACK_DELEGATION_DEPTH;
+  delete env.CODEX_SANDBOX_NETWORK_DISABLED;
+  function file(name, content) {
+    writeFileSync(join(directory, name), content);
+    return join(directory, name);
+  }
+  const access = ['--allow-external', '--external-access', 'scoped'];
+  async function invoke(command, args, extraEnv = {}, preload) {
+    const contract = [...(preload ? ['--import', pathToFileURL(preload).href] : []),
+      runner, command, '--cwd', repo, '--state-dir', state, ...args];
+    let stdio;
+    try {
+      stdio = { ...await exec(process.execPath, contract, {
+        cwd: directory, env: { ...env, ...extraEnv }, timeout: 40_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true,
+      }), code: 0 };
+    } catch (error) {
+      if (typeof error.code !== 'number' || error.killed) throw error;
+      stdio = { stdout: error.stdout, stderr: error.stderr, code: error.code };
+    }
+    const result = stdio.stdout.trim().startsWith('{') ? JSON.parse(stdio.stdout) : null;
+    return { ...stdio, result };
+  }
+  function run(provider, { brief = '日本語の委任タスク', options = [], consent = true, kind = 'review', env, preload } = {}) {
+    const task = file('依頼.txt', brief);
+    return invoke('run', ['--kind', kind, '--skill', 'interrogate', '--task-file', task,
+      ...(provider ? ['--provider', provider] : []), '--scope-file', scope, ...(consent ? access : []), ...options], env, preload);
+  }
+  function resume(runDirectory, { brief = '前回の続きです', options = [], env, preload } = {}) {
+    return invoke('resume', ['--run', runDirectory, '--task-file', file('継続.txt', brief), ...access, ...options], env, preload);
+  }
+  function batchPlan(workflow, tasks, options = {}) {
+    const task = file('一括依頼.txt', '日本語の一括委任タスク');
+    return file('一括計画.json', JSON.stringify({ workflow, ...options, tasks: tasks.map((entry) => ({
+      kind: 'review', skill: 'interrogate', taskFile: relative(directory, task), scopeFile: relative(directory, scope), ...entry,
+    })) }));
+  }
+  function dispatchBatch(plan, { resumeBatch, preload } = {}) {
+    return invoke('batch', ['--plan', plan, ...access, ...(resumeBatch ? ['--resume-batch', resumeBatch] : [])], {}, preload);
+  }
+  function batch(workflow, tasks, options) {
+    return dispatchBatch(batchPlan(workflow, tasks, options));
+  }
+  function receipts() {
+    return readdirSync(directory).filter((name) => name.startsWith('receipt-'))
+      .map((name) => JSON.parse(readFileSync(join(directory, name), 'utf8')));
+  }
+  return { batch, batchPlan, dispatchBatch, env, file, git, receipts, repo, resume, run, scope, state };
+}
+
+function assertComplete(execution) {
+  assert.equal(execution.code, 0, execution.stderr || execution.stdout);
+  assert.equal(execution.result?.status, 'complete', execution.stdout);
+  return execution.result;
+}
+
+function assertFailure(execution, category, mayHaveRun) {
+  assert.notEqual(execution.code, 0, execution.stdout);
+  assert.equal(execution.result?.errorCategory, category, execution.stderr || execution.stdout);
+  if (mayHaveRun !== undefined) assert.equal(execution.result.mayHaveRun, mayHaveRun);
+  return execution.result;
+}
+
+function runDirectory(result) {
+  return dirname(result.artifacts.result);
+}
+
+function fakeClaudeTransport(file, mode) {
+  return file(`https-${mode}.mjs`, `
+    import { EventEmitter } from 'node:events';
+    import { appendFileSync } from 'node:fs';
+    import https from 'node:https';
+
+    const mode = ${JSON.stringify(mode)};
+    https.request = (url, { signal, ...options }, receive) => {
+      const request = new EventEmitter();
+      request.end = () => {
+        appendFileSync(new URL('./head-requests.jsonl', import.meta.url), JSON.stringify({ url, ...options }) + '\\n');
+        if (mode === 'reachable') {
+          receive({ statusCode: 404, destroy() {} });
+        } else if (mode === 'unreachable') {
+          request.emit('error', new Error('getaddrinfo WSAHOST_NOT_FOUND'));
+        } else {
+          const pending = setTimeout(() => request.emit('error', new Error('fixture timeout')), 10_000);
+          signal.addEventListener('abort', () => {
+            clearTimeout(pending);
+            request.emit('error', signal.reason);
+          }, { once: true });
+          if (mode === 'interrupted') queueMicrotask(() => process.emit('SIGINT'));
+        }
+      };
+      return request;
+    };
+  `);
+}
+
+test('Claude receives a long UTF-8 task and only the scoped review evidence', async (t) => {
+  const { git, receipts, repo, run } = fixture(t);
+  const brief = '日本語と $(literal) & | %PATH% 🥔\n'.repeat(4_000);
+  const before = git('status', '--porcelain=v1', '-z');
+  const result = assertComplete(await run('claude', { brief, options: ['--model', 'fixture-llm', '--effort', 'high'] }));
+  const [receipt] = receipts();
+  assert.equal(receipts().length, 1);
+  assert.ok(receipt.prompt.includes(brief.trimEnd()));
+  assert.ok(receipt.prompt.includes('staged selected content'));
+  assert.ok(receipt.prompt.includes('unstaged selected content'));
+  assert.ok(receipt.prompt.includes('untracked selected content'));
+  assert.ok(!receipt.prompt.includes(privateValue));
+  assert.ok(!receipt.args.some((arg) => arg.includes('$(literal)')));
+  assert.equal(receipt.model, 'fixture-llm');
+  assert.equal(receipt.effort, 'high');
+  assert.notEqual(receipt.cwd, repo);
+  assert.equal(result.response, '検証済みの応答');
+  assert.equal(typeof result.sessionId, 'string');
+  assert.ok(result.snapshot.id);
+  assert.equal(git('status', '--porcelain=v1', '-z'), before);
+});
+
+test('repository provider settings alone cannot authorize external transmission', async (t) => {
+  const { receipts, run } = fixture(t);
+  const execution = await run('claude', { consent: false });
+  assert.notEqual(execution.code, 0);
+  assert.match(execution.result?.errorCategory ?? execution.stderr, /consent|allow-external|authoriz/i);
+  assert.deepEqual(receipts(), []);
+});
+
+test('a terminal worker cannot recursively launch an external provider', async (t) => {
+  const { receipts, run } = fixture(t);
+  const execution = await run('claude', { env: { PSTACK_DELEGATION_DEPTH: '1' } });
+  assert.notEqual(execution.code, 0);
+  assert.match(execution.result?.errorCategory ?? execution.stderr, /delegation-depth|terminal worker/i);
+  assert.deepEqual(receipts(), []);
+});
+
+test('the external access policy blocks a request for shell networking', async (t) => {
+  const { receipts, run } = fixture(t, { allowed: [tracked] });
+  assertFailure(await run('agy', { kind: 'worker', options: ['--allow-network'] }), 'permission-unsupported', false);
+  assert.deepEqual(receipts(), []);
+});
+
+test('a scope containing a credential file is rejected before launch', async (t) => {
+  const { receipts, run } = fixture(t, { allowed: [tracked, '.env'] });
+  const execution = await run('claude');
+  assertFailure(execution, 'scope-rejected', false);
+  assert.deepEqual(receipts(), []);
+  assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
+});
+
+test('a credential in quoted JSON is rejected even in an otherwise approved source file', async (t) => {
+  const { receipts, repo, run } = fixture(t);
+  writeFileSync(join(repo, untracked), JSON.stringify({ refresh_token: privateValue }));
+  const execution = await run('claude');
+  assertFailure(execution, 'scope-rejected', false);
+  assert.deepEqual(receipts(), []);
+  assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
+});
+
+test('a scope path escaping the repository is rejected before launch', async (t) => {
+  const { file, receipts, run } = fixture(t, { allowed: ['../outside.txt'] });
+  file('outside.txt', privateValue);
+  const execution = await run('claude');
+  assert.notEqual(execution.code, 0);
+  assert.deepEqual(receipts(), []);
+  assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
+});
+
+test('Claude authentication failure never submits the task', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { claude: { unauthenticated: true } } });
+  assertFailure(await run('claude'), 'authentication', false);
+  assert.deepEqual(receipts(), []);
+});
+
+test('Windows Claude transport is checked before fresh and resumed model turns', { skip: process.platform !== 'win32' }, async (t) => {
+  const { file, receipts, resume, run } = fixture(t, { config: {
+    roles: { reviewer: { provider: 'claude' } }, fallback: 'codex',
+  } });
+  const env = { CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const deny = { env, preload: fakeClaudeTransport(file, 'unreachable') };
+  const permit = { env, preload: fakeClaudeTransport(file, 'reachable') };
+
+  const blocked = assertFailure(await run(undefined, deny), 'transport-unavailable', false);
+  assert.equal(blocked.status, 'blocked');
+  assert.equal(blocked.authentication, 'authenticated');
+  assert.equal(blocked.dispatchPhase, 'before-send');
+  assert.deepEqual(blocked.attempts, []);
+  assert.match(blocked.error, /standard Desktop approval/);
+  assert.deepEqual(receipts(), []);
+
+  const first = assertComplete(await run(undefined, permit));
+  assertFailure(await resume(runDirectory(first), deny), 'transport-unavailable', false);
+  assert.equal(receipts().length, 1);
+  const continued = assertComplete(await resume(runDirectory(first), permit));
+  assert.equal(continued.sessionId, first.sessionId);
+  assert.equal(receipts().length, 2);
+  const exchanges = readFileSync(join(dirname(deny.preload), 'head-requests.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(exchanges, Array(4).fill({ url: 'https://api.anthropic.com', method: 'HEAD', agent: false }));
+});
+
+test('Windows Claude transport preserves interruption and the original deadline', { skip: process.platform !== 'win32' }, async (t) => {
+  const { file, receipts, run } = fixture(t);
+  const env = { CODEX_SANDBOX_NETWORK_DISABLED: '1' };
+  const preload = fakeClaudeTransport(file, 'interrupted');
+  const stopped = await run('claude', { env, preload });
+  assert.equal(stopped.code, 130);
+  assertFailure(stopped, 'interrupted', false);
+  assertFailure(await run('claude', { env, preload: fakeClaudeTransport(file, 'pending'),
+    options: ['--timeout-seconds', '4'] }), 'timeout', false);
+  assert.deepEqual(receipts(), []);
+  const exchanges = readFileSync(join(dirname(preload), 'head-requests.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(exchanges.length, 2);
+});
+
+test('Antigravity resumes the recorded ID and workspace before sending the next task', async (t) => {
+  const { receipts, resume, run } = fixture(t);
+  const original = assertComplete(await run('agy'));
+  assert.equal(original.sessionId, sessionId);
+  const resumed = assertComplete(await resume(runDirectory(original)));
+  assert.equal(resumed.sessionId, sessionId);
+  const requests = receipts();
+  const initial = requests.find(({ resumeId }) => !resumeId);
+  const followUp = requests.find(({ resumeId }) => resumeId);
+  assert.equal(requests.length, 2);
+  assert.ok(initial.prompt.includes('日本語の委任タスク'));
+  assert.equal(followUp.resumeId, sessionId);
+  assert.ok(followUp.prompt.includes('前回の続きです'));
+  assert.equal(followUp.cwd, initial.cwd);
+});
+
+test('Claude resumes the prior session in the original workspace', async (t) => {
+  const { receipts, resume, run } = fixture(t);
+  const original = assertComplete(await run('claude'));
+  const continued = assertComplete(await resume(runDirectory(original)));
+  assert.equal(continued.sessionId, original.sessionId);
+  const requests = receipts();
+  const first = requests.find(({ resumeId }) => !resumeId);
+  const next = requests.find(({ resumeId }) => resumeId);
+  assert.equal(requests.length, 2);
+  assert.equal(next.resumeId, original.sessionId);
+  assert.equal(next.cwd, first.cwd);
+  assert.ok(next.prompt.includes('前回の続きです'));
+});
+
+for (const [mismatch, mayHaveRun] of [['preMismatch', false], ['postMismatch', true]]) {
+  test(`Antigravity records a ${mismatch === 'preMismatch' ? 'pre-send' : 'post-send'} resume ID mismatch without replay`, async (t) => {
+    const { receipts, resume, run } = fixture(t, { scenario: { agy: { resume: { [mismatch]: true } } } });
+    const original = assertComplete(await run('agy'));
+    assertFailure(await resume(runDirectory(original)), 'session-mismatch', mayHaveRun);
+    if (mayHaveRun) {
+      const later = await resume(runDirectory(original));
+      assert.notEqual(later.code, 0);
+      assert.match(later.result?.errorCategory ?? later.stderr, /session-unavailable|earlier turn/i);
+    }
+    const attempts = receipts().filter(({ resumeId }) => resumeId);
+    assert.equal(attempts.length, 1);
+    assert.equal(Boolean(attempts[0].prompt), mayHaveRun);
+  });
+}
+
+test('an Antigravity startup auth error is distinguished from truncated JSON after a task was sent', async (t) => {
+  const startup = fixture(t, { scenario: { agy: { initFailure: 'authentication required' } } });
+  assertFailure(await startup.run('agy'), 'authentication', false);
+  assert.ok(startup.receipts().every(({ prompt }) => !prompt));
+  const truncated = fixture(t, { scenario: { agy: { truncated: true } } });
+  assertFailure(await truncated.run('agy'), 'protocol', true);
+  assert.equal(truncated.receipts().filter(({ prompt }) => prompt).length, 1);
+});
+
+test('Antigravity does not receive a task if its initialization names another workspace', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { wrongCwd: true } } });
+  assertFailure(await run('agy'), 'permission-unsupported', false);
+  assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].prompt, undefined);
+});
+
+test('Antigravity does not receive a task if initialization names another agent', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { agent: 'default' } } });
+  const result = assertFailure(await run('agy'), 'permission-unsupported', false);
+  assert.match(result.error, /did not confirm the requested agent/);
+  assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].prompt, undefined);
+});
+
+test('Antigravity advertising a subagent tool cannot receive the task', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { tools: ['send_message', 'invoke_subagent'] } } });
+  const result = assertFailure(await run('agy'), 'permission-unsupported', false);
+  assert.match(result.error, /tools outside the review allowlist/);
+  assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].prompt, undefined);
+});
+
+test('Antigravity advertising an edit permission mode cannot receive a review task', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { permissionMode: 'accept-edits' } } });
+  const result = assertFailure(await run('agy'), 'permission-unsupported', false);
+  assert.match(result.error, /expected permission mode/);
+  assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].prompt, undefined);
+});
+
+test('malformed Claude output is a possible execution and is never reported complete', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { claude: { malformed: true } } });
+  assertFailure(await run('claude'), 'protocol', true);
+  assert.equal(receipts().filter(({ prompt }) => prompt).length, 1);
+});
+
+test('external response and stderr cannot persist recognized credential strings in run evidence', async (t) => {
+  const token = 'pstackFixtureToken12345';
+  const { run } = fixture(t, { scenario: {
+    claude: { response: `provider response Bearer ${token}`, stderr: `Authorization: Bearer ${token}` },
+  } });
+  const execution = await run('claude');
+  const result = assertComplete(execution);
+  assert.match(result.response, /provider response/);
+  assert.ok(!execution.stdout.includes(token));
+  assert.ok(!execution.stderr.includes(token));
+  for (const entry of readdirSync(runDirectory(result), { withFileTypes: true })) {
+    if (entry.isFile()) assert.ok(!readFileSync(join(runDirectory(result), entry.name), 'utf8').includes(token), entry.name);
+  }
+});
+
+test('a timed-out task records ambiguous execution and stops its CLI process', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { delay: 20_000 } } });
+  assertFailure(await run('agy', { options: ['--timeout-seconds', '5'] }), 'timeout', true);
+  const [receipt] = receipts();
+  assert.ok(receipt.prompt);
+  assert.equal(receipt.finished, undefined);
+  assert.throws(() => process.kill(receipt.pid, 0), { code: 'ESRCH' });
+});
+
+test('parallel external reviews see one scope snapshot and retain the successful result if a peer fails', async (t) => {
+  const { batch, git, receipts } = fixture(t, {
+    scenario: { agy: { postMismatch: true } }, config: { budget: { maxRetries: 2 } },
+  });
+  const before = git('status', '--porcelain=v1', '-z');
+  const execution = await batch('interrogate', [
+    { id: 'independent-claude', provider: 'claude' }, { id: 'independent-agy', provider: 'agy' },
+  ], { requireDistinctProviders: 2 });
+  assert.notEqual(execution.code, 0, execution.stdout);
+  const completed = execution.result?.tasks ?? execution.result?.results;
+  assert.ok(Array.isArray(completed), execution.stderr || execution.stdout);
+  const [left, right] = completed.map((entry) => entry.result ?? entry);
+  assert.equal(left.status, 'complete');
+  assert.equal(right.errorCategory, 'session-mismatch');
+  assert.ok(left.snapshot.id);
+  assert.equal(left.snapshot.id, right.snapshot.id);
+  assert.equal(execution.result.crossVendor.fulfilled, false);
+  assert.equal(receipts().filter(({ prompt }) => prompt).length, 2);
+  assert.equal(git('status', '--porcelain=v1', '-z'), before);
+});
+
+test('heterogeneous implementation workers write to disjoint Git worktrees', async (t) => {
+  const { batch, file, git, receipts, repo } = fixture(t, { allowed: [tracked], scenario: {
+    claude: { edit: 'Claude proposal\n' }, agy: { edit: 'Antigravity proposal\n', editFile: secondTracked },
+  } });
+  file('second-scope.json', JSON.stringify([secondTracked]));
+  const before = git('status', '--porcelain=v1', '-z');
+  const execution = await batch('swarm', [
+    { id: 'claude-change', provider: 'claude', kind: 'worker' },
+    { id: 'agy-change', provider: 'agy', kind: 'worker', scopeFile: 'second-scope.json' },
+  ]);
+  assert.equal(execution.code, 0, execution.stderr || execution.stdout);
+  const completed = execution.result?.tasks ?? execution.result?.results;
+  assert.ok(Array.isArray(completed), execution.stdout);
+  const [claude, agy] = completed.map((entry) => entry.result ?? entry);
+  const visits = receipts();
+  assert.equal(visits.length, 2);
+  assert.notEqual(visits[0].cwd, visits[1].cwd);
+  assert.ok(visits.every(({ cwd }) => cwd !== repo));
+  assert.equal(readFileSync(join(visits.find(({ program }) => program === 'claude').cwd, tracked), 'utf8'), 'Claude proposal\n');
+  assert.equal(readFileSync(join(visits.find(({ program }) => program === 'agy').cwd, secondTracked), 'utf8'), 'Antigravity proposal\n');
+  assert.ok(JSON.stringify(claude.changedFiles).includes(tracked));
+  assert.ok(JSON.stringify(agy.changedFiles).includes(secondTracked));
+  const integration = join(dirname(repo), '統合 Git');
+  git('worktree', 'add', '--detach', integration, 'HEAD');
+  git('-C', integration, 'apply', '--check', claude.artifacts.diff, agy.artifacts.diff);
+  git('-C', integration, 'apply', claude.artifacts.diff, agy.artifacts.diff);
+  assert.equal(readFileSync(join(integration, tracked), 'utf8'), 'Claude proposal\n');
+  assert.equal(readFileSync(join(integration, secondTracked), 'utf8'), 'Antigravity proposal\n');
+  assert.equal(git('status', '--porcelain=v1', '-z'), before);
+});
+
+test('an implementation diff with unauthorized paths is rejected', async (t) => {
+  const { git, receipts, run } = fixture(t, { allowed: [tracked], scenario: {
+    claude: { edit: 'unexpected proposal\n', editFile: 'unauthorized.txt' },
+  } });
+  const before = git('status', '--porcelain=v1', '-z');
+  assertFailure(await run('claude', { kind: 'worker' }), 'scope-rejected', true);
+  assert.ok(receipts()[0].prompt);
+  assert.equal(git('status', '--porcelain=v1', '-z'), before);
+});
+
+test('explicit, workflow, role and provider model selections stay within their own provider', async (t) => {
+  const { batch, receipts } = fixture(t, { config: {
+    model: 'codex-only', effort: 'xhigh',
+    providers: { claude: { enabled: true, model: 'claude-default', effort: 'low' }, agy: { enabled: true, model: 'agy-default' } },
+    roles: { reviewer: { provider: 'claude', model: 'role-model', effort: 'medium' } },
+    workflows: { interrogate: { roles: { adversary: { provider: 'agy', model: 'flow-model', effort: 'high' } } } },
+  } });
+  const execution = await batch('interrogate', [
+    { id: 'role-selection', role: 'reviewer' },
+    { id: 'workflow-selection', role: 'adversary' },
+    { id: 'explicit-selection', role: 'adversary', provider: 'claude', model: 'explicit-model' },
+  ]);
+  assert.equal(execution.code, 0, execution.stderr || execution.stdout);
+  const seen = receipts().map(({ program, model, effort }) => [program, model, effort]).sort();
+  assert.deepEqual(seen, [['agy', 'flow-model', 'high'], ['claude', 'explicit-model', 'low'], ['claude', 'role-model', 'medium']]);
+});
+
+test('the batch caps all calls and enforces each provider concurrency limit', async (t) => {
+  const { batch, receipts } = fixture(t, {
+    scenario: { claude: { delay: 350 }, agy: { delay: 350 } },
+    config: { budget: { concurrency: 2, perProvider: { claude: 1, agy: 1 }, maxCalls: 3, maxRetries: 0 } },
+  });
+  const execution = await batch('interrogate', [
+    { id: 'one', provider: 'claude' }, { id: 'two', provider: 'claude' },
+    { id: 'three', provider: 'agy' }, { id: 'four', provider: 'agy' },
+  ]);
+  assert.notEqual(execution.code, 0, execution.stdout);
+  const launches = receipts().sort((a, b) => a.started - b.started);
+  assert.equal(launches.length, 3);
+  for (const launch of launches) {
+    assert.ok(launch.prompt && launch.finished);
+    const overlapping = launches.filter((other) => other.started <= launch.started && launch.started < other.finished);
+    assert.ok(overlapping.length <= 2);
+    assert.equal(overlapping.filter(({ program }) => program === launch.program).length, 1);
+  }
+});
+
+test('a transient pre-dispatch failure consumes only the configured retries', async (t) => {
+  const { receipts, run } = fixture(t, {
+    config: { budget: { maxCalls: 4, maxRetries: 1 } },
+    scenario: { agy: { initFailure: 'temporary network error: ECONNRESET' } },
+  });
+  const result = assertFailure(await run('agy'), 'transient', false);
+  assert.equal(result.attempts.length, 2);
+  assert.equal(receipts().length, 2);
+  assert.ok(receipts().every(({ prompt }) => prompt === undefined));
+});
+
+test('two available CLIs do not satisfy cross-vendor review when both report Anthropic models', async (t) => {
+  const { batch } = fixture(t, { scenario: { agy: { reportedModel: 'claude-haiku-fixture' } } });
+  const execution = await batch('interrogate', [
+    { id: 'one', provider: 'claude', model: 'claude-sonnet-fixture' },
+    { id: 'two', provider: 'agy', model: 'gemini-fixture' },
+  ], { requireDistinctProviders: 2 });
+  assert.notEqual(execution.code, 0, execution.stdout);
+  assert.ok(execution.result.tasks.every(({ status }) => status === 'complete'));
+  assert.deepEqual(execution.result.crossVendor, { required: 2, observedProviders: 2, observedVendors: 1, fulfilled: false });
+});
+
+test('an approved review can confirm distinct Anthropic and Google model families', async (t) => {
+  const { batch } = fixture(t);
+  const result = assertComplete(await batch('interrogate', [
+    { id: 'first', provider: 'claude', model: 'claude-sonnet-fixture' },
+    { id: 'second', provider: 'agy', model: 'gemini-fixture' },
+  ], { requireDistinctProviders: 2 }));
+  assert.equal(result.crossVendor.fulfilled, true);
+  assert.deepEqual(result.tasks.map(({ actualVendor }) => actualVendor), ['anthropic', 'google']);
+});
+
+test('Arena compares the same scope across all three CLIs and leaves missing vendor evidence open', async (t) => {
+  const { batch } = fixture(t);
+  const { result } = await batch('arena', [
+    { id: 'first', provider: 'codex', model: 'gpt-fixture' },
+    { id: 'second', provider: 'claude', model: 'claude-sonnet-fixture' },
+    { id: 'third', provider: 'agy', model: 'gemini-fixture' },
+  ], { requireDistinctProviders: 3 });
+  assert.ok(result.tasks.every(({ status }) => status === 'complete'));
+  assert.equal(new Set(result.tasks.map(({ snapshot }) => snapshot.id)).size, 1);
+  assert.equal(result.tasks[0].actualModel, null);
+  assert.equal(result.status, 'blocked');
+  assert.deepEqual(result.crossVendor, { required: 3, observedProviders: 3, observedVendors: 2, fulfilled: false });
+});
+
+test('an Antigravity author needs an observed model vendor before judging can begin', async (t) => {
+  const { receipts, run } = fixture(t);
+  assertFailure(await run('claude', { options: ['--role', 'judge', '--exclude-provider', 'agy'] }), 'vendor-unverified');
+  assert.deepEqual(receipts(), []);
+});
+
+test('an excluded model vendor is checked before dispatch and against the actual judge model', async (t) => {
+  const { receipts, run } = fixture(t, { scenario: { agy: { reportedModel: 'claude-haiku-fixture' } } });
+  const options = ['--role', 'judge', '--exclude-vendor', 'anthropic'];
+  assertFailure(await run('claude', { options }), 'incompatible-provider');
+  assert.deepEqual(receipts(), []);
+  const result = assertFailure(await run('agy', { options: [...options, '--model', 'gemini-fixture'] }), 'vendor-unverified', true);
+  assert.equal(result.actualVendor, 'anthropic');
+  assert.equal(receipts().length, 1);
+  assert.ok(receipts()[0].prompt);
+});
+
+for (const mode of ['interrupt', 'crash']) {
+  test(`batch recovery after ${mode} skips completed and dispatched tasks and preserves its original limits`, async (t) => {
+    const { batchPlan, dispatchBatch, file, receipts, state } = fixture(t, {
+      config: { budget: { concurrency: 1, maxCalls: 3, timeoutSeconds: 40 } },
+      scenario: { agy: { delay: 20_000, signalReady: true } },
+    });
+    const plan = batchPlan('interrogate', [
+      { id: 'completed', provider: 'claude', model: 'claude-completed' },
+      { id: 'dispatched', provider: 'agy', model: 'gemini-dispatched' },
+      { id: 'recovered', provider: 'claude', model: 'claude-recovered' },
+      { id: 'over-budget', provider: 'claude', model: 'claude-over-budget' },
+    ]);
+    const ready = join(dirname(plan), 'agy-ready');
+    const stop = join(dirname(plan), 'stop');
+    const preload = file('interrupt monitor.mjs', `
+      import { existsSync, readFileSync } from 'node:fs';
+      const timer = setInterval(() => {
+        if (!existsSync(${JSON.stringify(stop)})) return;
+        clearInterval(timer);
+        if (${JSON.stringify(mode)} === 'crash') {
+          const pid = Number(readFileSync(${JSON.stringify(ready)}, 'utf8'));
+          if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error('The mock provider PID is invalid.');
+          process.kill(pid, 'SIGKILL');
+          process.exit(79);
+        }
+        process.emit('SIGINT');
+      }, 20);
+      timer.unref();
+    `);
+    const running = dispatchBatch(plan, { preload });
+    let directory;
+    let beforeStop;
+    let stopped;
+    try {
+      for (let checks = 0; checks < 300 && !existsSync(ready); checks++) await wait(50);
+      assert.ok(existsSync(ready), 'the in-flight fixture received its task');
+      directory = join(state, readdirSync(state).find((name) => name.startsWith('batch-')));
+      beforeStop = JSON.parse(readFileSync(join(directory, 'result.json'), 'utf8'));
+      assert.equal(beforeStop.calls, 2);
+      assert.deepEqual(beforeStop.tasks.map(({ status }) => status), ['complete', 'dispatching', 'queued', 'queued']);
+    } finally {
+      if (existsSync(ready)) writeFileSync(stop, '');
+      stopped = await running;
+    }
+    assert.equal(stopped.code, mode === 'interrupt' ? 130 : 79);
+    if (mode === 'interrupt') {
+      assert.equal(stopped.result.status, 'interrupted');
+      assert.equal(stopped.result.tasks[2].status, 'interrupted');
+      assert.equal(stopped.result.tasks[2].mayHaveRun, false);
+    }
+    const execution = await dispatchBatch(plan, { resumeBatch: directory });
+    assert.notEqual(execution.code, 0);
+    const result = execution.result;
+    assert.equal(result?.id, beforeStop.id, execution.stderr);
+    assert.equal(result.deadlineAt, beforeStop.deadlineAt);
+    assert.equal(result.calls, 3);
+    const [completed, dispatched, recovered, exhausted] = result.tasks;
+    assert.equal(completed.id, beforeStop.tasks[0].id);
+    assert.equal(dispatched.errorCategory, mode === 'interrupt' ? 'interrupted' : 'dispatch-uncertain');
+    assert.equal(dispatched.mayHaveRun, true);
+    assert.equal(recovered.status, 'complete');
+    assert.equal(exhausted.errorCategory, 'budget');
+    assert.deepEqual(receipts().map(({ model }) => model).sort(), ['claude-completed', 'claude-recovered', 'gemini-dispatched']);
+  });
+}

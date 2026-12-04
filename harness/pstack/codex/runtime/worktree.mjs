@@ -22,7 +22,7 @@ export function gitEnvironment() {
   return repoEnvironment;
 }
 
-function git(cwd, args, options = {}) {
+export function git(cwd, args, options = {}) {
   const result = runCommand(gitCommand, args, {
     cwd,
     env: { ...gitEnvironment(), GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },

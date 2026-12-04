@@ -66,6 +66,19 @@ test("packaged playbooks delegate using the Codex model configuration", () => {
   }
 });
 
+test("packaged workflows expose scoped delegation and cross-vendor judging", () => {
+  const delegate = generated("skills/delegate/SKILL.md");
+  assert.match(delegate, /runtime\/pstack\.mjs run/);
+  assert.match(delegate, /runtime\/pstack\.mjs resume/);
+  assert.match(generated("skills/delegate/agents/openai.yaml"), /allow_implicit_invocation: false/);
+  assert.match(generated("skills/poteto-help/references/skill-catalog.md"), /\$pstack:delegate/);
+  const arena = generated("skills/arena/SKILL.md");
+  assert.match(arena, /--exclude-provider.*--exclude-vendor/);
+  assert.match(arena, /unknown author vendor leaves the strict gate open/);
+  assert.match(arena, /Check the recorded judge model vendor/);
+  assert.match(generated("docs/harness/codex.md"), /If the task requires OS-enforced read-only, use the Codex CLI review sandbox/);
+});
+
 test("each concrete skill invocation, explicit-only policy, and router playbook resolves", () => {
   for (const [path, { bytes, original }] of files) {
     if (!path.endsWith(".md")) continue;

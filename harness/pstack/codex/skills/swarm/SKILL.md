@@ -20,12 +20,12 @@ Open a todolist with one entry per phase before launching anything.
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape. Partition into slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
-3. Use available Codex models with the documented adapter settings or leave the model override unset. For a model comparison, state the model configured for each arm.
+3. Resolve each worker's model from the task or the `swarm` settings. State the provider and model for each race arm. For implementation, split permitted paths by worker and sequence tasks that must edit the same path.
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out
 
-Start native Codex subagents for disjoint read-only exploration or runtime workers for worktree isolation. For a specific starting commit, pass `--base` to the independent runtime. Give every writer its own worktree. Wait for and collect every result.
+Start native Codex subagents for disjoint read-only exploration. For isolated implementation, use a bounded `batch` with workflow `swarm` and role `implementer`. Give each writer its own worktree and pin its base. Collect successful and partial artifacts. Follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers).
 
 Every brief stands alone. Include the goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence. A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first.
 
@@ -33,7 +33,7 @@ If a worker drops out, proceed with N-1 and note it.
 
 ## Phase C: Aggregate
 
-Read the terminal results. Drop a result that does not record the SHAs and method its brief names, and respawn that worker once. After a second miss, record a gap. A gap does not count as a pass. For coverage, every required slice needs a result. For a race, apply the selection rule declared up front. Use first pass, rank all, or best-of. Do not paste raw worker dumps.
+Read the terminal results and check that the base and method match the brief. Preserve each failed worker's usable artifacts and record missing slices. Apply the declared selection rule for a race. Inspect each diff for scope and overlap before Codex integrates it. Run the regression checks against the integrated checkout. Follow the run budget and inspect the original worktree and session before retrying a failed task.
 
 ## Phase D: Report
 

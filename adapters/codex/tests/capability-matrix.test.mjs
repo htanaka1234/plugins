@@ -19,7 +19,7 @@ function inventoryFile(path) {
 }
 
 test("capability inventory covers upstream features, bundled dependencies and actual package paths", () => {
-  const roots = ["pstack", "adapters/codex/runtime", ...Object.values(dependencies.bundledSkills)];
+  const roots = ["pstack", "adapters/codex/runtime", "adapters/codex/skills", ...Object.values(dependencies.bundledSkills)];
   const expected = roots.flatMap(dir => walk(join(root, dir))).map(path => relativePath(root, path)).filter(inventoryFile);
   const listed = matrix.groups.flatMap(group => group.paths);
   assert.deepEqual(listed.sort(), expected.sort());

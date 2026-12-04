@@ -78,7 +78,7 @@ Proceed with reversible work within scope. Ask about consequential choices. Get 
 
 ## Subagents
 
-Follow the adapter's kickoff and model mapping. Use native subagents for independent exploration and separate worktrees for concurrent edits or enforced read-only review. Give each worker the relevant package instructions, scope, and verification bar. Verify each result and report unavailable workers or models.
+Use native Codex delegation or follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for an authorized independent review, design, or implementation. Pass the playbook and role to use configured routing. Codex owns verification and integration.
 
 ## Writing the reply
 

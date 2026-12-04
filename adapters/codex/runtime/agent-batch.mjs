@@ -1,0 +1,258 @@
+import { createHash } from 'node:crypto';
+import { mkdtempSync, realpathSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent } from './agent-config.mjs';
+import { dispatchRun, makeCallBudget } from './agent-run.mjs';
+import { captureScope, readScope } from './agent-scope.mjs';
+import { readConfig, stateDirectory } from './common.mjs';
+import { markdown } from './codex-session.mjs';
+import { readState, withRunLock, writeState } from './continuation-state.mjs';
+import { commitAt, prepareStateDirectory, projectRoot } from './worktree.mjs';
+
+const taskKeys = ['id', 'kind', 'skill', 'taskFile', 'role', 'provider', 'model', 'effort', 'scopeFile', 'base',
+  'timeoutSeconds', 'excludeProviders', 'excludeVendors'];
+const vendors = { codex: 'openai', claude: 'anthropic', agy: 'google' };
+
+export function modelVendor(model) {
+  if (typeof model !== 'string') return null;
+  if (/^(?:claude)(?:[ ./-]|$)/i.test(model)) return 'anthropic';
+  if (/^(?:gemini)(?:[ ./-]|$)/i.test(model)) return 'google';
+  if (/^(?:gpt|o[134])(?:[ ./-]|$)/i.test(model)) return 'openai';
+  return null;
+}
+
+function reference(root, value) {
+  if (typeof value !== 'string' || !value || isAbsolute(value)) throw new Error('Batch file references must be relative to the plan.');
+  const target = realpathSync(resolve(root, value));
+  const path = relative(root, target);
+  if (!path || path === '..' || path.startsWith('../') || path.startsWith('..\\') || isAbsolute(path)) {
+    throw new Error('A batch file reference leaves the plan directory.');
+  }
+  return target;
+}
+
+function planAt(path) {
+  const plan = readState(path);
+  if (!plan || typeof plan !== 'object' || Object.keys(plan).some((key) => !['workflow', 'requireDistinctProviders', 'tasks'].includes(key)) ||
+      !/^[a-z0-9][a-z0-9-]*$/.test(plan.workflow ?? '') || !Array.isArray(plan.tasks) || !plan.tasks.length || plan.tasks.length > 32) {
+    throw new Error('The batch plan needs a workflow and one to 32 tasks.');
+  }
+  if (plan.requireDistinctProviders !== undefined &&
+      (!Number.isInteger(plan.requireDistinctProviders) || plan.requireDistinctProviders < 2 || plan.requireDistinctProviders > 3)) {
+    throw new Error('requireDistinctProviders must be 2 or 3 when provided.');
+  }
+  const seen = new Set();
+  for (const task of plan.tasks) {
+    if (!task || typeof task !== 'object' || Object.keys(task).some((key) => !taskKeys.includes(key)) ||
+        typeof task.id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$/.test(task.id) ||
+        seen.has(task.id) || !['review', 'worker'].includes(task.kind) || !/^[a-z0-9][a-z0-9-]*$/.test(task.skill ?? '')) {
+      throw new Error('Batch tasks require unique IDs, review or worker kind, and a skill name.');
+    }
+    seen.add(task.id);
+    task.taskFile = reference(dirname(path), task.taskFile);
+    if (task.scopeFile !== undefined) task.scopeFile = reference(dirname(path), task.scopeFile);
+  }
+  return plan;
+}
+
+function judgeExclusions(request) {
+  const { excludeProviders = [], excludeVendors = [] } = request;
+  if (!Array.isArray(excludeVendors) || excludeVendors.some((vendor) => !Object.values(vendors).includes(vendor))) {
+    throw new AgentError('incompatible-provider', 'Unknown author model vendor.');
+  }
+  if (excludeProviders.includes('agy') && !excludeVendors.length) {
+    throw new AgentError('vendor-unverified', 'Identify the observed author vendor when excluding an Antigravity author.');
+  }
+  return [...excludeVendors, ...excludeProviders.filter((id) => id !== 'agy').map((id) => vendors[id])];
+}
+
+export function assertJudgeSelection(request, selection) {
+  const excluded = judgeExclusions(request);
+  if (!excluded.length) return;
+  const vendor = selection.provider === 'claude' ? 'anthropic' : modelVendor(selection.model);
+  if (!vendor || excluded.includes(vendor)) {
+    throw new AgentError('incompatible-provider', 'The judge requires a pinned, identifiable model from a different vendor.');
+  }
+}
+
+export function enforceJudgeResult(request, result) {
+  result.actualVendor = modelVendor(result.actualModel);
+  const excluded = judgeExclusions(request);
+  if (excluded.length && result.status === 'complete' && (!result.actualVendor || excluded.includes(result.actualVendor))) {
+    result.status = 'blocked';
+    result.errorCategory = 'vendor-unverified';
+    result.error = 'The observed judge model could not be verified as a different vendor.';
+  }
+  return result;
+}
+
+export async function runBatch(options, context) {
+  const plan = planAt(realpathSync(options.plan));
+  const repo = projectRoot(resolve(options.cwd ?? '.'));
+  const config = readConfig(repo);
+  const budget = executionBudget(config);
+  const state = prepareStateDirectory(repo, resolve(options.stateDir ?? stateDirectory()));
+  const directory = options.resumeBatch ? realpathSync(options.resumeBatch) : mkdtempSync(join(state, 'batch-'));
+  if (relative(state, dirname(directory)) !== '' || !/^batch-[a-zA-Z0-9]+$/.test(basename(directory))) {
+    throw new AgentError('session-unavailable', 'Batch recovery requires an original batch directory under the configured state directory.');
+  }
+  return withRunLock(directory, () => runBatchTasks(options, context, {
+    plan, repo, config, budget, state, directory,
+  }));
+}
+
+async function runBatchTasks(options, context, { plan, repo, config, budget, state, directory }) {
+  const parentRunId = basename(directory);
+  const file = join(directory, 'result.json');
+  const batchHead = commitAt(repo, 'HEAD');
+  const host = [hostname(), process.platform, process.env.WSL_DISTRO_NAME ?? null];
+  const briefs = new Map(plan.tasks.map(({ id, taskFile }) => [id, markdown(taskFile)]));
+  const scopePaths = new Map(plan.tasks.filter(({ scopeFile }) => scopeFile).map(({ id, scopeFile }) => [id, readScope(scopeFile)]));
+  const signature = createHash('sha256').update(JSON.stringify([plan, config, [...briefs], [...scopePaths]])).digest('hex');
+  const recovered = options.resumeBatch ? readState(file) : null;
+  if (recovered && (recovered.id !== parentRunId || recovered.repo !== repo || recovered.sourceHead !== batchHead ||
+      recovered.signature !== signature || JSON.stringify(recovered.host) !== JSON.stringify(host) ||
+      !Number.isInteger(recovered.calls) || recovered.calls < 0 || recovered.calls > budget.maxCalls ||
+      !Number.isFinite(recovered.deadlineAt) || !Array.isArray(recovered.tasks))) {
+    throw new AgentError('session-unavailable', 'The batch host, scope, task, checkout or budget identity changed.');
+  }
+  const deadlineAt = recovered?.deadlineAt ?? Date.now() + budget.timeoutSeconds * 1000;
+  const deadline = performance.now() + (deadlineAt - Date.now());
+  const calls = makeCallBudget(budget.maxCalls, recovered?.calls ?? 0, () => persist());
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const signal of signals) process.on(signal, abort);
+  const live = new Map();
+  const pending = [];
+  const counts = new Map();
+  const outcomes = new Map((recovered?.tasks ?? []).map((task) => [task.taskId, task]));
+  const scopes = new Map();
+  const reviewSnapshots = new Map();
+  const swarmPaths = new Set();
+  let arenaBrief;
+  const sharedReview = ['arena', 'interrogate'].includes(plan.workflow);
+
+  function failed(request, error) {
+    outcomes.set(request.id, { taskId: request.id, requestedProvider: request.provider ?? null, actualProvider: null,
+      status: error.category === 'interrupted' ? 'interrupted' : 'blocked',
+      errorCategory: error.category ?? 'task-invalid', error: error.message, mayHaveRun: false });
+  }
+
+  function persist(final = false) {
+    const evidence = plan.tasks.map(({ id }) => outcomes.get(id)).filter(Boolean);
+    const completed = evidence.filter(({ status }) => status === 'complete');
+    const providerCount = new Set(completed.map(({ actualProvider }) => actualProvider).filter(Boolean)).size;
+    const vendorCount = new Set(completed.map(({ actualVendor }) => actualVendor).filter(Boolean)).size;
+    const crossVendor = plan.requireDistinctProviders === undefined ? null : {
+      required: plan.requireDistinctProviders, observedProviders: providerCount, observedVendors: vendorCount,
+      fulfilled: providerCount >= plan.requireDistinctProviders && vendorCount >= plan.requireDistinctProviders,
+    };
+    const status = !final ? 'running' : controller.signal.aborted ? 'interrupted'
+      : completed.length === plan.tasks.length && (crossVendor === null || crossVendor.fulfilled) ? 'complete' : 'blocked';
+    const result = { id: parentRunId, workflow: plan.workflow, repo, sourceHead: batchHead, status, result: file,
+      calls: calls.count, host, deadlineAt, signature, crossVendor, tasks: evidence };
+    writeState(file, result);
+    return result;
+  }
+
+  try {
+    for (const task of plan.tasks) {
+      const request = { ...task, ...options, id: task.id, task: briefs.get(task.id),
+        stateDir: state, workflow: plan.workflow, parentRunId, cwd: repo };
+      const previous = outcomes.get(task.id);
+      try {
+        const selection = resolveAgent(config, request);
+        assertJudgeSelection(request, selection);
+        const paths = scopePaths.get(task.id) ?? null;
+        if (selection.provider !== 'codex' && !paths) throw new AgentError('scope-rejected', 'Specify an approved scope for this external task.');
+        const base = request.base ? commitAt(repo, request.base) : batchHead;
+        request.base = base;
+        if (sharedReview && request.role !== 'judge') {
+          const key = JSON.stringify({ kind: request.kind, paths, base });
+          if (reviewSnapshots.has(request.kind) && reviewSnapshots.get(request.kind) !== key) {
+            throw new AgentError('snapshot-mismatch', 'Comparable candidates must use the same base, scope and task kind.');
+          }
+          reviewSnapshots.set(request.kind, key);
+        }
+        if (plan.workflow === 'arena' && request.role !== 'judge') {
+          const brief = request.task;
+          arenaBrief ??= brief;
+          if (arenaBrief !== brief) throw new AgentError('snapshot-mismatch', 'Arena candidates must receive the same task file content.');
+        }
+        if (plan.workflow === 'swarm' && request.kind === 'worker' && paths) {
+          if (paths.some((file) => swarmPaths.has(file.toLowerCase()))) {
+            throw new AgentError('scope-rejected', 'Swarm worker write scopes overlap.');
+          }
+          for (const file of paths) swarmPaths.add(file.toLowerCase());
+        }
+        const key = JSON.stringify({ paths, base, kind: request.kind });
+        const terminal = previous && previous.status !== 'queued' &&
+          !(previous.status === 'interrupted' && previous.mayHaveRun === false);
+        if (terminal && previous.status !== 'dispatching') continue;
+        if (previous?.status === 'dispatching') {
+          outcomes.set(task.id, { ...previous, status: 'blocked', mayHaveRun: true,
+            errorCategory: 'dispatch-uncertain', error: 'A prior attempt was dispatched and requires manual reconciliation.' });
+          continue;
+        }
+        if (selection.provider !== 'codex') assertExternalAuthorization(repo, request);
+        if (paths && !scopes.has(key)) scopes.set(key, captureScope(repo, base, paths, request.kind, batchHead));
+        const scope = scopes.get(key);
+        const snapshotId = scope?.id ?? null;
+        if (previous?.snapshotId && snapshotId !== previous.snapshotId) {
+          throw new AgentError('snapshot-mismatch', 'The approved snapshot changed since the previous batch attempt.');
+        }
+        outcomes.set(task.id, { taskId: task.id, provider: selection.provider, status: 'queued', snapshotId });
+        pending.push({ request, selection, scope });
+      } catch (error) {
+        failed(request, error);
+      }
+    }
+    persist();
+    while (pending.length || live.size) {
+      if (controller.signal.aborted || performance.now() >= deadline || calls.count >= budget.maxCalls) {
+        const category = controller.signal.aborted ? 'interrupted' : 'budget';
+        for (const { request, scope } of pending.splice(0)) {
+          failed(request, new AgentError(category, 'The batch stopped before dispatching this task.'));
+          outcomes.get(request.id).snapshotId = scope?.id ?? null;
+        }
+      }
+      while (live.size < budget.concurrency && pending.length) {
+        const index = pending.findIndex(({ selection: { provider } }) => (counts.get(provider) ?? 0) < budget.perProvider[provider]);
+        if (index < 0) break;
+        const [{ request, selection, scope }] = pending.splice(index, 1);
+        const provider = selection.provider;
+        counts.set(provider, (counts.get(provider) ?? 0) + 1);
+        outcomes.set(request.id, { ...outcomes.get(request.id), status: 'dispatching' });
+        persist();
+        const call = dispatchRun(request, { ...context, repo, config, selection, deadline, abortSignal: controller.signal,
+          callBudget: calls, approvedScope: scope }).then(
+          (result) => outcomes.set(request.id, { ...enforceJudgeResult(request, result), snapshotId: scope?.id ?? null }),
+          (error) => failed(request, error),
+        ).finally(() => {
+          counts.set(provider, counts.get(provider) - 1);
+          live.delete(request.id);
+          persist();
+        });
+        live.set(request.id, call);
+      }
+      if (live.size) await Promise.race(live.values());
+    }
+    const nativeReviews = [...outcomes.values()].filter((item) => item.kind === 'review' && item.snapshot?.staged !== undefined);
+    if (sharedReview && new Set(nativeReviews.map(({ snapshot }) => JSON.stringify(snapshot))).size > 1) {
+      for (const run of nativeReviews) {
+        run.status = 'blocked';
+        run.errorCategory = 'snapshot-mismatch';
+        run.error = 'The native reviewers received different Git snapshots.';
+      }
+    }
+    return persist(true);
+  } finally {
+    if (live.size) {
+      abort();
+      await Promise.allSettled(live.values());
+    }
+    for (const signal of signals) process.off(signal, abort);
+  }
+}

@@ -51,4 +51,91 @@ node adapters/codex/tests/desktop-fixture.mjs verify "dist/受入 fixture"
 
 アプリ再起動の試験では、起動中の作業を保存してから Desktop を完全終了し、同じローカルプロファイルで起動する。再起動後に Marketplace、有効状態、スキル候補、実際に読んだファイルのハッシュを手順3・4と照合する。App Server プロセスの再接続だけを観測した場合は Desktop 再起動欄を NOT_TESTED とする。
 
-今回の期待値は、提供元 `pstack-codex`、バージョン `0.15.50`、`poteto-mode/SKILL.md` の SHA-256 `e1a45bcf502131f258ab3e391d9deb0104fd819663cd033fc5be0b6d23a11012`。新規チャットで選択したスキルのパスと、同じキャッシュから依存ファイルを読み込んだ実行履歴を確認する。手順3の比較コマンドで選択先のハッシュを独立に照合する。2026年12月4日の再起動後の結果は PASS。[実機記録](evidence/desktop-runs.json)
+今回の期待値は、手順3の `sourceDigest` と、生成物側で求めた `poteto-mode/SKILL.md` の SHA-256 とする。
+新規チャットが選択したファイルの絶対パスと、そのキャッシュから依存ファイルを読み込んだ履歴を記録する。
+既存の Codex 単独版については、2026年12月4日の再起動後の試験記録を参照する。[実機記録](evidence/desktop-runs.json)
+
+## 外部プロバイダーの事前確認
+
+1. Desktop のシェルで `Get-Command claude,agy -All` を実行する。選ばれたファイルについて `claude --version`、`claude --help`、`agy --version`、`agy --help` の結果を記録する。
+2. インストールと識別の手順3で得たキャッシュを使い、`node "<installedPath>/runtime/doctor.mjs" --cwd "<fixture>"` を実行する。認証状態が不明な CLI は、その状態を記録する。
+3. 実モデルを使う試行は、利用者が公式 CLI の既存認証を使うことと、専用 fixture の指定ファイルをベンダーに送ることを明示的に許可した後に開始する。`claude auth status` の結果からログイン状態だけを控える。`agy` は公式の対話画面で既存ログインを確認する。メールアドレス、認証情報、アカウント ID は試験記録から除く。
+4. 通常の Desktop 権限を先に試す。アクセス拒否が発生したら、コマンド、起動段階、エラー分類を記録する。Desktop が標準の承認を求め、利用者が許可した場合に限り、別の state ディレクトリで比較試行を行う。
+
+ネットワーク制限が報告された Windows シェルで Claude Code を実行すると、タスク送信前に公式 HTTPS 接続先を確認する。
+`transport-unavailable` のときは `dispatchPhase: before-send` と `mayHaveRun: false` を記録する。
+続く標準承認付きの試行では、使用中の Desktop プロファイルにインストールされたランタイムの digest と、モデル応答および再開の記録を照合する。
+
+## 専用 fixture での実モデル受入
+
+既存の fixture 作成コマンドを使い、秘密情報を含まない新規リポジトリを日本語と空白のある短いパスに作る。
+試験用の brief、ファイル一覧、バッチ計画、state は fixture の外に置く。
+承認されたファイルの内容を確認し、`.codex/pstack.json` に次の設定を保存する。
+
+```json
+{
+  "providers": {
+    "claude": { "enabled": true },
+    "agy": { "enabled": true }
+  },
+  "fallback": "none",
+  "budget": {
+    "concurrency": 2,
+    "perProvider": { "codex": 1, "claude": 1, "agy": 1 },
+    "maxCalls": 8,
+    "maxRetries": 0,
+    "timeoutSeconds": 360,
+    "workerTimeoutSeconds": 90
+  }
+}
+```
+
+例えば `scope.json` に `["range.cjs", "README.md"]` を UTF-8 で保存する。
+次の `$installedPath`、`$fixture`、`$brief`、`$scope`、`$state` は絶対パスで事前に設定する。
+`$brief` には境界条件のレビューを依頼し、再開の確認に使う任意の短い識別文字列を入れる。
+
+```powershell
+$runtime = Join-Path $installedPath 'runtime/pstack.mjs'
+node $runtime run --cwd $fixture --state-dir $state --kind review `
+  --skill interrogate --task-file $brief --scope-file $scope `
+  --provider claude --allow-external --external-access scoped --timeout-seconds 90
+```
+
+`--provider agy` で同じ試験を行う。
+それぞれの run ディレクトリを控え、`$run` に指定する。
+`$followUp` には前回の識別文字列を尋ねる依頼を保存する。
+
+```powershell
+node $runtime resume --cwd $fixture --state-dir $state --run $run --task-file $followUp `
+  --allow-external --external-access scoped
+node $runtime batch --cwd $fixture --state-dir $state --plan $plan --allow-external --external-access scoped
+```
+
+バッチ計画は工程ごとに用意する。
+各計画の `workflow` に `arena`、`interrogate`、`swarm` のいずれかを指定する。
+`tasks` の各要素に `id`、`kind`、`skill`、`taskFile`、`provider` を記入する。
+混成レビューや案の比較には、Codex を含む全候補に同一の `scopeFile` を指定する。
+Swarm では Worker ごとの `scopeFile` に、重複しない編集対象を指定する。
+初期コミットを揃える試行では、全要素に同じ `base` を指定する。
+1試行は最長6分、同時2起動、個別90秒とし、全工程の実モデル起動は計20回を上限とする。
+モデル ID と推論強度を指定した場合は、要求値と `actualModel` を記録する。
+失敗時は、`errorCategory`、`mayHaveRun`、`artifacts.diagnostic` を確認する。
+モデル提供元を分ける試行では、`agy` に利用可能な Gemini のモデル ID を明示し、各結果の実モデルから提供元を確認する。
+実モデルを特定できない場合は、モデル提供元の違いを未確認とする。[Antigravity のモデル一覧](https://antigravity.google/docs/models)
+
+| 試験 | 合格条件 |
+| --- | --- |
+| Claude Code と Antigravity の新規委任 | 両方の `result.json` に要求したプロバイダーと実際のプロバイダー、CLI バージョン、別々のセッション ID、応答が記録される。日本語の brief と応答を確認する。 |
+| Claude Code と Antigravity の再開 | 元のプロバイダー、セッション ID、作業領域との対応を照合し、前のターンの識別文字列を答えられることを確認する。無効な ID を送信前に拒否する条件は模擬 CLI でも再現する。 |
+| 3プロバイダーの arena | 同じ課題、ベース、評価基準を3候補に与え、候補生成中は互いの回答を渡さない。評価時は候補を匿名化し、各候補の `excludeProviders` に作成元を入れた別の評価タスクを用意する。親が隠しテストと評価基準で採用案を判定する。 |
+| 異なるベンダーによる interrogate | `requireDistinctProviders` を指定し、`snapshot.id` と両レビュアーの入力を突合する。指摘の成立条件を元の fixture で検証する。同一ベンダーへの変更または欠落があれば未達とする。 |
+| 異種 Worker の swarm | 個別のファイル範囲を指定し、2実行の作業領域が異なることと、実行期間が重なることを確認する。親が `changedFiles` と `artifacts.diff` を確認し、専用コピーに取り込み、独立採点を実行する。元の checkout の変更状況を照合する。 |
+| 中断とタイムアウト | 終了時の状態、対象 PID と生存が確認できた子孫、終了後の出力や書き込み停止を記録する。PID を観測できない場合は停止保証を未確認とする。対象 CLI が停止後に自然終了した場合は別に記録する。 |
+| Codex 単独 | 診断と新規 Codex 実行を、`external` を `false` にした設定で繰り返す。外部 CLI によるモデル起動がないこと、既存の Codex 経路で結果が保存されることを確認する。 |
+| Desktop キャッシュ | Desktop の実チャットからインストール先の `$runtime` を呼ぶ。今回の生成物との digest 一致と、その実行の結果ファイルを照合する。 |
+
+権限、認証、クォータ、モデル利用可否のどこで試験が止まったかを記録する。
+模擬 CLI またはホスト承認付きの成功から、Desktop の通常権限での合格を判定しない。
+実モデルの3条件を比較する場合は、通常の Codex、Codex 単独の Pstack、外部プロバイダーを使う Pstack を別々の専用コピーで実行する。
+同じ初期コミットと採点基準を使い、隠しテスト、注入した欠陥の検出、指摘の正誤、回帰、時間、起動数、取得できた使用量、人手介入を記録する。
+観測した課題と試行数を併記する。

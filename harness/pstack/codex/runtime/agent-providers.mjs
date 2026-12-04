@@ -1,0 +1,452 @@
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import https from 'node:https';
+import { homedir } from 'node:os';
+import { delimiter, dirname, isAbsolute, join, relative } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
+import { AgentError } from './agent-config.mjs';
+import { runManagedProcess } from './process.mjs';
+
+const sessionIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const safeEnvironment = /^(?:PATH|PATHEXT|HOME|USER|USERNAME|LOGNAME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|XDG_(?:CONFIG|DATA|STATE|CACHE|RUNTIME)_HOME|XDG_RUNTIME_DIR|SYSTEMROOT|SYSTEMDRIVE|WINDIR|TEMP|TMP|TMPDIR|LANG|LC_[A-Z_]+|COMSPEC|WSL_DISTRO_NAME|DBUS_SESSION_BUS_ADDRESS)$/i;
+const requiredFlags = {
+  claude: ['--print', '--output-format', '--permission-mode', '--permission-prompts', '--restricted', '--safe-mode',
+    '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--tools', '--resume', '--agent',
+    '--disallowed-tools', '--settings'],
+  agy: ['--print', '--output-format', '--input-format', '--conversation', '--mode', '--sandbox', '--settings', '--disable-slash-commands', '--agent'],
+};
+const agyTerminalAgent = 'pstack-terminal';
+const agyAgentFile = `.agents/agents/${agyTerminalAgent}.md`;
+const agyTools = {
+  review: ['send_message'],
+  worker: ['send_message', 'read_file', 'list_directory', 'find_by_name', 'grep_search', 'write_file', 'edit_file'],
+};
+
+export const externalProviders = Object.keys(requiredFlags);
+
+export async function checkExternalTransport(id, { deadline, abortSignal }) {
+  if (id !== 'claude' || process.platform !== 'win32' || process.env.CODEX_SANDBOX_NETWORK_DISABLED !== '1') return;
+  const interrupted = () => new AgentError('interrupted', 'The owning run was interrupted.');
+  const timedOut = () => new AgentError('timeout', 'The agent deadline expired before dispatch.');
+  if (abortSignal?.aborted) throw interrupted();
+  const remainingMs = deadline - performance.now();
+  if (remainingMs <= 0) throw timedOut();
+
+  const checkLimitMs = 4_000;
+  const expiry = AbortSignal.timeout(Math.ceil(Math.min(checkLimitMs, remainingMs)));
+  const consoleInterrupt = new AbortController();
+  const stop = () => consoleInterrupt.abort();
+  const signals = abortSignal ? [] : ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const name of signals) process.on(name, stop);
+  const interruption = abortSignal ?? consoleInterrupt.signal;
+  const signal = AbortSignal.any([interruption, expiry]);
+  try {
+    await new Promise((resolve, reject) => {
+      const request = https.request('https://api.anthropic.com', { method: 'HEAD', agent: false, signal }, (response) => {
+        response.destroy();
+        resolve();
+      });
+      request.once('error', reject);
+      request.end();
+    });
+  } catch {
+    if (interruption.aborted) throw interrupted();
+    if (performance.now() >= deadline || (expiry.aborted && remainingMs <= checkLimitMs)) throw timedOut();
+    throw new AgentError('transport-unavailable', 'The Claude Code first-party endpoint is unreachable from this Windows Desktop shell. Use the standard Desktop approval path or a permitted host.');
+  } finally {
+    for (const name of signals) process.off(name, stop);
+  }
+}
+
+function environment() {
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => safeEnvironment.test(key))),
+    PSTACK_DELEGATION_DEPTH: '1' };
+}
+
+function spec(file) {
+  return /\.(?:mjs|cjs|js)$/i.test(file)
+    ? { command: process.execPath, args: [file] } : { command: file, args: [] };
+}
+
+export function externalCommand(id) {
+  const override = process.env[`PSTACK_${id.toUpperCase()}`];
+  if (override) {
+    if (!isAbsolute(override) || /\.(?:cmd|bat|ps1)$/i.test(override)) {
+      throw new AgentError('cli-unavailable', `PSTACK_${id.toUpperCase()} must name an absolute executable or Node entry point.`);
+    }
+    return spec(override);
+  }
+  const windows = process.platform === 'win32';
+  const paths = (process.env.PATH ?? '').split(delimiter).map((path) => path.replace(/^"(.*)"$/, '$1')).filter(isAbsolute);
+  const files = paths.flatMap((path) => [
+    join(path, windows ? `${id}.exe` : id),
+    ...(windows && id === 'claude' && existsSync(join(path, 'claude.cmd'))
+      ? [join(path, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js')] : []),
+  ]);
+  for (const file of files) {
+    try {
+      accessSync(file, constants.X_OK);
+      if (statSync(file).isFile()) return spec(realpathSync(file));
+    } catch (error) {
+      if (!['ENOENT', 'EACCES', 'EPERM', 'ENOTDIR'].includes(error.code)) throw error;
+    }
+  }
+  throw new AgentError('cli-unavailable', `No executable official ${id} CLI found on PATH.`);
+}
+
+function categorize(diagnostic) {
+  if (/rate.?limit|quota|usage.limit|429|resource.exhausted|out of credits/i.test(diagnostic)) return 'rate-limit';
+  if (/authenticat|unauthenticated|not logged in|sign.in required|\b401\b|invalid.api.key/i.test(diagnostic)) return 'authentication';
+  if (/invalid.model|unknown.model|model.*(?:not found|unavailable|not available|not recognized|not supported|does not exist|access denied)|unsupported.effort/i.test(diagnostic)) return 'model-unavailable';
+  if (/permission.denied|permission.{0,40}(?:requires|approval)|access.denied|not permitted|operation not permitted/i.test(diagnostic)) return 'permission-denied';
+  if (/ECONNRESET|ECONNREFUSED|ETIMEDOUT|temporarily.unavailable|\b50[234]\b|network.error/i.test(diagnostic)) return 'transient';
+  return 'provider-failed';
+}
+
+function safeError(error) {
+  const category = ['EACCES', 'EPERM'].includes(error.code) ? 'permission-denied' : 'cli-unavailable';
+  return new AgentError(category, `Could not start the official CLI (${category}).`);
+}
+
+async function exchange(command, args, { cwd, timeoutMs, abortSignal, onStart, input, onChunk, onDispatch } = {}) {
+  let stdout = '';
+  let stderr = '';
+  let sent = false;
+  let fault;
+  const decoder = new StringDecoder('utf8');
+  let totalBytes = 0;
+  let processResult;
+  try {
+    processResult = await runManagedProcess(command, args, {
+      cwd, timeoutMs, abortSignal, env: environment(), stdio: ['pipe', 'pipe', 'pipe'],
+      onSpawn(pid, child, stop) {
+        const fail = (error) => {
+          fault ??= error;
+          stop();
+        };
+        const send = (value, keepOpen = false) => {
+          if (fault || sent || child.stdin.destroyed || child.stdin.writableEnded) return;
+          onDispatch?.();
+          sent = true;
+          if (keepOpen) child.stdin.write(value, 'utf8');
+          else child.stdin.end(value, 'utf8');
+        };
+        const data = (value) => {
+          if (fault) return;
+          try {
+            if (onChunk) onChunk(value, send, () => child.stdin.end());
+            else stdout += value;
+          } catch (error) {
+            fail(error);
+          }
+        };
+        child.stdout.on('data', (chunk) => {
+          totalBytes += chunk.length;
+          if (totalBytes > 8 * 1024 * 1024) {
+            fail(new AgentError('protocol', 'CLI stdout exceeded the receive limit.', sent));
+          } else data(decoder.write(chunk));
+        });
+        child.stdout.on('end', () => data(decoder.end()));
+        child.stderr.setEncoding('utf8');
+        child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-64 * 1024); });
+        onStart?.(pid);
+        if (input !== undefined) send(input);
+        else if (!onChunk) child.stdin.end();
+      },
+    });
+  } catch (error) {
+    if (error instanceof AgentError) throw error;
+    if (error.code) throw safeError(error);
+    throw error;
+  }
+  return { stdout, stderr, sent, fault, process: processResult };
+}
+
+function expectedOptions(id, { model, effort }) {
+  return [...requiredFlags[id], ...(model ? ['--model'] : []), ...(effort ? ['--effort'] : [])];
+}
+
+function probeFailure(probe, action) {
+  if (probe.process.stopped) {
+    return new AgentError(probe.process.stopped, `The ${action} probe stopped (${probe.process.stopped}).`);
+  }
+  if (probe.process.code !== 0) {
+    const category = categorize(probe.stderr);
+    return new AgentError(category, `The ${action} probe failed (${category}).`);
+  }
+  return probe.fault;
+}
+
+function agyCustomizationCheck() {
+  const home = join(homedir(), '.gemini');
+  for (const root of [join(home, 'config'), join(home, 'antigravity-cli')]) {
+    if (statSync(join(root, 'plugins.json'), { throwIfNoEntry: false })) {
+      throw new AgentError('permission-unsupported', 'Antigravity has a global plugin discovery manifest.');
+    }
+    const hooks = join(root, 'hooks.json');
+    if (statSync(hooks, { throwIfNoEntry: false })) {
+      const data = JSON.parse(readFileSync(hooks, 'utf8').replace(/^\uFEFF/, ''));
+      if (!data || typeof data !== 'object' || (data.enabled !== false && Object.keys(data).some((key) => key !== 'enabled'))) {
+        throw new AgentError('permission-unsupported', 'Antigravity global hooks are configured. Use an official profile without hooks.');
+      }
+    }
+    for (const [directory, label] of [['plugins', 'plugins'], ['mcp_config.json', 'MCP configuration']]) {
+      const path = join(root, directory);
+      const info = statSync(path, { throwIfNoEntry: false });
+      if (!info) continue;
+      let active;
+      try {
+        active = info.isDirectory() ? readdirSync(path).length > 0
+          : Object.keys(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')).mcpServers ?? {}).length > 0;
+      } catch {
+        throw new AgentError('permission-unsupported', `Antigravity global ${label} could not be validated.`);
+      }
+      if (active) throw new AgentError('permission-unsupported', `Antigravity global ${label} is configured.`);
+    }
+  }
+}
+
+export function prepareProviderWorkspace(id, cwd, kind, create) {
+  if (id !== 'agy') return [];
+  const path = join(cwd, agyAgentFile);
+  const body = ['---', `name: ${agyTerminalAgent}`, 'description: Performs the isolated task supplied by Pstack.',
+    'mainAgent: true', 'subagent: false', 'commandExecutionPolicy: off', 'inheritMcp: false',
+    'inheritCustomizations: false', 'tools:', ...agyTools[kind].map((tool) => `  - ${tool}`),
+    '---', '', 'Use only the task and approved context supplied by the parent.', ''].join('\n');
+  if (create) {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    writeFileSync(path, body, { flag: 'wx', mode: 0o400 });
+  }
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile() || relative(path, realpathSync(path)) !== '' ||
+      readFileSync(path, 'utf8') !== body) {
+    throw new AgentError('permission-unsupported', 'The Antigravity terminal agent definition changed.');
+  }
+  return [agyAgentFile];
+}
+
+export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000, deadline = Infinity, abortSignal } = {}) {
+  const command = externalCommand(id);
+  const receive = async (args) => {
+    const timeLeft = Math.min(timeoutMs, deadline - performance.now());
+    if (timeLeft <= 0) throw new AgentError('timeout', 'The agent deadline expired before the CLI probe.');
+    return exchange(command, args, { cwd, timeoutMs: timeLeft, abortSignal });
+  };
+  const probe = async (args, action) => {
+    const answer = await receive(args);
+    const error = probeFailure(answer, action);
+    if (error) throw error;
+    return `${answer.stdout}\n${answer.stderr}`;
+  };
+  const version = (await probe(['--version'], 'version')).match(/\b\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b/)?.[0];
+  const help = await probe(['--help'], 'capability');
+  const flags = new Set(help.match(/--[\w-]+/g));
+  const missing = expectedOptions(id, selection).filter((flag) => !flags.has(flag));
+  if (!version || missing.length) {
+    throw Object.assign(new AgentError('unsupported-version',
+      `Unsupported ${id} CLI version or missing options: ${missing.join(', ') || 'unknown version'}.`), { version });
+  }
+  if (id === 'agy') {
+    try {
+      agyCustomizationCheck();
+    } catch (error) {
+      const problem = error instanceof AgentError ? error
+        : new AgentError('permission-unsupported', 'Antigravity global customization could not be checked.');
+      throw Object.assign(problem, { version });
+    }
+  }
+  let authentication = 'unknown';
+  if (id === 'claude') {
+    try {
+      const answer = await receive(['auth', 'status', '--json']);
+      const error = probeFailure(answer, 'authentication');
+      if (error?.category && !['authentication', 'provider-failed'].includes(error.category)) throw error;
+      const state = JSON.parse(answer.stdout);
+      if (state.loggedIn === false) throw new AgentError('authentication', 'Claude Code reports no active official login.');
+      if (error || state.loggedIn !== true) throw new AgentError('authentication', 'Claude Code official login could not be confirmed.');
+      if (!['claude.ai', 'oauth_token'].includes(state.authMethod) ||
+          /third.party|api.key|bedrock|vertex|foundry/i.test(state.apiProvider ?? '')) {
+        throw new AgentError('authentication', 'Claude Code is configured for API credentials or a third-party endpoint.');
+      }
+      authentication = 'authenticated';
+    } catch (error) {
+      if (error instanceof AgentError && error.category !== 'provider-failed') {
+        throw Object.assign(error, { version });
+      }
+      throw Object.assign(new AgentError('authentication', 'Claude Code official login could not be confirmed.'), { version });
+    }
+  }
+  return { command, version, authentication, capabilities: {
+    resume: true, model: flags.has('--model'), effort: flags.has('--effort'),
+    agentShell: false, osReadOnly: false, permission: 'provider-scoped',
+  } };
+}
+
+const secretPattern = /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----|\b(?:sk-(?:ant-)?[\w-]{14,}|gh[pousr]_[\w]{16,}|github_pat_[\w_]{16,}|AIza[\w-]{30,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)\b|\b(?:Bearer\s+[\w.+/-]{12,}|(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|client[_-]?secret|secret|password)["']?\s*[:=]\s*["']?[^\s"',;]{8,})/gi;
+
+export function redactSecrets(text) {
+  return text.replace(secretPattern, '[redacted]');
+}
+
+function usageNumbers(value) {
+  const keys = ['input_tokens', 'output_tokens', 'thinking_tokens', 'total_tokens', 'cache_read_tokens',
+    'cache_creation_input_tokens', 'cache_read_input_tokens'];
+  return Object.fromEntries(keys.filter((key) => Number.isFinite(value?.[key]) && value[key] >= 0).map((key) => [key, value[key]]));
+}
+
+function actualModel(value) {
+  return typeof value === 'string' && /^[\w][\w ./:+-]{0,127}$/.test(value) ? redactSecrets(value) : null;
+}
+
+function permissionFailure(stderr) {
+  return /\b(?:tool|command|write|read).{0,100}(?:permission denied|requires approval|not allowed|soft.denied)|\bpermission denied\b/i.test(stderr);
+}
+
+function normalize(raw, result, failure, id, metadata = {}) {
+  const diagnostic = [raw.stderr, raw.stdout, result?.error, result?.subtype,
+    Array.isArray(result?.errors) ? result.errors.join(' ') : ''].join('\n');
+  let problem = raw.fault ?? failure;
+  const stopped = raw.process.stopped;
+  if (stopped === 'timeout' || stopped === 'interrupted') {
+    problem = new AgentError(stopped, `${id} execution stopped (${stopped}).`, raw.sent);
+  }
+  if (!problem && (raw.process.code !== 0 || raw.process.stopError)) {
+    const category = categorize(diagnostic);
+    problem = new AgentError(category, `${id} execution failed (${category}).`, raw.sent);
+  }
+  if (problem?.category === 'protocol' && !raw.sent && raw.process.code !== 0) {
+    const category = categorize(diagnostic);
+    if (category !== 'provider-failed') problem = new AgentError(category, `${id} initialization failed (${category}).`);
+  }
+  const denied = permissionFailure(raw.stderr) || (Array.isArray(result?.permission_denials) && result.permission_denials.length > 0);
+  return {
+    process: raw.process, response: typeof metadata.response === 'string' ? redactSecrets(metadata.response) : null,
+    sessionId: metadata.sessionId ?? null, actualModel: metadata.model ?? null, usage: usageNumbers(result?.usage),
+    errorCategory: problem?.category ?? (denied ? 'permission-denied' : null),
+    error: problem?.message ?? (denied ? 'The provider denied at least one tool operation.' : null),
+    mayHaveRun: raw.sent || Boolean(problem?.mayHaveRun), dispatchPhase: raw.sent ? 'sent' : 'before-send',
+  };
+}
+
+async function claudeTurn(context) {
+  const { probe, kind, sessionId, selection, prompt } = context;
+  const args = ['--print', '--output-format', 'json', '--restricted', '--safe-mode', '--strict-mcp-config',
+    '--disable-slash-commands', '--no-chrome', '--permission-prompts', 'none', '--agent', 'general-purpose',
+    '--permission-mode', kind === 'review' ? 'plan' : 'acceptEdits', '--disallowed-tools', 'mcp__*',
+    '--settings', JSON.stringify({ disableAllHooks: true }),
+    '--tools', kind === 'review' ? '' : 'Read,Glob,Grep,Edit,Write'];
+  if (sessionId) args.push('--resume', sessionId);
+  args.push(...modelArgs(selection));
+  const raw = await exchange(probe.command, args, { ...context, input: prompt });
+  let result;
+  try { result = JSON.parse(raw.stdout); } catch {}
+  let failure;
+  if (result?.is_error || result?.type === 'result' && result.subtype !== 'success') {
+    const category = categorize(`${raw.stderr}\n${raw.stdout}`);
+    failure = new AgentError(category, `Claude Code returned a result error (${category}).`, raw.sent);
+  } else if (result?.type !== 'result' || typeof result.result !== 'string' || !sessionIdPattern.test(result.session_id)) {
+    const category = raw.process.code ? categorize(raw.stderr) : 'protocol';
+    failure = new AgentError(category, 'Claude Code did not return a valid result envelope.', raw.sent);
+  } else if (sessionId && result.session_id.toLowerCase() !== sessionId.toLowerCase()) {
+    failure = new AgentError('session-mismatch', 'Claude Code reported a different session after dispatch.', raw.sent);
+  }
+  const models = Object.keys(result?.modelUsage ?? {});
+  return normalize(raw, result, failure, 'claude', {
+    response: failure ? null : result.result, sessionId: !failure ? result.session_id : null,
+    model: actualModel(result?.model ?? (models.length === 1 ? models[0] : null)),
+  });
+}
+
+function modelArgs({ model, effort }) {
+  return [...(model ? [`--model=${model}`] : []), ...(effort ? [`--effort=${effort}`] : [])];
+}
+
+async function agyTurn(context) {
+  const { probe, kind, cwd, selection, prompt, sessionId } = context;
+  const review = kind === 'review';
+  const denied = ['command', 'unsandboxed', 'mcp', 'read_url', 'execute_url', 'download_url'];
+  if (review) denied.push('read_file', 'write_file');
+  const rules = {
+    deny: [...denied.map((action) => `${action}(*)`), ...(!review ? ['write_file(.agents/)'] : [])],
+    allow: [],
+    ask: [],
+  };
+  const settings = { permissions: rules, toolPermission: 'request-review', allowNonWorkspaceAccess: false,
+    useG1Credits: false, modelProvider: '' };
+  const args = ['--print=', '--output-format=stream-json', '--input-format=stream-json', '--disable-slash-commands',
+    `--agent=${agyTerminalAgent}`,
+    '--sandbox', `--mode=${review ? 'plan' : 'accept-edits'}`, `--settings=${JSON.stringify(settings)}`,
+    ...modelArgs(selection), ...(sessionId ? [`--conversation=${sessionId}`] : [])];
+  let partial = '';
+  let init;
+  let result;
+  let sent = false;
+  function consume(line, send, close) {
+    let record;
+    try { record = JSON.parse(line); } catch {
+      throw new AgentError('protocol', 'Antigravity returned malformed JSONL.', sent);
+    }
+    if (record?.event === 'init' && !init && !result) {
+      const id = record.conversation_id;
+      if (!sessionIdPattern.test(id)) throw new AgentError('protocol', 'Antigravity initialization lacked a conversation ID.');
+      if (sessionId && id.toLowerCase() !== sessionId.toLowerCase()) {
+        throw new AgentError('session-mismatch', 'Antigravity initialized a different conversation. No task was sent.');
+      }
+      const { agent, cwd: location, tools, permission_mode: mode } = record.init ?? {};
+      if (agent !== agyTerminalAgent) {
+        throw new AgentError('permission-unsupported', 'Antigravity did not confirm the requested agent.');
+      }
+      if (typeof location !== 'string' || !isAbsolute(location) || relative(cwd, location) !== '') {
+        throw new AgentError('permission-unsupported', 'Antigravity did not confirm the expected workspace.');
+      }
+      if (!['request-review', 'strict', review ? 'plan' : 'accept-edits'].includes(mode)) {
+        throw new AgentError('permission-unsupported', 'Antigravity did not confirm the expected permission mode.');
+      }
+      if (!Array.isArray(tools)) {
+        throw new AgentError('permission-unsupported', 'Antigravity did not report an initialization tool list.');
+      }
+      if (tools.some((tool) => !agyTools[kind].includes(tool))) {
+        throw new AgentError('permission-unsupported',
+          `Antigravity advertised tools outside the ${kind} allowlist. No task was sent.`);
+      }
+      init = record;
+      send(`${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`, true);
+      sent = true;
+    } else if (record?.event === 'result' && !result) {
+      result = record.result;
+      if (!result || (init && (!sessionIdPattern.test(result.conversation_id)
+          || result.conversation_id.toLowerCase() !== init.conversation_id.toLowerCase()))) {
+        throw new AgentError('session-mismatch', 'Antigravity final conversation differed from the initialized session.', sent);
+      }
+      close();
+    } else if (record?.event !== 'step_update' || !init || result) {
+      throw new AgentError('protocol', 'Antigravity returned an unexpected stream event.', sent);
+    } else if (record.step_update?.conversation_id && record.step_update.conversation_id !== init.conversation_id) {
+      throw new AgentError('session-mismatch', 'Antigravity streamed a different conversation after dispatch.', sent);
+    }
+  }
+  const raw = await exchange(probe.command, args, {
+    ...context,
+    onChunk(chunk, send, close) {
+      const lines = (partial + chunk).split('\n');
+      partial = lines.pop();
+      for (const line of lines) if (line.trim()) consume(line, send, close);
+    },
+  });
+  let failure;
+  if (partial.trim() || !result || !init && result.status === 'SUCCESS') {
+    failure = new AgentError('protocol', 'Antigravity returned an incomplete stream.', raw.sent);
+  } else if (result.status !== 'SUCCESS' || typeof result.response !== 'string') {
+    const category = categorize(`${raw.stderr}\n${result.error ?? ''}`);
+    failure = new AgentError(category, `Antigravity returned a result error (${category}).`, raw.sent);
+  }
+  return normalize(raw, result, failure, 'agy', {
+    response: !failure && !raw.fault ? result.response : null,
+    sessionId: !failure && !raw.fault ? init.conversation_id : null,
+    model: actualModel(result?.model ?? init?.init?.model),
+  });
+}
+
+const turns = { claude: claudeTurn, agy: agyTurn };
+
+export function executeExternalTurn(context) {
+  return turns[context.selection.provider](context);
+}

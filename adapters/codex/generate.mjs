@@ -190,6 +190,7 @@ export function renderCodex(root) {
     [`${ADAPTER}/README.md`]: "README.md",
     [`${ADAPTER}/examples`]: "examples",
     [`${ADAPTER}/runtime`]: "runtime",
+    [`${ADAPTER}/skills`]: "skills",
     [`${ADAPTER}/dependencies.json`]: "dependencies.json",
     [LOCK]: "upstream.lock.json",
     "cursor-team-kit/LICENSE": "licenses/cursor-team-kit.txt",
@@ -200,13 +201,16 @@ export function renderCodex(root) {
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
   manifest.homepage = `${GITHUB}/tree/${lock.commit}/pstack`;
+  manifest.description = "Pstack workflows for Codex with optional Claude Code and Antigravity delegation.";
   files.set("plugin.json", { bytes: Buffer.from(JSON_TEXT(manifest)), executable: false });
 
   const skillNames = [...files.keys()].map((path) => path.match(SKILL)?.[1]).filter(Boolean);
   const command = new RegExp(`(?<![\\w./-])(?:/|\\$)(${skillNames.join("|")})(?![\\w/-]|\\.[\\w./-])`, "g");
   const upstreamLink = /https:\/\/github\.com\/cursor\/plugins\/(blob|tree)\/main\//g;
   for (const [path, entry] of files) {
-    if (!path.endsWith(".md") || !entry.original || entry.original.startsWith(`${ADAPTER}/`)) continue;
+    if (!path.endsWith(".md") || !entry.original) continue;
+    const adapterSource = entry.original.startsWith(`${ADAPTER}/`);
+    if (adapterSource && !entry.original.startsWith(`${ADAPTER}/skills/`)) continue;
     const source = fixLinks(root, entry.original, path, entry.bytes.toString("utf8"), destinations, lock.commit);
     let text = codexWorkflow(path, replaceMetadata(path, source, files))
       .replace(command, (_, name) => `$${manifest.name}:${name}`)

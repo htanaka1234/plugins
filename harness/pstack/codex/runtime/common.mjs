@@ -68,10 +68,11 @@ export function readConfig(projectRoot) {
     throw new Error(`Cannot read ${path}: ${error.message}`);
   }
   if (!config || typeof config !== 'object' || Array.isArray(config)
-      || Object.keys(config).some((key) => !['model', 'effort'].includes(key))) {
-    throw new Error(`${path} must be a JSON object with optional model and effort keys.`);
+      || Object.keys(config).some((key) => !['model', 'effort', 'providers', 'roles', 'workflows', 'budget', 'external', 'fallback'].includes(key))) {
+    throw new Error(`${path} must be a JSON object with supported Pstack settings.`);
   }
   validateSelectionShape(config);
+  validateAgentConfig(config);
   return config;
 }
 
@@ -121,3 +122,4 @@ export function diagnoseSelection(codex, selection, cwd) {
   }
   return `${label}. The current Codex catalog lists this selection; service access is tested at execution.`;
 }
+import { validateAgentConfig } from './agent-config.mjs';
