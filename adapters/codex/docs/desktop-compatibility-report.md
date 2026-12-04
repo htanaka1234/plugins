@@ -180,3 +180,14 @@ Codex 0.173.0 の App Server と従来型の `elevated` サンドボックスを
 試験で登録したポート `3128` は公式セットアップで削除し、プロキシ用ポートの登録が空に戻ったことを確認した。
 Desktop の `config.toml` に一時プロファイルは適用していない。
 MXC の管理ネットワークは localhost の直接接続を許す設定を必要とし、自動承認も検証を拒否した。[Windows サンドボックスの互換性](https://learn.chatgpt.com/docs/windows/windows-sandbox#mxc-compatibility)
+
+### コミット `c85e40b` の最終確認
+
+2026年12月4日（JST）、実装コミット `c85e40b` に対して [受入試験手順の自動回帰試験](desktop-acceptance-test.md#自動回帰と比較実験) を再実行した。
+
+| 試験 | 結果 |
+| --- | --- |
+| Windows 回帰試験（Node.js 24.15.0） | 通常権限で98件合格、対象外2件。残り1件は Git for Windows の `sh.exe` が OS に拒否され、Desktop の標準承認付きで同じ試験を再実行して合格。 |
+| Ubuntu WSL2 回帰試験（Node.js 26.14.0） | Linux 側に展開したコミットで96件合格、Windows 専用5件をスキップ。 |
+| Windows の公式 Codex CLI 0.173.0 と App Server | 3件合格。ローカルの模擬応答を使い、プラグインの導入・更新・削除、セッション再開、スキル認識を確認。 |
+| 生成物と Desktop キャッシュ | Windows と Ubuntu WSL2 で生成差分なし。Desktop のインストール済みキャッシュは生成物と全724ファイルが一致し、パッケージの SHA-256 も一致。 |
