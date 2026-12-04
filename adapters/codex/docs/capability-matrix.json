@@ -327,10 +327,11 @@
     {
       "kind": "skill",
       "classification": "Conditional",
-      "reason": "Explicit delegation uses a supported vendor CLI, enabled repository routing, trusted consent, and an approved file scope.",
-      "acceptance": "Invoke the installed delegate skill explicitly, check the actual provider, and resume from the recorded run directory.",
+      "reason": "Explicit delegation uses a supported vendor CLI or an approved Gemini Web handoff, with trusted consent and a scoped file list.",
+      "acceptance": "Invoke an installed delegation skill explicitly and check the actual provider and receipt. Check resume for the CLI route and retrieve a completed answer for Gemini Web.",
       "paths": [
-        "adapters/codex/skills/delegate/SKILL.md"
+        "adapters/codex/skills/delegate/SKILL.md",
+        "adapters/codex/skills/gemini-browser/SKILL.md"
       ]
     },
     {
@@ -752,6 +753,15 @@
         "adapters/codex/runtime/agent-result.schema.json",
         "adapters/codex/runtime/agent-run.mjs",
         "adapters/codex/runtime/agent-scope.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
+      "classification": "Conditional",
+      "reason": "A scoped Gemini Web handoff requires a native Codex browser worker and approved Chrome access.",
+      "acceptance": "Verify scoped preparation, one dispatch claim, official origin validation, and a recorded reply from a synthetic Chrome session.",
+      "paths": [
+        "adapters/codex/runtime/gemini-browser.mjs"
       ]
     },
     {

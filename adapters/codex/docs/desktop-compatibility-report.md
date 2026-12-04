@@ -208,3 +208,15 @@ MCP サーバーは新規レビューと再開の2操作だけを公開し、Des
 実モデル呼び出しは新規と再開の計2回で、fixture のコミットとファイル内容は試験前後で一致した。
 合格範囲は標準承認付きの MCP 経路に限る。MCP サーバー側での OS レベルの接続先制限と書き込み禁止は未検証。
 Claude Code の通常権限での直接実行と Antigravity の送信・再開は、引き続き [Issue #1](https://github.com/htanaka1234/plugins/issues/1) で追跡する。
+
+## Chrome での Gemini Web 委任
+
+2026年12月4日（JST）、Antigravity CLI が利用できない場合の別経路として Gemini Web への委任を検証した。
+明示許可を受け、Windows の Codex サブエージェントを `gpt-6.2-sol` の `medium` で起動した。
+サブエージェントは Chrome 拡張を通じて公式 Gemini の新しいチャットに、合成 fixture の `interval.cjs` と試験文を1回送った。
+承認外の fixture ファイルは送信用の入力に含まれなかった。
+
+Gemini は `contains(3, 3, 5)` の戻り値 `false` と、仕様上の期待値 `true` を報告し、依頼の識別子を返した。
+親の Codex は fixture を実行して結果を照合し、Gemini の回答をブラウザ経路の実行記録に保存した。
+記録には `gemini-web`、`chrome-extension`、操作役のモデルと推論強度が含まれる。Gemini の正確なモデル ID は未確認。
+今回の合格範囲は Chrome 拡張での新規のテキスト回答の取得。Computer Use 経由の実機試験と Antigravity CLI の送信・再開は別の検証項目となる。

@@ -20,6 +20,7 @@ The default answer is `$pstack:poteto-mode`, which runs most of the others when 
 | Run parallel checks over slices or race isolated workers | [`$pstack:swarm`](../../swarm/SKILL.md) |
 | Have different models review a diff and try to break it | [`$pstack:interrogate`](../../interrogate/SKILL.md) |
 | Delegate directly to Claude Code or Antigravity, or resume a delegated run | [`$pstack:delegate`](../../delegate/SKILL.md) |
+| Ask Gemini in Chrome, including when Antigravity CLI is unavailable | [`$pstack:gemini-browser`](../../gemini-browser/SKILL.md) |
 | Fix a bug test-first when a cheap local test exists | [`$pstack:tdd`](../../tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`$pstack:typescript-best-practices`](../../typescript-best-practices/SKILL.md) |
 | Strip comments before review, using a reviewer that didn't write them | [`$pstack:no-comments`](../../no-comments/SKILL.md) |

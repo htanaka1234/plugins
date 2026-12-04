@@ -70,8 +70,15 @@ test("packaged workflows expose scoped delegation and cross-vendor judging", () 
   const delegate = generated("skills/delegate/SKILL.md");
   assert.match(delegate, /runtime\/pstack\.mjs run/);
   assert.match(delegate, /runtime\/pstack\.mjs resume/);
+  assert.match(delegate, /gemini-browser\/SKILL\.md/);
   assert.match(generated("skills/delegate/agents/openai.yaml"), /allow_implicit_invocation: false/);
-  assert.match(generated("skills/poteto-help/references/skill-catalog.md"), /\$pstack:delegate/);
+  const gemini = generated("skills/gemini-browser/SKILL.md");
+  assert.match(gemini, /gpt-6\.2-sol.*medium/);
+  assert.match(generated("skills/gemini-browser/agents/openai.yaml"), /allow_implicit_invocation: false/);
+  assert.ok(files.has("runtime/gemini-browser.mjs"));
+  const catalog = generated("skills/poteto-help/references/skill-catalog.md");
+  assert.match(catalog, /\$pstack:delegate/);
+  assert.match(catalog, /\$pstack:gemini-browser/);
   const arena = generated("skills/arena/SKILL.md");
   assert.match(arena, /--exclude-provider.*--exclude-vendor/);
   assert.match(arena, /unknown author vendor leaves the strict gate open/);

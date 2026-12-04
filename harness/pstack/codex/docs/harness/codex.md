@@ -66,6 +66,8 @@ Check the recorded base and snapshot identity before combining results. Use neut
 
 To continue an external session, inspect the original result and workspace first. Use `pstack.mjs resume --run <run-dir> --cwd <repo> --task-file <next.md>` with the authorized external access options. The run record identifies the provider and workspace. If a previous failure left task execution uncertain, inspect the retained artifacts before continuing. Use a new task for any provider handoff.
 
+For a new answer or read-only review explicitly delegated to Gemini Web, use `$pstack:gemini-browser`. When `agy` is unavailable, this uses a native Sol medium worker to submit an approved packet in Chrome and return the observed reply. Check permission to share with Gemini Web before preparing the packet. Keep the Gemini Web and CLI receipts separate when comparing results.
+
 ## Continuation
 
 For bounded local work with verifiable serial steps, follow the [resumable-plan commands](../../README.md#run-a-resumable-local-plan). Use a single review or worker sandbox for the plan. Give each step one objective and record the exact evidence required to finish it. Wait for the foreground process and report the run directory, checkpoints, and outstanding work. After an explicit stop, wait for the process tree to stop before declaring the run paused. On pickup, inspect the recorded status before requesting resume. Use `--message-file` to supply new information for the incomplete step and `--timeout-seconds` to renew its run deadline when needed. Use the saved worktree and Codex session, and preserve prior evidence when a process or session cannot be recovered.

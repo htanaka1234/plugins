@@ -165,7 +165,7 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
     ["Not in pstack:", "Bundled tools and host workflows:"],
     [/^If a skill directory next to this one[^\n]+/m, "For an unlisted skill, route by the description in its `SKILL.md`. See [Playbooks and principles](references/workflows.md) for the `principle-*` skills."],
     ["| Run parallel checks over slices, or race workers, as cloud agents", "| Run parallel checks over slices or race isolated workers"],
-    [/^\| Have different models review a diff[^\n]+/m, (line) => `${line}\n| Delegate directly to Claude Code or Antigravity, or resume a delegated run | [\`$delegate\`](../delegate/SKILL.md) |`],
+    [/^\| Have different models review a diff[^\n]+/m, (line) => `${line}\n| Delegate directly to Claude Code or Antigravity, or resume a delegated run | [\`$delegate\`](../delegate/SKILL.md) |\n| Ask Gemini in Chrome, including when Antigravity CLI is unavailable | [\`$gemini-browser\`](../gemini-browser/SKILL.md) |`],
     [/^Without `\/poteto-mode`,[^\n]+/m, "Select `$poteto-mode` before asking to babysit a PR. Its [Playbooks section](../poteto-mode/SKILL.md#playbooks) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR."],
     [/^pstack has no planning skill[^\n]+/m, "For work that spans phases or stacked PRs, ask `$poteto-mode` for a plan using the [Multi-phase plan playbook](../poteto-mode/playbooks/multi-phase-plan.md). That playbook writes the plan. For a design question, use the Prototype playbook or `$architect` to settle it in code."],
     ["Typing `/principle-<name>` still loads one on demand.", "Select `$pstack:principle-<name>` to load one explicitly."],

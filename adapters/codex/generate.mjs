@@ -201,7 +201,7 @@ export function renderCodex(root) {
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
   manifest.homepage = `${GITHUB}/tree/${lock.commit}/pstack`;
-  manifest.description = "Pstack workflows for Codex with optional Claude Code and Antigravity delegation.";
+  manifest.description = "Pstack workflows for Codex with optional Claude Code, Antigravity, and Gemini Web delegation.";
   files.set("plugin.json", { bytes: Buffer.from(JSON_TEXT(manifest)), executable: false });
 
   const skillNames = [...files.keys()].map((path) => path.match(SKILL)?.[1]).filter(Boolean);

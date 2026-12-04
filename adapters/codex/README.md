@@ -196,6 +196,12 @@ Set `--allow-external` for an approved run or batch. For repeated invocations, s
 
 Claude restricts built-in tools and disables unmanaged customizations in headless mode. Antigravity uses a terminal-agent definition, session policy, and an initialization check before dispatch. Both use vendor tool permissions. A review requiring enforced operating-system read-only access uses the Codex read-only runner. Organization-managed policies, vendor-owned logs, and protection against unrecognized credentials remain outside the adapter's verification. When using a custom state directory, use a trusted location outside projects with CLI customizations. Review task files and the scope before authorizing a transfer.
 
+### Gemini Web in Chrome
+
+Invoke `$pstack:gemini-browser` from a Codex chat with native subagent and Chrome control tools when you want a Gemini answer or read-only review. This route is available as an explicitly approved alternative when `agy` is unavailable. The parent prepares a scoped packet with `runtime/gemini-browser.mjs`. A `gpt-6.2-sol` subagent at `medium` reasoning effort submits the packet to a new chat on `gemini.google.com` and returns the finished reply. It uses the Chrome extension or supported Computer Use to operate Chrome.
+
+Provide a brief and an explicit file scope, including `[]` when sharing no source. Authorize Gemini Web specifically before preparation. `external: false` blocks this route. The local helper reserves a single send before handing over the packet and records the answer, destination, and browser control method reported by the worker. If the send is uncertain, inspect the browser session before starting a separate run. These results are advisory and use their own receipt. CLI resume and automatic cross-vendor batch counts apply to the CLI providers below. [Browser delegation skill](skills/gemini-browser/SKILL.md)
+
 ### Provider capabilities
 
 | Capability | Codex | Claude Code | Antigravity |
