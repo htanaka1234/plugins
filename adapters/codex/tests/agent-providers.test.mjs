@@ -99,7 +99,9 @@ if (args.includes('--version')) {
       }
       if (scenario.edit) writeFileSync(join(cwd, scenario.editFile ?? config.tracked), scenario.edit);
       json({ event: 'result', result: { conversation_id: scenario.postMismatch ? alternate : normal,
-        status: 'SUCCESS', response: scenario.response ?? '検証済みの応答', model: scenario.reportedModel ?? model,
+        status: 'SUCCESS', response: scenario.response ?? '検証済みの応答',
+        model: scenario.reportedModel === null ? undefined : scenario.reportedModel ?? model,
+        denied_actions: scenario.deniedActions,
         usage: { input_tokens: 42 } } });
       record({ finished: Date.now() });
       break;
@@ -454,6 +456,20 @@ test('an Antigravity startup auth error is distinguished from truncated JSON aft
   assert.equal(truncated.receipts().filter(({ prompt }) => prompt).length, 1);
 });
 
+test('Antigravity blocks a successful result with denied actions without replay', async (t) => {
+  const { receipts, resume, run } = fixture(t, {
+    scenario: { agy: { deniedActions: [{ tool: 'command' }] } },
+    config: { budget: { maxRetries: 2 } },
+  });
+  const result = assertFailure(await run('agy'), 'permission-denied', true);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.status, 'blocked');
+  assert.equal(result.dispatchPhase, 'sent');
+  assertFailure(await resume(runDirectory(result)), 'session-unavailable');
+  assert.equal(receipts().length, 1);
+  assert.ok(receipts()[0].prompt);
+});
+
 test('Antigravity does not receive a task if its initialization names another workspace', async (t) => {
   const { receipts, run } = fixture(t, { scenario: { agy: { wrongCwd: true } } });
   assertFailure(await run('agy'), 'permission-unsupported', false);
@@ -646,11 +662,28 @@ test('two available CLIs do not satisfy cross-vendor review when both report Ant
   ], { requireDistinctProviders: 2 });
   assert.notEqual(execution.code, 0, execution.stdout);
   assert.ok(execution.result.tasks.every(({ status }) => status === 'complete'));
+  assert.equal(execution.result.tasks[1].actualModel, 'claude-haiku-fixture');
   assert.deepEqual(execution.result.crossVendor, { required: 2, observedProviders: 2, observedVendors: 1, fulfilled: false });
 });
 
+test('an Antigravity initialization model alone cannot satisfy cross-vendor review', async (t) => {
+  const { batch } = fixture(t, { scenario: { agy: { reportedModel: null } } });
+  const execution = await batch('interrogate', [
+    { id: 'first', provider: 'claude', model: 'claude-sonnet-fixture' },
+    { id: 'second', provider: 'agy', model: 'gemini-fixture' },
+  ], { requireDistinctProviders: 2 });
+  const { tasks: [, agy], crossVendor, status } = execution.result;
+  assert.equal(agy.status, 'complete');
+  assert.equal(agy.requestedModel, 'gemini-fixture');
+  assert.equal(agy.actualModel, null);
+  assert.equal(agy.actualVendor, null);
+  assert.notEqual(execution.code, 0, execution.stdout);
+  assert.equal(status, 'blocked');
+  assert.deepEqual(crossVendor, { required: 2, observedProviders: 2, observedVendors: 1, fulfilled: false });
+});
+
 test('an approved review can confirm distinct Anthropic and Google model families', async (t) => {
-  const { batch } = fixture(t);
+  const { batch } = fixture(t, { scenario: { agy: { deniedActions: [] } } });
   const result = assertComplete(await batch('interrogate', [
     { id: 'first', provider: 'claude', model: 'claude-sonnet-fixture' },
     { id: 'second', provider: 'agy', model: 'gemini-fixture' },

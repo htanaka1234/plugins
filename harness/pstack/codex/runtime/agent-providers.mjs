@@ -434,6 +434,8 @@ async function agyTurn(context) {
   let failure;
   if (partial.trim() || !result || !init && result.status === 'SUCCESS') {
     failure = new AgentError('protocol', 'Antigravity returned an incomplete stream.', raw.sent);
+  } else if (Array.isArray(result.denied_actions) && result.denied_actions.length > 0) {
+    failure = new AgentError('permission-denied', 'Antigravity denied at least one tool operation.', raw.sent);
   } else if (result.status !== 'SUCCESS' || typeof result.response !== 'string') {
     const category = categorize(`${raw.stderr}\n${result.error ?? ''}`);
     failure = new AgentError(category, `Antigravity returned a result error (${category}).`, raw.sent);
@@ -441,7 +443,7 @@ async function agyTurn(context) {
   return normalize(raw, result, failure, 'agy', {
     response: !failure && !raw.fault ? result.response : null,
     sessionId: !failure && !raw.fault ? init.conversation_id : null,
-    model: actualModel(result?.model ?? init?.init?.model),
+    model: actualModel(result?.model),
   });
 }
 
