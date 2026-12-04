@@ -1,20 +1,20 @@
 {
   "repository": "https://github.com/cursor/plugins.git",
-  "commit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+  "commit": "eae858f3b0c8f6feb1cc2b37095d13133261fc58",
   "digest": "sha256-path-content-v1",
   "packages": {
     "pstack": {
-      "version": "0.15.50",
+      "version": "0.15.51",
       "license": "MIT",
       "licensePath": "pstack/LICENSE",
       "inputs": {
-        "pstack/plugin.json": "20628bcdb9334ac95978775b8dea4e1c0d735ce2b374486a335397c2d9c2f3b5",
+        "pstack/plugin.json": "e0905c3270e837e6da356cc2f5efae66c4926cb9ba8b9c13094ee2e3446cfcf0",
         "pstack/LICENSE": "99f881dda2ac545f99c7f84273a0a07ef4676fa7fe75720098bfc1e13028b8cc",
-        "pstack/README.md": "433db9064ebe63c4e4828042d963732d22bf8cf884144f953384a8bcb4bda6f5",
+        "pstack/README.md": "afc90975d5da192b8f47d2876a4e0c11cfb02f39e57cb766120d362b51624d03",
         "pstack/assets/logo.png": "b3efeb343153b6f4262ca9a69c925825fe22e5d0980ec64bb4713d40df000ffa",
-        "pstack/skills": "f16e3b54157c23dca9182ea61dba858914638c505a8d6a5a12229d8c5857de46",
+        "pstack/skills": "efd98e83df99898442cb86dd949bebb775f25c83f7d4f12175ac9faf574ecbf6",
         "pstack/agents": "eeea72f036eaa5c69196136905ad8d8737666ef5561f09c7a015f8dbff1b750d",
-        "pstack/docs/guide": "c96035a9202b43aa40eed23620f7ce4e19c734bc91a9bb80899507ec4176afec"
+        "pstack/docs/guide": "ca3b6079a40c05cf8ffd5a0183cbebeff20b909aa50c4f185e76696958174842"
       }
     },
     "cursor-team-kit": {

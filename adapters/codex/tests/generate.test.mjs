@@ -79,6 +79,19 @@ test("packaged workflows expose scoped delegation and cross-vendor judging", () 
   assert.match(generated("docs/harness/codex.md"), /If the task requires OS-enforced read-only, use the Codex CLI review sandbox/);
 });
 
+test("packaged ablation workflows use Codex evidence and preserve upstream evaluation controls", () => {
+  const evaluation = generated("skills/poteto-mode/playbooks/eval.md");
+  assert.match(evaluation, /Skip the judge when deterministic checks decide the outcome/);
+  assert.match(evaluation, /event log and saved evidence/);
+  assert.match(evaluation, /intention-to-treat totals for all assigned runs/);
+  assert.doesNotMatch(evaluation, /agent-transcripts|\.cursor\/projects/);
+
+  const noProse = generated("skills/no-prose/SKILL.md");
+  assert.match(noProse, /event log and saved evidence/);
+  assert.match(noProse, /\]\(\.\.\/poteto-mode\/playbooks\/eval\.md\)/);
+  assert.match(generated("skills/poteto-help/references/recipes.md"), /\$pstack:no-prose/);
+});
+
 test("each concrete skill invocation, explicit-only policy, and router playbook resolves", () => {
   for (const [path, { bytes, original }] of files) {
     if (!path.endsWith(".md")) continue;

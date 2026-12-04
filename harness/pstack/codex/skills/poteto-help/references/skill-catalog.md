@@ -38,6 +38,7 @@ The default answer is `$pstack:poteto-mode`, which runs most of the others when 
 | Turn their own working habits into a personal mode skill | [`$pstack:automate-me`](../../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`$pstack:reflect`](../../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`$pstack:correct`](../../correct/SKILL.md) |
+| Audit agent-facing prose, replace enforceable rules with code and checks, and prune the rest by blinded ablation | [`$pstack:no-prose`](../../no-prose/SKILL.md) |
 | Build a page whose buttons wake a Grok Bot over a webhook | [`$pstack:make-bot-ui`](../../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `$pstack:poteto-help` |
 
@@ -50,6 +51,7 @@ Close calls:
 - `$pstack:interrogate` reviews the diff. `$pstack:blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `$pstack:recall` rebuilds context across recent chats. `$pstack:ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
 - `$pstack:figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
+- `$pstack:correct` starts from recurring agent mistakes and encodes fixes. `$pstack:no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
 
 Bundled tools and host workflows:
 

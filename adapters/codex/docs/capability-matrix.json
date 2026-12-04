@@ -1,5 +1,5 @@
 {
-  "upstreamCommit": "43fc4fd50d73f4f32cca95cf8563a4c7b24b80c9",
+  "upstreamCommit": "eae858f3b0c8f6feb1cc2b37095d13133261fc58",
   "adapterBase": "e087b7734db5cfadfee7937396a35834d5bfb7a2",
   "target": "Native Windows Codex desktop, local adapter working tree based on adapterBase. Paths are repository-relative source paths.",
   "packageRoot": "harness/pstack/codex",
@@ -320,6 +320,7 @@
       "paths": [
         "pstack/skills/architect/SKILL.md",
         "pstack/skills/arena/SKILL.md",
+        "pstack/skills/no-prose/SKILL.md",
         "pstack/skills/show-me-your-work/SKILL.md"
       ]
     },
@@ -465,7 +466,7 @@
       "kind": "playbook",
       "classification": "Conditional",
       "reason": "Blinded evaluation uses independent sessions. Strict cross-vendor judgment depends on eligible providers and approved evidence.",
-      "acceptance": "Record base, treatment, sanitized names, and actual judge provider. Confirm the judge differs from each author in its evidence.",
+      "acceptance": "Record control, treatment, neutral labels, deterministic results, and evidence of adherence. If judgment is needed, verify the judge vendor differs from each author in its evidence.",
       "paths": [
         "pstack/skills/poteto-mode/playbooks/eval.md"
       ]

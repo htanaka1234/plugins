@@ -60,9 +60,12 @@ Use native Codex delegation or follow the [provider routing instructions](../../
   ]],
   [`${POTETO}/playbooks/eval.md`, [
     ["An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.", "For dispatch and polling, use the configured Codex model and an effort it supports."],
-    [/^5\. \*\*Spawn one blinded judge[^\n]+/m, "5. **Run a blinded evaluation.** Use arena Phase C to check the completed candidates' vendors and route to independent judges. Give each judge the same rubric and remove identifying metadata from the evidence. Record any candidates without a verified cross-vendor judgment."],
-    [/^6\. \*\*Verify the chain from transcripts[^\n]+/m,
-    "6. **Verify the chain from evidence.** Read the candidate's event log and saved evidence to see which files it opened and what commands ran against its version. Mark chain-following unverified when the harness did not capture enough information."],
+    [/^5\. \*\*Grade deterministically first[^\n]+/m, "5. **Grade deterministically first.** Skip the judge when deterministic checks decide the outcome. Otherwise, use arena Phase C to route to independent cross-vendor judges. Give each judge the same subjective rubric and neutral evidence labels. Remove identifying metadata and record any candidates without a verified cross-vendor judgment."],
+    [/^6\. \*\*Verify manipulation adherence[^\n]+/m,
+    "6. **Verify adherence and contamination from run evidence.** Use each candidate's event log and saved evidence to check that treatment opened its assigned variant and that control avoided sibling variants, Git history, and other runs. Mark any check unverified when the harness lacks evidence. When runs drop out or diverge from their assignment, report intention-to-treat totals for all assigned runs before any per-protocol results."],
+  ]],
+  ["skills/no-prose/SKILL.md", [
+    [/^4\. Audit every run's raw transcript[^\n]+/m, "4. Audit actual file opens and cross-condition leaks using each run's event log and saved evidence. Check for reads of Git history, sibling branches, and other runs. Mark any check unverified when the harness lacks evidence."],
   ]],
   [`${POTETO}/playbooks/babysit.md`, [
     [/(^### Babysit\n\n)[\s\S]*/m, (_, heading) => heading + `Confirm the PR and declare the scope before polling. Use check for one snapshot, drive for monitoring to a verdict, or threads-only for review triage.
