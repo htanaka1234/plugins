@@ -224,7 +224,7 @@ async function main() {
   } else {
     const request = requestOptions(parseArgs({ args, options: { ...sharedOptions, ...optionsFor('run', 'task-file', 'timeout-seconds') } }).values);
     if (!request.runDirectory || !request.taskFile) throw new Error('resume requires --run <agent-directory> and --task-file <markdown>.');
-    result = await resumeExternal(request, plugin);
+    result = await resumeExternal(request, { plugin, assertSelection: assertJudgeSelection, inspectResult: enforceJudgeResult });
   }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   return exitStatus(result);

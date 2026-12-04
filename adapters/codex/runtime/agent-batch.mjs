@@ -87,6 +87,17 @@ export function enforceJudgeResult(request, result) {
   return result;
 }
 
+function hasDistinctProviderVendors(results, required) {
+  if (required === 0) return true;
+  if (results.length < required) return false;
+  return results.some(({ actualProvider, actualVendor }, index) => {
+    if (!actualProvider || !actualVendor) return false;
+    const remaining = results.slice(index + 1).filter((result) =>
+      result.actualProvider !== actualProvider && result.actualVendor !== actualVendor);
+    return hasDistinctProviderVendors(remaining, required - 1);
+  });
+}
+
 export async function runBatch(options, context) {
   const plan = planAt(realpathSync(options.plan));
   const repo = projectRoot(resolve(options.cwd ?? '.'));
@@ -147,7 +158,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
     const vendorCount = new Set(completed.map(({ actualVendor }) => actualVendor).filter(Boolean)).size;
     const crossVendor = plan.requireDistinctProviders === undefined ? null : {
       required: plan.requireDistinctProviders, observedProviders: providerCount, observedVendors: vendorCount,
-      fulfilled: providerCount >= plan.requireDistinctProviders && vendorCount >= plan.requireDistinctProviders,
+      fulfilled: hasDistinctProviderVendors(completed, plan.requireDistinctProviders),
     };
     const status = !final ? 'running' : controller.signal.aborted ? 'interrupted'
       : completed.length === plan.tasks.length && (crossVendor === null || crossVendor.fulfilled) ? 'complete' : 'blocked';
@@ -181,7 +192,8 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           arenaBrief ??= brief;
           if (arenaBrief !== brief) throw new AgentError('snapshot-mismatch', 'Arena candidates must receive the same task file content.');
         }
-        if (plan.workflow === 'swarm' && request.kind === 'worker' && paths) {
+        if (plan.workflow === 'swarm' && request.kind === 'worker') {
+          if (!paths?.length) throw new AgentError('scope-rejected', 'Swarm workers require a nonempty approved write scope.');
           if (paths.some((file) => swarmPaths.has(file.toLowerCase()))) {
             throw new AgentError('scope-rejected', 'Swarm worker write scopes overlap.');
           }

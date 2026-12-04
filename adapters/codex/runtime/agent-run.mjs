@@ -165,6 +165,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   if (!resume && result.status === 'complete' && sessionIdPattern.test(result.sessionId)) {
     writeState(join(runDirectory, 'session.json'), {
       runId: result.id, repo, worktree, host, selection, kind: request.kind, skill: request.skill,
+      excludeProviders: request.excludeProviders ?? [], excludeVendors: request.excludeVendors ?? [],
       sessionId: result.sessionId, base: result.base, sourceHead: result.sourceHead, baseline,
       workspaceIdentity: workspaceIdentity(worktree),
       snapshot: result.snapshot, scope: result.scope, status: 'ready', latestRunId: result.id,
@@ -200,7 +201,7 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
   });
 }
 
-export async function resumeExternal(request, plugin) {
+export async function resumeExternal(request, { plugin, assertSelection, inspectResult }) {
   const repo = projectRoot(resolve(request.cwd ?? '.'));
   const state = resolveStateDirectory(repo, resolve(request.stateDir ?? stateDirectory()));
   const directory = realpathSync(request.runDirectory);
@@ -222,14 +223,21 @@ export async function resumeExternal(request, plugin) {
       throw new AgentError('session-unavailable', 'The saved session cannot be verified, or an earlier turn may already have executed.');
     }
     const config = readConfig(repo);
-    const selection = session.selection;
-    resolveAgent(config, { ...selection, workflow: selection.workflow ?? undefined });
-    assertExternalAuthorization(repo, request);
+    const { selection, excludeProviders, excludeVendors } = session;
+    if (!(Array.isArray(excludeProviders) && Array.isArray(excludeVendors)) &&
+        (selection.role === 'judge' || excludeProviders !== undefined || excludeVendors !== undefined)) {
+      throw new AgentError('vendor-unverified', 'The saved session does not preserve the judge exclusions.');
+    }
+    const resumedRequest = { ...request, cwd: repo, kind: session.kind, skill: session.skill,
+      stateDir: state, parentRunId: session.runId, excludeProviders, excludeVendors };
+    resolveAgent(config, { ...selection, workflow: selection.workflow ?? undefined, excludeProviders });
+    assertSelection(resumedRequest, selection);
+    assertExternalAuthorization(repo, resumedRequest);
     const budget = executionBudget(config);
-    const result = await runExternal({ ...request, cwd: repo, kind: session.kind, skill: session.skill,
-      stateDir: state, parentRunId: session.runId }, {
+    const result = await runExternal(resumedRequest, {
       repo, selection, plugin, budget, resume: session, callBudget: makeCallBudget(budget.maxCalls),
       deadline: performance.now() + timeoutSeconds(request, budget) * 1000,
+      inspectResult,
       beforeDispatch() { writeState(sessionFile, { ...session, status: 'in-flight' }); },
     });
     if (result.status === 'complete' || !result.mayHaveRun) {

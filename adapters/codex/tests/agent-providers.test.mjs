@@ -567,6 +567,19 @@ test('heterogeneous implementation workers write to disjoint Git worktrees', asy
   assert.equal(git('status', '--porcelain=v1', '-z'), before);
 });
 
+test('Swarm requires an explicit write scope for a native worker alongside an external worker', async (t) => {
+  const { batch, receipts } = fixture(t, { allowed: [tracked] });
+  const { result } = await batch('swarm', [
+    { id: 'native', provider: 'codex', kind: 'worker', scopeFile: undefined },
+    { id: 'external', provider: 'claude', kind: 'worker' },
+  ]);
+  const [native, external] = result.tasks;
+  assert.equal(native.status, 'blocked');
+  assert.equal(native.errorCategory, 'scope-rejected');
+  assert.equal(external.status, 'complete');
+  assert.deepEqual(receipts().map(({ program }) => program), ['claude']);
+});
+
 test('an implementation diff with unauthorized paths is rejected', async (t) => {
   const { git, receipts, run } = fixture(t, { allowed: [tracked], scenario: {
     claude: { edit: 'unexpected proposal\n', editFile: 'unauthorized.txt' },
@@ -646,6 +659,25 @@ test('an approved review can confirm distinct Anthropic and Google model familie
   assert.deepEqual(result.tasks.map(({ actualVendor }) => actualVendor), ['anthropic', 'google']);
 });
 
+test('a strict batch matches each counted vendor to a different CLI provider', async (t) => {
+  const { batch } = fixture(t);
+  const agyTasks = [
+    { id: 'agy-anthropic', provider: 'agy', model: 'claude-fixture' },
+    { id: 'agy-google', provider: 'agy', model: 'gemini-fixture' },
+  ];
+  const blocked = await batch('interrogate', [
+    ...agyTasks, { id: 'codex-unknown', provider: 'codex', model: 'gpt-fixture' },
+  ], { requireDistinctProviders: 2 });
+  assert.ok(blocked.result.tasks.every(({ status }) => status === 'complete'));
+  assert.equal(blocked.result.status, 'blocked');
+  assert.equal(blocked.result.crossVendor.fulfilled, false);
+
+  const matched = assertComplete(await batch('interrogate', [
+    ...agyTasks, { id: 'claude-anthropic', provider: 'claude', model: 'claude-fixture' },
+  ], { requireDistinctProviders: 2 }));
+  assert.equal(matched.crossVendor.fulfilled, true);
+});
+
 test('Arena compares the same scope across all three CLIs and leaves missing vendor evidence open', async (t) => {
   const { batch } = fixture(t);
   const { result } = await batch('arena', [
@@ -675,6 +707,20 @@ test('an excluded model vendor is checked before dispatch and against the actual
   assert.equal(result.actualVendor, 'anthropic');
   assert.equal(receipts().length, 1);
   assert.ok(receipts()[0].prompt);
+});
+
+test('a resumed judge still rejects the originally excluded model vendor', async (t) => {
+  const { resume, run } = fixture(t, {
+    scenario: { agy: { resume: { reportedModel: 'claude-haiku-fixture' } } },
+  });
+  const initial = assertComplete(await run('agy', {
+    options: ['--role', 'judge', '--model', 'gemini-fixture', '--exclude-provider', 'claude', '--exclude-vendor', 'anthropic'],
+  }));
+  assert.equal(initial.actualVendor, 'google');
+
+  const continued = assertFailure(await resume(runDirectory(initial)), 'vendor-unverified', true);
+  assert.equal(continued.status, 'blocked');
+  assert.equal(continued.actualVendor, 'anthropic');
 });
 
 for (const mode of ['interrupt', 'crash']) {
