@@ -62,8 +62,13 @@ if (args.includes('--version')) {
   const scenario = resumed ? credentials.resume ?? credentials : credentials;
   const receipt = { args, cwd, program, pid: process.pid, started: Date.now(), model, effort: option('--effort'),
     resumeId: option(program === 'claude' ? '--resume' : '--conversation') };
-  const path = new URL('./receipt-' + randomUUID() + '.json', import.meta.url);
-  const record = (fields) => writeFileSync(path, JSON.stringify(Object.assign(receipt, fields)));
+  const receiptId = randomUUID();
+  const path = new URL('./receipt-' + receiptId + '.json', import.meta.url);
+  const temporary = new URL('./.receipt-' + receiptId + '.tmp', import.meta.url);
+  function record(fields) {
+    writeFileSync(temporary, JSON.stringify(Object.assign(receipt, fields)));
+    renameSync(temporary, path);
+  }
   record({});
   if (program === 'agy') {
     if (scenario.initFailure) {
