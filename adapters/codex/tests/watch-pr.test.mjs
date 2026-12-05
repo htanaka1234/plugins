@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,6 +48,14 @@ if (first === '--version') {
   assert.ok(existsSync(entry));
   record({ mode: 'run', args: upstreamArgs, entry: realpathSync(entry),
     ghHost: process.env.GH_HOST, ghPromptDisabled: process.env.GH_PROMPT_DISABLED });
+  const gate = process.env.PSTACK_WATCH_FIXTURE_RUN_GATE;
+  if (gate) {
+    for (let attempt = 0; !existsSync(gate); attempt += 1) {
+      if (attempt >= 200) throw new Error('run gate was not released');
+      await delay(25);
+    }
+    assert.ok(existsSync(entry));
+  }
   if (process.env.PSTACK_WATCH_FIXTURE_GH) {
     const { run } = await import(pathToFileURL(process.env.PSTACK_WATCH_FIXTURE_GH_RUNNER));
     process.exitCode = await run(dirname(entry));
@@ -260,6 +268,37 @@ test('watch-pr concurrent setups publish one installation and expose no partial 
   assert.ok(results.some(({ ok }) => ok), results.map(({ error }) => error?.message).join('\n'));
   await run(['--status-only']);
   assert.deepEqual(calls().map(({ mode }) => mode), ['install', 'run']);
+});
+
+test('watch-pr setup prunes retired caches and quarantines while preserving an active watcher', async (t) => {
+  const { bundle, state, directory, setup, run, calls } = fixture(t);
+  await setup();
+  const start = join(directory, 'continue watch');
+  const active = run(['--status-only'], { PSTACK_WATCH_FIXTURE_RUN_GATE: start });
+  // Observe the first run before changing the package to derive a new cache key.
+  let previous;
+  try {
+    for (let attempt = 0; calls().length < 2 && attempt < 120; ++attempt) await delay(25);
+    previous = dirname(calls().find(({ mode }) => mode === 'run').entry);
+    const quarantine = `${previous}.invalid-12345678-1234-1234-1234-123456789abc`;
+    mkdirSync(quarantine);
+    const legacy = join(state, 'a'.repeat(64));
+    mkdirSync(legacy);
+    writeFileSync(join(legacy, '.ready'), basename(legacy));
+    appendFileSync(join(bundle, 'runtime', 'watch-pr-entry.mjs'), '\n');
+
+    await setup();
+    assert.ok(existsSync(previous));
+    assert.ok(existsSync(legacy));
+    assert.ok(!existsSync(quarantine));
+  } finally {
+    writeFileSync(start, 'continue');
+    await active;
+  }
+
+  await setup();
+  assert.ok(!existsSync(previous));
+  await run(['--status-only']);
 });
 
 test('watch-pr retries checks that span a changed head or base and refreshes its snapshot', async (t) => {

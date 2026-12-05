@@ -15,7 +15,7 @@ Answer the user's question about pstack, hand them a prompt they can send, and l
 
 A message that asks for work, such as "use pstack to fix this bug", is not a help question. Read [`poteto-mode`](../poteto-mode/SKILL.md), do the work under it.
 
-This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. To cite a bundled source, append its path relative to the Codex package root to `https://github.com/htanaka1234/plugins/blob/main/harness/pstack/codex/`. For an external source, reuse its existing URL.
+This file maps questions to the skills and guide pages that hold the answers. Those files own the details. Read the file you route to before you quote it, and trust it when it disagrees with this map. Cite a bundled source by its path relative to the Codex package root. For unchanged pstack sources, append the original path relative to `pstack/` to `https://github.com/cursor/plugins/blob/eae858f3b0c8f6feb1cc2b37095d13133261fc58/pstack/`. For an external source, reuse its existing URL.
 
 ## Find out what they need
 

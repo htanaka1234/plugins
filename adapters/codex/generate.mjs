@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { file, relativePath, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
+import { cursorTerms } from "../../scripts/lib/pstack-harness-terms.mjs";
 import { checkCodexWorkflowSources, codexWorkflow } from "./workflow-overrides.mjs";
 
 const ADAPTER = "adapters/codex";
@@ -20,6 +21,9 @@ const skillReferences = new Map([
   ["skills/poteto-help/SKILL.md", [
     ["Pick a skill", "Playbooks and principles", "skill-catalog.md", "Read the [skill catalog](references/skill-catalog.md) to route a request to the right skill."],
     ["Playbooks and principles", "Reply", "workflows.md", "Read [Playbooks, principles, and troubleshooting](references/workflows.md) for task routing, run problems, or customizing pstack."],
+  ]],
+  ["skills/poteto-mode/SKILL.md", [
+    ["Principles", "Autonomy", "principles.md", "Read the [principles](references/principles.md) to select the leaf skills that apply to your task."],
   ]],
   ["skills/statechart/SKILL.md", [
     ["TLA+ workflow", "Lean 4 workflow", "tla-workflow.md", "Read the [TLA+ workflow](references/tla-workflow.md) before writing the spec, drawing the chart, or interpreting the TLC report."],
@@ -197,6 +201,7 @@ export function renderCodex(root) {
   };
   for (const [name, source] of Object.entries(dependencies(root).bundledSkills)) copies[source] = `skills/${name}`;
   for (const [source, output] of Object.entries(copies)) addCopy(root, files, destinations, source, output);
+  files.delete("skills/poteto-mode/scripts/worktree-audit.sh");
   checkCodexWorkflowSources(files);
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
@@ -207,11 +212,21 @@ export function renderCodex(root) {
   const skillNames = [...files.keys()].map((path) => path.match(SKILL)?.[1]).filter(Boolean);
   const command = new RegExp(`(?<![\\w./-])(?:/|\\$)(${skillNames.join("|")})(?![\\w/-]|\\.[\\w./-])`, "g");
   const upstreamLink = /https:\/\/github\.com\/cursor\/plugins\/(blob|tree)\/main\//g;
+  const guide = files.get(GUIDE).bytes.toString("utf8");
   for (const [path, entry] of files) {
     if (!path.endsWith(".md") || !entry.original) continue;
     const adapterSource = entry.original.startsWith(`${ADAPTER}/`);
     if (adapterSource && !entry.original.startsWith(`${ADAPTER}/skills/`)) continue;
-    const source = fixLinks(root, entry.original, path, entry.bytes.toString("utf8"), destinations, lock.commit);
+    const raw = entry.bytes.toString("utf8");
+    if (path.startsWith("skills/")) {
+      for (const { key, pinnedModel } of cursorTerms(raw)) {
+        if (adapterSource && pinnedModel) {
+          throw new Error(`Use a configured model in ${entry.original}. Found a pinned ${key} model ID.`);
+        }
+        if (!guide.includes(key)) throw new Error(`Codex adapter has no row for ${key}, used by ${entry.original}`);
+      }
+    }
+    const source = fixLinks(root, entry.original, path, raw, destinations, lock.commit);
     let text = codexWorkflow(path, replaceMetadata(path, source, files))
       .replace(command, (_, name) => `$${manifest.name}:${name}`)
       .replaceAll(".cursor/skills/", ".agents/skills/")

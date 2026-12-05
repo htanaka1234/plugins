@@ -6,7 +6,10 @@ import { parseArgs } from 'node:util';
 import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
   readPromptInstructions, startupDiagnostic, verifyCodexSession } from './codex-session.mjs';
 import { runCommand, stateDirectory } from './common.mjs';
-import { addReviewWorktree, addWorktree, commitAt, git, gitEnvironment, listWorktrees, prepareStateDirectory, worktreeStatus } from './worktree.mjs';
+import { addWorktree, commitAt, git, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, removeRunWorktree,
+  snapshotReview, worktreeStatus } from './worktree.mjs';
+import { cleanupWorktrees } from './worktree-cleanup.mjs';
+import { withRunLock, writeState } from './continuation-state.mjs';
 import { AgentError, assertOrchestrator } from './agent-config.mjs';
 import { assertJudgeSelection, enforceJudgeResult, runBatch } from './agent-batch.mjs';
 import { dispatchRun, exitStatus, resumeExternal, runMetadata } from './agent-run.mjs';
@@ -19,6 +22,7 @@ const usage = `Usage:
   node pstack.mjs batch --plan <json> [--resume-batch <batch-directory>] [--cwd <path>] [--state-dir <path>]
   node pstack.mjs resume --run <agent-directory> --task-file <markdown> [--cwd <path>] [--state-dir <path>] [--allow-external --external-access scoped]
   node pstack.mjs worktrees [--cwd <path>]
+  node pstack.mjs cleanup [--cwd <path>] [--state-dir <path>] [--older-than <days>] [--dry-run]
 
 Run options:
   --cwd <path>             Target Git checkout (default: current directory)
@@ -31,6 +35,7 @@ Run options:
   --effort <level>         Reasoning effort for an explicit model
   --timeout-seconds <n>    Maximum worker time within the configured budget
   --allow-network         Allow shell network access in a Codex worker (default: off)
+  --keep-worktree         Retain the linked worktree of a native Codex review
   --allow-external        Authorize sending the task and approved context to external CLI vendors
   --external-access scoped  Acknowledge vendor tool-level isolation
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
@@ -46,12 +51,12 @@ const sharedOptions = {
 };
 const runOptions = { ...sharedOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
   'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file'),
-  'allow-network': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
+  'allow-network': { type: 'boolean' }, 'keep-worktree': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
   'exclude-vendor': { type: 'string', multiple: true } };
 
 function requestOptions(values) {
   const names = { 'task-file': 'taskFile', 'state-dir': 'stateDir', 'scope-file': 'scopeFile',
-    'allow-network': 'allowNetwork', 'allow-external': 'allowExternal', 'external-access': 'externalAccess',
+    'allow-network': 'allowNetwork', 'keep-worktree': 'keepWorktree', 'allow-external': 'allowExternal', 'external-access': 'externalAccess',
     'timeout-seconds': 'timeoutSeconds', 'exclude-provider': 'excludeProviders', 'exclude-vendor': 'excludeVendors',
     run: 'runDirectory', 'resume-batch': 'resumeBatch' };
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [names[key] ?? key, value]));
@@ -95,10 +100,9 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     if (scope) {
       result.scope = scope.entries.map(({ path }) => path);
       result.snapshot = { id: scope.id };
-    } else if (kind === 'review') {
-      result.snapshot = addReviewWorktree(repo, result.worktree, sourceHead, runDirectory);
     } else {
-      addWorktree(repo, result.worktree, base, join(runDirectory, 'disabled-hooks'));
+      addWorktree(repo, result.worktree, kind === 'review' ? sourceHead : base, join(runDirectory, 'disabled-hooks'));
+      if (kind === 'review') result.snapshot = snapshotReview(repo, result.worktree, sourceHead, runDirectory);
     }
     const prompt = scope
       ? scopedPrompt({ task, scope, kind, role: selection.role, instructions, native: true })
@@ -113,6 +117,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     if (abortSignal?.aborted) throw new AgentError('interrupted', 'The owning batch was interrupted.');
     const timeoutMs = deadline - performance.now();
     if (timeoutMs <= 0) throw new AgentError('timeout', 'The agent deadline expired before dispatch.');
+    writeState(result.artifacts.result, { ...result, status: 'running' });
     result.mayHaveRun = true;
     result.process = await executeCodexTurn({ context, prompt, artifacts: result.artifacts, timeoutMs, abortSignal });
     result.exitCode = result.process.code;
@@ -188,8 +193,23 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
   }
   enforceJudgeResult(request, result);
   result.finishedAt = new Date().toISOString();
-  const json = `${JSON.stringify(result, null, 2)}\n`;
-  writeFileSync(result.artifacts.result, json, { mode: 0o600 });
+  if (kind === 'review' && !scope) {
+    await withRunLock(runDirectory, () => {
+      result.worktreeCleanup = request.keepWorktree ? { status: 'kept' } : { status: 'retained' };
+      writeState(result.artifacts.result, result);
+      if (request.keepWorktree) return;
+      try {
+        if (result.process?.stopError) throw new Error(result.process.stopError);
+        removeRunWorktree(repo, result.worktree, sourceHead);
+        result.worktreeCleanup = { status: 'removed' };
+      } catch (error) {
+        result.worktreeCleanup.reason = error.message;
+      }
+      writeState(result.artifacts.result, result);
+    });
+  } else {
+    writeState(result.artifacts.result, result);
+  }
   return result;
 }
 
@@ -202,6 +222,16 @@ async function main() {
   if (command === 'worktrees') {
     const { values } = parseArgs({ args, options: { cwd: { type: 'string' } } });
     console.log(JSON.stringify(listWorktrees(resolve(values.cwd || '.')), null, 2));
+    return 0;
+  }
+  if (command === 'cleanup') {
+    assertOrchestrator();
+    const { values } = parseArgs({ args, options: { ...optionsFor('cwd', 'state-dir', 'older-than'),
+      'dry-run': { type: 'boolean' } } });
+    const result = await cleanupWorktrees(projectRoot(resolve(values.cwd ?? '.')), {
+      stateDir: values['state-dir'], olderThan: values['older-than'], dryRun: values['dry-run'],
+    });
+    console.log(JSON.stringify(result, null, 2));
     return 0;
   }
   if (!['run', 'batch', 'resume'].includes(command)) {

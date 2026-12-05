@@ -5,7 +5,7 @@
 ## インストールと識別
 
 1. 開発 checkout の `git rev-parse HEAD` と `git status --short` を記録する。未コミットの修正を試す場合は、以下の全ファイル digest も試験対象の識別子にする。
-2. `node scripts/generate-pstack-harness-trees.mjs --check` を実行する。ローカル Marketplace は checkout ルートを登録する。既存の登録先は `codex plugin marketplace list --json` で確認できる。
+2. `node scripts/generate-pstack-codex.mjs --check` を実行する。ローカル Marketplace は checkout ルートを登録する。既存の登録先は `codex plugin marketplace list --json` で確認できる。
 3. `codex plugin add pstack@pstack-codex --json` の `installedPath` を控え、`node adapters/codex/tests/desktop-fixture.mjs compare harness/pstack/codex "<installedPath>"` を実行する。終了0、両 digest 一致、差分0件を確認する。
 4. Desktop の「設定 → プラグイン」で pstack の提供元とスイッチを確認する。「マーケットプレイス」に **pstack for Codex** と対象の marketplace.json が表示されることを確認する。新規チャットで `$pstack:poteto-mode` を入力し、Pstack 提供の候補をクリックする。
 5. 試験用の無効化／再有効化は既存の被験ターンが終わってから行う。各状態で新規チャットを開き、候補が消える／再表示されるかを確認する。削除試験の対象は pstack のみとし、再インストール後に手順3を繰り返す。機密情報や他のチャットが映るスクリーンショットは共有ログに入れない。
@@ -41,7 +41,7 @@ node adapters/codex/tests/desktop-fixture.mjs verify "dist/受入 fixture"
 
 | 検証水準 | 実行方法 |
 | --- | --- |
-| 生成差分・依存参照 | `node scripts/generate-pstack-harness-trees.mjs --check`、`node --test adapters/codex/tests/capability-matrix.test.mjs adapters/codex/tests/generate.test.mjs` |
+| 生成差分・依存参照 | `node scripts/generate-pstack-codex.mjs --check`、`node --test adapters/codex/tests/capability-matrix.test.mjs adapters/codex/tests/generate.test.mjs` |
 | ランタイムと異常系 | `node --test "adapters/codex/tests/*.test.mjs"`。割込、子孫停止、再開、期限、未検証の結果、未追跡ファイルも対象。 |
 | Marketplace と実 CLI、模擬モデル | `node --test adapters/codex/tests/plugin-lifecycle.mjs adapters/codex/tests/codex-cli-smoke.mjs` |
 | 公式 App Server、模擬モデル | `node --test adapters/codex/tests/app-server-plugin.mjs`。実 CLI、隔離ホーム、ローカル応答サーバーを使用。 |

@@ -21,11 +21,12 @@ test("generated poteto-help preserves the activation key and single front matter
   assert.equal([...help.matchAll(/^# Poteto help$/gm)].length, 1);
 });
 
-test("generated poteto-help cites bundled sources in the fork's Codex package", () => {
+test("generated poteto-help cites the installed source or pins the upstream revision", () => {
   const help = generated("skills/poteto-help/SKILL.md");
-  assert.ok(help.includes("https://github.com/htanaka1234/plugins/blob/main/harness/pstack/codex/"));
+  const { commit } = JSON.parse(generated("upstream.lock.json"));
+  assert.ok(help.includes(`https://github.com/cursor/plugins/blob/${commit}/pstack/`));
   assert.match(help, /path relative to the Codex package root/);
-  assert.doesNotMatch(help, /github\.com\/cursor\/plugins\/blob\/[^/]+\/pstack\//);
+  assert.doesNotMatch(help, /github\.com\/[^/]+\/plugins\/blob\/main\//);
 });
 
 test("an override reports a missing or ambiguous match even when earlier rules still match", () => {
@@ -51,6 +52,7 @@ test("generated workflow instructions name the Codex skills, settings, and conti
   const mode = generated("skills/poteto-mode/SKILL.md");
   for (const name of ["deslop", "control-ui", "control-cli"]) assert.ok(mode.includes("`$pstack:" + name + "`"));
   assert.ok(!mode.includes("cursor-team-kit"));
+  assert.ok(!files.has("skills/poteto-mode/scripts/worktree-audit.sh"));
 
   for (const name of ["recipes", "prompting"]) {
     const reference = generated(`skills/poteto-help/references/${name}.md`);
@@ -73,7 +75,9 @@ test("packaged workflows expose scoped delegation and cross-vendor judging", () 
   assert.match(delegate, /gemini-browser\/SKILL\.md/);
   assert.match(generated("skills/delegate/agents/openai.yaml"), /allow_implicit_invocation: false/);
   const gemini = generated("skills/gemini-browser/SKILL.md");
-  assert.match(gemini, /gpt-6\.2-sol.*medium/);
+  assert.match(gemini, /controller\.model/);
+  assert.match(gemini, /controller\.reasoningEffort/);
+  assert.doesNotMatch(gemini, /gpt-\d/);
   assert.match(generated("skills/gemini-browser/agents/openai.yaml"), /allow_implicit_invocation: false/);
   assert.ok(files.has("runtime/gemini-browser.mjs"));
   const catalog = generated("skills/poteto-help/references/skill-catalog.md");
@@ -129,6 +133,9 @@ test("generated plugin skills fit the prompt budget and route longer workflows t
   assert.match(mode, /## Playbooks\n\n[\s\S]*routes to the \*\*figure-it-out\*\* skill\./);
   assert.match(mode, /Worktree cleanup, Opening a PR\.\n$/);
   assert.match(mode, /If these instructions were clipped, read the entire file at `<pstack>\/skills\/poteto-mode\/SKILL\.md`/);
+  assert.match(mode, /\]\(references\/principles\.md\)/);
+  assert.doesNotMatch(mode, /\*\*Foundational Thinking\.\*\*/);
+  assert.match(generated("skills/poteto-mode/references/principles.md"), /\*\*Foundational Thinking\.\*\*/);
 
   const help = generated("skills/poteto-help/SKILL.md");
   assert.match(help, /\]\(references\/skill-catalog\.md\)/);
@@ -156,7 +163,7 @@ test("Codex rewrites skill invocations at a sentence period", () => {
   assert.match(generated("skills/poteto-mode/playbooks/authoring-a-skill.md"), /Use `\$skill-creator` when available/);
 });
 
-test("generation rejects oversized multibyte skill instructions", (t) => {
+test("generation rejects oversized multibyte skill instructions and pinned models in adapter skills", (t) => {
   const temp = realpathSync(tmpdir());
   const prefix = "pstack-skill-budget-test-";
   const fixture = mkdtempSync(join(temp, prefix));
@@ -174,11 +181,19 @@ test("generation rejects oversized multibyte skill instructions", (t) => {
   const needle = "const notes = new Map([";
   const pad = JSON.stringify("é".repeat(4_001));
   writeFileSync(overrides, source.replace(needle, `${needle}\n  ["skills/why/SKILL.md", ${pad}],`));
-  const generate = spawnSync(process.execPath, ["scripts/generate-pstack-harness-trees.mjs"], {
+  const generate = () => spawnSync(process.execPath, ["scripts/generate-pstack-codex.mjs"], {
     cwd: fixture, encoding: "utf8",
   });
-  assert.equal(generate.status, 1, generate.stderr + generate.stdout);
-  assert.match(generate.stderr, /Codex SKILL\.md files exceed the 8000-byte limit:\s*skills\/why\/SKILL\.md \(\d+ bytes\)/);
+  const oversized = generate();
+  assert.equal(oversized.status, 1, oversized.stderr + oversized.stdout);
+  assert.match(oversized.stderr, /Codex SKILL\.md files exceed the 8000-byte limit:\s*skills\/why\/SKILL\.md \(\d+ bytes\)/);
+
+  writeFileSync(overrides, source);
+  const skill = join(fixture, "adapters", "codex", "skills", "gemini-browser", "SKILL.md");
+  writeFileSync(skill, readFileSync(skill, "utf8") + "\nForce the model `gpt-6.2-sol`.\n");
+  const pinned = generate();
+  assert.equal(pinned.status, 1, pinned.stderr + pinned.stdout);
+  assert.match(pinned.stderr, /Use a configured model in adapters\/codex\/skills\/gemini-browser\/SKILL\.md\. Found a pinned gpt- model ID/);
 });
 
 test("the adapter guide uses the same valid README targets in source and package", () => {
@@ -194,7 +209,7 @@ test("the adapter guide uses the same valid README targets in source and package
   }
 });
 
-test("the harness refuses to regenerate with unmanaged root entries and preserves them", (t) => {
+test("Claude Code generation is independent of the Codex upstream lock", (t) => {
   const temp = realpathSync(tmpdir());
   const prefix = "pstack-generator-test-";
   const fixture = mkdtempSync(join(temp, prefix));
@@ -207,20 +222,33 @@ test("the harness refuses to regenerate with unmanaged root entries and preserve
   for (const source of ["adapters", "cursor-team-kit", "pstack", "scripts"]) {
     copyFixtureTree(join(root, source), join(fixture, source));
   }
-  const generate = (...args) => spawnSync(process.execPath, ["scripts/generate-pstack-harness-trees.mjs", ...args], {
+  const generate = (script, ...args) => spawnSync(process.execPath, [`scripts/generate-pstack-${script}.mjs`, ...args], {
     cwd: fixture, encoding: "utf8",
   });
-  const first = generate();
+  const first = generate("codex");
   assert.equal(first.status, 0, first.stderr);
   const harness = join(fixture, "harness", "pstack");
+  const codexReadme = readFileSync(join(harness, "codex", "upstream-readme.md"), "utf8");
+  const upstreamReadme = join(fixture, "pstack", "README.md");
+  writeFileSync(upstreamReadme, readFileSync(upstreamReadme, "utf8") + "\nIndependent change.\n");
+  const locked = generate("codex", "--check");
+  assert.equal(locked.status, 1);
+  assert.match(locked.stderr, /Codex upstream inputs differ/);
+  const claude = generate("harness-trees");
+  assert.equal(claude.status, 0, claude.stderr);
+  const checkClaude = generate("harness-trees", "--check");
+  assert.equal(checkClaude.status, 0, checkClaude.stderr);
+  assert.match(readFileSync(join(harness, "claude-code", "README.md"), "utf8"), /Independent change\./);
+  assert.equal(readFileSync(join(harness, "codex", "upstream-readme.md"), "utf8"), codexReadme);
+
   mkdirSync(join(harness, "unmanaged"));
   writeFileSync(join(harness, "unmanaged", "keep.txt"), "nested user data");
   writeFileSync(join(harness, "keep.txt"), "user data");
-  const check = generate("--check");
+  const check = generate("harness-trees", "--check");
   assert.equal(check.status, 1, check.stderr);
   assert.match(check.stdout, /Unexpected file or directory: harness\/pstack\/keep\.txt/);
   assert.match(check.stdout, /Unexpected file or directory: harness\/pstack\/unmanaged/);
-  const regenerate = generate();
+  const regenerate = generate("harness-trees");
   assert.equal(regenerate.status, 1, regenerate.stderr);
   assert.match(regenerate.stdout, /Unexpected file or directory: harness\/pstack\/keep\.txt/);
   assert.match(regenerate.stdout, /Unexpected file or directory: harness\/pstack\/unmanaged/);

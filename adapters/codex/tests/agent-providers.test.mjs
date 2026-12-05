@@ -333,17 +333,83 @@ test('a scope containing a credential file is rejected before launch', async (t)
   const { receipts, run } = fixture(t, { allowed: [tracked, '.env'] });
   const execution = await run('claude');
   assertFailure(execution, 'scope-rejected', false);
+  assert.match(execution.result.error, /"\.env".*credential path/);
   assert.deepEqual(receipts(), []);
   assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
 });
 
 test('a credential in quoted JSON is rejected even in an otherwise approved source file', async (t) => {
   const { receipts, repo, run } = fixture(t);
-  writeFileSync(join(repo, untracked), JSON.stringify({ refresh_token: privateValue }));
+  writeFileSync(join(repo, untracked), JSON.stringify({ refresh_token: privateValue }, null, 2));
   const execution = await run('claude');
   assertFailure(execution, 'scope-rejected', false);
+  assert.ok(execution.result.error.includes(`${untracked}:2`));
+  assert.match(execution.result.error, /credential-assignment/);
   assert.deepEqual(receipts(), []);
   assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
+});
+
+const credentialReferences = [
+  'const secret = process.env.SESSION_SECRET;',
+  'apiKey: config.apiKeyValue,',
+  'accessToken = response.data.token;',
+].join('\n');
+
+test('a scoped review can share credential references in source and task text', async (t) => {
+  const { receipts, repo, run } = fixture(t);
+  writeFileSync(join(repo, untracked), credentialReferences);
+  assertComplete(await run('claude', { brief: credentialReferences }));
+  const [{ prompt }] = receipts();
+  assert.ok(prompt.includes(credentialReferences));
+  assert.ok(prompt.includes(JSON.stringify(credentialReferences)));
+});
+
+test('scoped reviews can share source paths with dots, parentheses and instruction filenames', async (t) => {
+  const paths = ['.github/workflows/ci.yml', 'app/(auth)/login/page.tsx', 'src/secrets.ts',
+    'src/credentials-form.tsx', 'src/AGENTS.md', 'AGENTS.md'];
+  const { receipts, repo, run } = fixture(t, { allowed: paths });
+  for (const path of paths) {
+    const file = join(repo, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `Review evidence from ${path}\n`);
+  }
+  assertComplete(await run('claude'));
+  const [{ prompt }] = receipts();
+  for (const path of paths) assert.ok(prompt.includes(`Review evidence from ${path}`));
+});
+
+test('worker sources cannot install project instructions into the isolated workspace', async (t) => {
+  const { receipts, run } = fixture(t, { allowed: ['src/AGENTS.md'] });
+  const execution = await run('claude', { kind: 'worker' });
+  assertFailure(execution, 'scope-rejected', false);
+  assert.match(execution.result.error, /"src\/AGENTS\.md".*worker control path/);
+  assert.deepEqual(receipts(), []);
+});
+
+test('an unquoted high-entropy credential is rejected before dispatch with task location', async (t) => {
+  const { receipts, run } = fixture(t);
+  const token = '8bF3S6mX4ngEtsK2dcY7vJxU';
+  const execution = await run('claude', { brief: `Example\npassword = ${token}\n` });
+  assertFailure(execution, 'scope-rejected', false);
+  assert.match(execution.result.error, /依頼\.txt:2.*credential-assignment/);
+  assert.ok(!execution.stdout.includes(token));
+  assert.deepEqual(receipts(), []);
+});
+
+test('scoped worker changes can export references while credentials leave a file and line diagnostic', async (t) => {
+  const safe = fixture(t, { scenario: { claude: { edit: credentialReferences } } });
+  const completed = assertComplete(await safe.run('claude', { kind: 'worker' }));
+  assert.deepEqual(completed.changedFiles, [tracked]);
+  assert.match(readFileSync(completed.artifacts.diff, 'utf8'), /\+const secret = process\.env\.SESSION_SECRET;/);
+
+  const unsafe = fixture(t, { scenario: { claude: { edit: `// fixture\nconst secret = "${privateValue}";\n` } } });
+  const execution = await unsafe.run('claude', { kind: 'worker' });
+  assertFailure(execution, 'scope-rejected', true);
+  assert.ok(execution.result.error.includes(`${tracked}:2`));
+  assert.match(execution.result.error, /credential-assignment/);
+  assert.equal(execution.result.artifacts.diff, null);
+  assert.ok(!execution.stdout.includes(privateValue));
+  assert.equal(unsafe.receipts().length, 1);
 });
 
 test('a scope path escaping the repository is rejected before launch', async (t) => {

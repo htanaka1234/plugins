@@ -51,7 +51,7 @@ if (args.includes('--help')) {
   }
   event({ type: 'thread.started', thread_id: id });
   event({ type: 'turn.started' });
-  if (!resumed) appendFileSync('effects.txt', step + '\n');
+  if (!resumed && mode !== 'cleanup') appendFileSync('effects.txt', step + '\n');
   if (!resumed && mode === 'reused-pid' && step === 'second') process.exit(7);
   if (!resumed && (mode === 'pause' && step === 'second' || mode === 'timeout' && step === 'first')) {
     writeFileSync(join(data, 'waiting'), 'ready');
@@ -62,7 +62,7 @@ if (args.includes('--help')) {
     while (!existsSync(join(data, 'release'))) await wait(25);
   }
   const knownInput = '\u78ba\u8a8d\u6e08\u307f\u306e\u8ffd\u52a0\u60c5\u5831';
-  const blocked = mode === 'blocked' && step === 'second' && !prompt.includes(knownInput);
+  const blocked = ['blocked', 'cleanup'].includes(mode) && step === 'second' && !prompt.includes(knownInput);
   const report = {status:blocked ? 'blocked' : 'complete', summary:blocked ? 'Need the confirmed input' : 'Step ' + step,
     verification:[{command:'test fixture',outcome:'passed',output:step}],findings:[]};
   event({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(report) } });
@@ -162,6 +162,26 @@ function fixture(t, mode) {
     waitPoint: () => until(() => existsSync(join(directory, 'waiting')), 'in-flight step'),
   };
 }
+
+test('cleanup keeps a clean incomplete continuation and removes it after completion', async (t) => {
+  const f = fixture(t, 'cleanup');
+  const cleanup = () => JSON.parse(execFileSync(process.execPath, [join(plugin, 'runtime', 'pstack.mjs'),
+    'cleanup', '--cwd', f.repo, '--state-dir', f.store], { encoding: 'utf8' }));
+  const blocked = await f.start().done;
+  assert.equal(blocked.state.status, 'blocked');
+  const { worktree } = blocked.state;
+  assert.equal(cleanup().worktrees.find((entry) => entry.worktree === worktree).status, 'retained');
+  assert.ok(existsSync(worktree));
+
+  const run = f.runs();
+  const message = join(f.directory, 'confirmed.md');
+  writeFileSync(message, '確認済みの追加情報');
+  const completed = await f.resume(run, '--message-file', message);
+  assert.equal(completed.state.status, 'complete');
+  assert.equal(cleanup().worktrees.find((entry) => entry.worktree === worktree).status, 'removed');
+  assert.equal(existsSync(worktree), false);
+  assert.equal((await f.status(run)).state.status, 'complete');
+});
 
 test('a review can resume after a rejected initial snapshot is fixed', async (t) => {
   const f = fixture(t, 'normal');

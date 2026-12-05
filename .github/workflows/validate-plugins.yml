@@ -32,7 +32,7 @@ jobs:
       - name: Validate plugin definitions
         run: node scripts/validate-plugins.mjs
 
-      - name: Check generated pstack harness trees
+      - name: Check generated Claude Code harness
         run: node scripts/generate-pstack-harness-trees.mjs --check
 
       - name: Test pstack skill scripts
@@ -51,8 +51,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check generated harness trees
-        run: node scripts/generate-pstack-harness-trees.mjs --check
+      - name: Check generated Codex harness
+        run: node scripts/generate-pstack-codex.mjs --check
 
       - name: Test the Codex adapter
         env:

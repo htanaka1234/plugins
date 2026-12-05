@@ -1,8 +1,10 @@
 import { realpathSync } from 'node:fs';
-import { isAbsolute, relative } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { readState } from './continuation-state.mjs';
 
 export const providerIds = ['codex', 'claude', 'agy'];
 export const agentRoles = ['planner', 'architect', 'implementer', 'debugger', 'reviewer', 'adversary', 'judge', 'verifier'];
+export const browserRelayRole = 'browser-relay';
 const selector = /^[a-z0-9][a-z0-9-]*$/;
 const modelId = /^[\w][\w ./:+-]{0,127}$/;
 const effortId = /^[\w][\w-]{0,31}$/;
@@ -51,8 +53,8 @@ export function validateAgentConfig(config) {
     selection(value, `providers.${id}`, ['enabled']);
     if (typeof value.enabled !== 'boolean') throw new Error(`providers.${id}.enabled must be a boolean.`);
   }
-  for (const [id, value] of Object.entries(object(roles, 'roles', agentRoles))) {
-    selection(value, `roles.${id}`, ['provider']);
+  for (const [id, value] of Object.entries(object(roles, 'roles', [...agentRoles, browserRelayRole]))) {
+    selection(value, `roles.${id}`, id === browserRelayRole ? [] : ['provider']);
   }
   for (const [id, value] of Object.entries(object(workflows, 'workflows'))) {
     identifier(id, 'workflow', (value) => selector.test(value));
@@ -122,7 +124,24 @@ export function assertExternalAuthorization(repo, request) {
 }
 
 export function assertOrchestrator() {
-  if (process.env.PSTACK_DELEGATION_DEPTH) {
+  if (process.env.PSTACK_DELEGATION_DEPTH || inActiveWorktree()) {
     throw new AgentError('delegation-depth', 'Terminal workers cannot start another Pstack agent run.');
   }
+}
+
+function inActiveWorktree() {
+  for (let path = realpathSync('.'); path !== dirname(path); path = dirname(path)) {
+    if (basename(path) !== 'worktree') continue;
+    const directory = dirname(path);
+    const id = basename(directory);
+    if (!/^(?:review|worker|continuation)-[a-z0-9]+$/i.test(id)) continue;
+    try {
+      const run = readState(join(directory, id.startsWith('continuation-') ? 'run.json' : 'result.json'));
+      if (run?.status === 'running' && run.id === id && typeof run.worktree === 'string'
+          && relative(path, run.worktree) === '') return true;
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    }
+  }
+  return false;
 }

@@ -31,7 +31,7 @@ Cursor Pstack 由来の Skill と Playbook は既存の生成元とライセン�
 - 仕様と受入記録は `README.md`、`examples/multi-provider.md`、`docs/capability-matrix.json`、`docs/agent-provider-references.md`、`docs/desktop-acceptance-test.md`、`docs/desktop-compatibility-report.md`。
 - 回帰試験は `tests/agent-providers.test.mjs`、`capability-matrix.test.mjs`、`generate.test.mjs`、`plugin-lifecycle.mjs`、`runtime.test.mjs`。
 
-`harness/pstack/codex` の manifest、ランタイム、スキル、Playbook、ガイド、利用例は、`scripts/generate-pstack-harness-trees.mjs` の生成結果である。
+`harness/pstack/codex` の manifest、ランタイム、スキル、Playbook、ガイド、利用例は、`scripts/generate-pstack-codex.mjs` の生成結果である。
 
 ## 採用した設計
 

@@ -1,7 +1,5 @@
 ### Worktree and simulator cleanup
 
-**Codex:** Use `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>` to list worktrees. Inspect the intended worktree and recover changes before any cleanup. Leave dirty worktrees intact and use only Git's non-forced remove for an authorized, reviewed, clean worktree.
+Preview managed run cleanup with `node <pstack>/runtime/pstack.mjs cleanup --cwd <repo> --dry-run`. To remove the eligible worktrees, run the command without `--dry-run` after the user authorizes cleanup. Use `--state-dir` for runs saved in a custom state directory.
 
-Inspect the worktree list and the target's Git status, branch, and evidence. Unknown session liveness leaves the worktree in place. Preserve tracked and untracked changes and recover them before cleanup.
-
-When cleanup is authorized, use Git's non-forced worktree remove on the identified, clean worktree. If Git refuses, report its reason and leave that worktree intact.
+For other worktrees, list them with `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>`. Check the target's Git status, branch, and activity. Preserve any changes and keep the worktree if its activity is unknown. Use Git's non-forced worktree remove for a clean, inactive worktree when cleanup is authorized. Report any refusal from Git.

@@ -280,10 +280,43 @@ export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000,
   } };
 }
 
-const secretPattern = /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----|\b(?:sk-(?:ant-)?[\w-]{14,}|gh[pousr]_[\w]{16,}|github_pat_[\w_]{16,}|AIza[\w-]{30,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)\b|\b(?:Bearer\s+[\w.+/-]{12,}|(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|client[_-]?secret|secret|password)["']?\s*[:=]\s*["']?[^\s"',;]{8,})/gi;
+const credentialRules = [
+  ['private-key', /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\r\n]*PRIVATE KEY-----|$)/gi],
+  ['provider-token', /\b(?:sk-(?:ant-)?[\w-]{14,}|gh[pousr]_\w{16,}|github_pat_\w{16,}|AIza[\w-]{30,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)\b/gi],
+  ['bearer-token', /\bBearer\s+[\w.+/-]{12,}/gi],
+  ['credential-assignment', /\b(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|client[_-]?secret|secret|password)["']?\s*[:=]\s*(?:"(?:\\.|[^"\\\r\n]){8,}"|'(?:\\.|[^'\\\r\n]){8,}'|\x60(?:\\.|(?!\$\{)[^\x60\\\r\n]){8,}\x60|(?<unquoted>[\w+/-]{16,}={0,2})(?=$|[\s"',;})\]]))/gi],
+];
+
+function recognizedCredential({ unquoted } = {}) {
+  if (unquoted === undefined) return true;
+  const counts = new Map();
+  for (const character of unquoted) counts.set(character, (counts.get(character) ?? 0) + 1);
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const frequency = count / unquoted.length;
+    entropy -= frequency * Math.log2(frequency);
+  }
+  return entropy >= 3.5;
+}
+
+export function findCredential(text) {
+  for (const [rule, pattern] of credentialRules) {
+    for (const match of text.matchAll(pattern)) {
+      if (recognizedCredential(match.groups)) {
+        return { rule, line: text.slice(0, match.index).split(/\r\n|\r|\n/).length };
+      }
+    }
+  }
+  return null;
+}
 
 export function redactSecrets(text) {
-  return text.replace(secretPattern, '[redacted]');
+  for (const [rule, pattern] of credentialRules) {
+    text = rule === 'credential-assignment'
+      ? text.replace(pattern, (match, ...args) => recognizedCredential(args.at(-1)) ? '[redacted]' : match)
+      : text.replace(pattern, '[redacted]');
+  }
+  return text;
 }
 
 function usageNumbers(value) {

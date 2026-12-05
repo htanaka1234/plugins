@@ -14,7 +14,8 @@ const repoRoot = resolve(here, '../../..');
 
 const mockCodex = `
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const args = process.argv.slice(2);
@@ -43,6 +44,8 @@ if (args[0] === '--version') {
 } else {
   const arg = (flag) => args[args.indexOf(flag) + 1];
   assert.equal(arg('--ask-for-approval'), 'never');
+  assert.ok(args.includes('shell_environment_policy.set.PSTACK_DELEGATION_DEPTH="1"'));
+  assert.equal(process.env.PSTACK_DELEGATION_DEPTH, '1');
   assert.ok(args.includes(mcpMode ? mcpTable : 'mcp_servers.test_mcp.enabled=false'));
   for (const feature of ['apps', 'hooks', 'plugins']) {
     assert.equal(args[args.indexOf(feature) - 1], '--disable');
@@ -52,6 +55,17 @@ if (args[0] === '--version') {
   assert.equal(process.env.GIT_DIR, undefined);
   assert.equal(args.at(-1), '-');
   const prompt = readFileSync(0, 'utf8');
+  if (prompt.includes('worker nested launch')) {
+    const env = { ...process.env };
+    delete env.PSTACK_DELEGATION_DEPTH;
+    mkdirSync('nested-cwd');
+    const nested = spawnSync(process.execPath, [env.PSTACK_FIXTURE_RUNNER, 'run'], {
+      cwd: 'nested-cwd', env, encoding: 'utf8', windowsHide: true,
+    });
+    assert.equal(nested.status, 2);
+    assert.equal(JSON.parse(nested.stdout).errorCategory, 'delegation-depth');
+    assert.match(nested.stderr, /Terminal workers cannot start another Pstack agent run/);
+  }
   if (prompt.includes('APP_SERVER_ACCESS_DENIED')) {
     console.error('startup warning '.repeat(800));
     console.error('Error: failed to initialize in-process app-server client: アクセスが拒否されました。 (os error 5)');
@@ -79,7 +93,7 @@ if (args[0] === '--version') {
     }
     assert.equal(readFileSync('既存 テキスト.txt', 'utf8').replaceAll('\\r\\n', '\\n'), 'first\\nsecond\\nthird\\n');
     const namedWorker = prompt.includes('worker B') ? 'B' : 'A';
-    writeFileSync('worker-' + namedWorker + '.txt', namedWorker);
+    if (!prompt.includes('worker clean')) writeFileSync('worker-' + namedWorker + '.txt', namedWorker);
   }
   if (prompt.includes('BAD_RESULT')) {
     console.log(JSON.stringify({ type: 'thread.started', thread_id: 'fixture-session' }));
@@ -145,7 +159,7 @@ function fixture(t) {
   writeFileSync(mock, mockCodex);
 
   const runner = join(plugin, 'runtime', 'pstack.mjs');
-  const env = { ...process.env, PSTACK_CODEX: mock };
+  const env = { ...process.env, PSTACK_CODEX: mock, PSTACK_FIXTURE_RUNNER: runner };
   function start(kind, task, more = [], extra = {}) {
     const taskPath = join(directory, `${task}.md`);
     writeFileSync(taskPath, `日本語 task: ${task}`);
@@ -168,6 +182,58 @@ test('a run with an unknown skill does not allocate a worktree or run directory'
 
   assert.equal(git(['worktree', 'list', '--porcelain', '-z']), worktrees);
   assert.equal(existsSync(state), false);
+});
+
+test('a clean native review removes its worktree after preserving evidence', async (t) => {
+  const { git, gitRoot, untracked, start } = fixture(t);
+  git(['reset', '--hard', 'HEAD']);
+  rmSync(join(gitRoot, untracked));
+  const original = git(['worktree', 'list', '--porcelain', '-z']);
+
+  const { stdout } = await start('review', 'review clean');
+  const result = JSON.parse(stdout);
+  assert.equal(git(['worktree', 'list', '--porcelain', '-z']), original);
+  assert.equal(existsSync(result.worktree), false);
+  assert.equal(result.worktreeCleanup.status, 'removed');
+  assert.deepEqual(JSON.parse(readFileSync(result.artifacts.result, 'utf8')), result);
+  assert.match(readFileSync(result.artifacts.events, 'utf8'), /turn.completed/);
+});
+
+test('a terminal checkout blocks nested delegation even when its shell filters the depth variable', async (t) => {
+  const { start } = fixture(t);
+  const result = JSON.parse((await start('worker', 'worker nested launch')).stdout);
+  assert.equal(result.status, 'complete');
+});
+
+test('cleanup previews and removes clean finished workers and keeps dirty or explicitly retained worktrees', async (t) => {
+  const { git, gitRoot, tracked, untracked, state, start, runner } = fixture(t);
+  git(['reset', '--hard', 'HEAD']);
+  rmSync(join(gitRoot, untracked));
+  const kept = JSON.parse((await start('review', 'review keep', ['--keep-worktree'])).stdout);
+  const clean = JSON.parse((await start('worker', 'worker clean')).stdout);
+  const changed = JSON.parse((await start('worker', 'worker dirty')).stdout);
+  const cleanup = async (...options) => JSON.parse((await exec(process.execPath, [runner, 'cleanup', '--cwd', gitRoot,
+    '--state-dir', state, ...options])).stdout);
+
+  const original = git(['worktree', 'list', '--porcelain', '-z']);
+  const preview = await cleanup('--dry-run');
+  const byWorktree = (result, worktree) => result.worktrees.find((entry) => entry.worktree === worktree);
+  assert.equal(byWorktree(preview, clean.worktree).status, 'would-remove');
+  assert.equal(byWorktree(preview, changed.worktree).status, 'retained');
+  assert.equal(byWorktree(preview, kept.worktree).status, 'kept');
+  assert.equal(git(['worktree', 'list', '--porcelain', '-z']), original);
+  assert.equal(byWorktree(await cleanup('--older-than', '1'), clean.worktree).status, 'retained');
+  git(['update-index', '--assume-unchanged', '--', tracked], clean.worktree);
+  writeFileSync(join(clean.worktree, tracked), 'hidden change');
+  assert.equal(byWorktree(await cleanup(), clean.worktree).status, 'retained');
+  assert.equal(readFileSync(join(clean.worktree, tracked), 'utf8'), 'hidden change');
+  git(['update-index', '--no-assume-unchanged', '--', tracked], clean.worktree);
+  git(['restore', '--', tracked], clean.worktree);
+  assert.equal(byWorktree(await cleanup(), clean.worktree).status, 'removed');
+  assert.equal(existsSync(clean.worktree), false);
+  assert.equal(existsSync(kept.worktree), true);
+  assert.equal(readFileSync(join(changed.worktree, 'worker-A.txt'), 'utf8'), 'A');
+  assert.ok(existsSync(clean.artifacts.result));
 });
 
 test('a review rejected before patch application releases its clean worktree', async (t) => {
@@ -238,6 +304,7 @@ test('review snapshots the index, Windows-style working text, binary changes and
   assert.deepEqual(readFileSync(join(result.worktree, binary)), Buffer.from([0, 1, 77]));
   assert.equal(readFileSync(join(result.worktree, untracked), 'utf8'), 'untracked\n');
   assert.equal(result.snapshot.untracked[0].path, untracked);
+  assert.equal(result.worktreeCleanup.status, 'retained');
   assert.deepEqual(result.snapshot.intendedAdds, [intentToAdd]);
   assert.deepEqual(result.snapshot.excludedUntracked, ['別 worktree/']);
   assert.match(git(['status', '--porcelain', '-z'], result.worktree), / A 追加 予定\.txt/);

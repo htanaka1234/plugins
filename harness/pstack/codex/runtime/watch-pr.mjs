@@ -12,6 +12,8 @@ import { resolveStateDirectory } from './worktree.mjs';
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const defaultPlugin = dirname(runtimeDirectory);
 const entry = 'watch-pr-entry.mjs';
+const watcherDirectory = '.watchers';
+const cacheName = /^([a-f0-9]{64})(\.invalid-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})?$/;
 const adapterFiles = [entry, 'watch-pr-reader.mjs', 'watch-pr-deadline.mjs'];
 const packageFiles = ['package.json', 'bun.lock', ...['cli', 'github', 'policy', 'render', 'types'].map((name) => `watch-pr/${name}.ts`)];
 const usage = `Usage:
@@ -42,7 +44,7 @@ function installation({ stateDir = defaultWatchPrStateDirectory(), pluginDir = d
   if (!commander || Object.keys(dependencies).length !== 1 || !/^\d+\.\d+\.\d+$/.test(commander)) {
     throw new Error('The bundled watch-pr package must pin its sole production dependency, commander.');
   }
-  const hash = createHash('sha256').update(`watch-pr-v1/${process.platform}/${process.arch}\0`);
+  const hash = createHash('sha256').update(`watch-pr-v2/${process.platform}/${process.arch}\0`);
   for (const [name, contents] of files) {
     hash.update(`${name}\0${contents.length}\0`).update(contents);
   }
@@ -59,6 +61,7 @@ function hasCommander(directory, expectedVersion) {
 function isReady({ cacheDir, digest, files, commander }) {
   try {
     return lstatSync(cacheDir).isDirectory()
+      && lstatSync(join(cacheDir, watcherDirectory)).isDirectory()
       && readFileSync(join(cacheDir, '.ready'), 'utf8') === digest
       && [...files].every(([name, bytes]) => readFileSync(join(cacheDir, name)).equals(bytes))
       && hasCommander(cacheDir, commander);
@@ -120,7 +123,7 @@ function reclaimAbandonedLock(lock) {
   }
 }
 
-async function acquireSetupLock(prepared) {
+async function acquireSetupLock(prepared, waitForLock = true) {
   const lock = `${prepared.cacheDir}.lock`;
   const candidate = mkdtempSync(join(prepared.stateDir, 'lock-'));
   const ownerName = `owner-${randomUUID()}.json`;
@@ -136,6 +139,7 @@ async function acquireSetupLock(prepared) {
           throw error;
         }
       }
+      if (!waitForLock) return null;
       reclaimAbandonedLock(lock);
       await wait(150);
     }
@@ -222,7 +226,7 @@ function watchOutput({ deadline, pretty, mode }) {
 async function executeBun(args, cwd, env = process.env, watch) {
   const output = watch && watchOutput(watch);
   if (watch && watchNow() >= watch.deadline) {
-    return output.finish({ stopped: 'timeout' });
+    return { code: output.finish({ stopped: 'timeout' }) };
   }
   let result;
   try {
@@ -240,23 +244,62 @@ async function executeBun(args, cwd, env = process.env, watch) {
   }
   const outputStatus = output?.finish(result);
   if (outputStatus !== undefined) {
-    return outputStatus;
+    return { code: outputStatus, stopError: result.stopError };
   }
   const signal = result.stopSignal ?? result.signal;
   if (result.stopped || result.code === null) {
-    if (signal === 'SIGHUP') return 129;
-    return signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1;
+    const code = signal === 'SIGHUP' ? 129 : signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1;
+    return { code, stopError: result.stopError };
   }
-  return result.code;
+  return { code: result.code, stopError: result.stopError };
 }
 
-function removeScratch(state, scratch) {
-  const physical = realpathSync(scratch);
+function removeCacheDirectory(state, directory) {
+  const physical = realpathSync(directory);
   const child = relative(state, physical);
-  if (!child || isAbsolute(child) || child === '..' || child.startsWith(`..${sep}`)) {
-    throw new Error(`Cannot remove a setup directory outside the watch-pr state: ${physical}`);
+  if (!child || isAbsolute(child) || child === '..' || child.startsWith(`..${sep}`) || relative(directory, physical)) {
+    throw new Error(`Cannot verify the cache directory in the watch-pr state: ${physical}`);
   }
   rmSync(physical, { recursive: true, maxRetries: 2 });
+}
+
+function cacheInUse(directory) {
+  const watchers = join(directory, watcherDirectory);
+  const info = lstatSync(watchers, { throwIfNoEntry: false });
+  return info ? !info.isDirectory() || readdirSync(watchers).length > 0 : false;
+}
+
+async function pruneCaches(prepared, setupStartedAt) {
+  const { stateDir, cacheDir, digest: current } = prepared;
+  const currentReady = lstatSync(join(cacheDir, '.ready'), { throwIfNoEntry: false });
+  if (!currentReady?.isFile()) return;
+  const cutoff = Math.min(currentReady.mtimeMs, setupStartedAt);
+  for (const directory of readdirSync(stateDir, { withFileTypes: true })) {
+    const match = directory.isDirectory() && cacheName.exec(directory.name);
+    if (!match) continue;
+    const [, digest, quarantine] = match;
+    if (digest === current && !quarantine) continue;
+    try {
+      const unlock = await acquireSetupLock({ stateDir, cacheDir: join(stateDir, digest) }, false);
+      if (!unlock) continue;
+      try {
+        const path = join(stateDir, directory.name);
+        if (cacheInUse(path)) continue;
+        if (!quarantine) {
+          const ready = join(path, '.ready');
+          const info = lstatSync(ready, { throwIfNoEntry: false });
+          if (!info?.isFile() || info.mtimeMs >= cutoff
+              || !lstatSync(join(path, watcherDirectory), { throwIfNoEntry: false })?.isDirectory()
+              || readFileSync(ready, 'utf8') !== digest) continue;
+        }
+        removeCacheDirectory(stateDir, path);
+      } finally {
+        unlock();
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.error(`Could not prune watch-pr cache ${directory.name}. ${error.message}`);
+    }
+  }
 }
 
 async function setup(prepared) {
@@ -269,6 +312,9 @@ async function setup(prepared) {
     if (isReady(prepared)) {
       return 0;
     }
+    if (cacheInUse(prepared.cacheDir)) {
+      throw new Error('The watch-pr cache is in use. Retry setup after the watchers finish.');
+    }
     const scratch = mkdtempSync(join(prepared.stateDir, 'install-'));
     let published = false;
     try {
@@ -277,7 +323,7 @@ async function setup(prepared) {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, bytes);
       }
-      const code = await executeBun(['install', '--frozen-lockfile', '--production', '--ignore-scripts', '--linker', 'hoisted'], scratch,
+      const { code } = await executeBun(['install', '--frozen-lockfile', '--production', '--ignore-scripts', '--linker', 'hoisted'], scratch,
         { ...process.env, BUN_INSTALL_CACHE_DIR: join(prepared.stateDir, 'bun-cache') });
       if (code !== 0) {
         return code;
@@ -285,6 +331,7 @@ async function setup(prepared) {
       if (!hasCommander(scratch, prepared.commander)) {
         throw new Error(`Bun did not install the pinned commander version ${prepared.commander}.`);
       }
+      mkdirSync(join(scratch, watcherDirectory));
       writeFileSync(join(scratch, '.ready'), prepared.digest, { mode: 0o600 });
       try {
         renameSync(prepared.cacheDir, `${prepared.cacheDir}.invalid-${randomUUID()}`);
@@ -298,7 +345,7 @@ async function setup(prepared) {
       return 0;
     } finally {
       if (!published) {
-        removeScratch(prepared.stateDir, scratch);
+        removeCacheDirectory(prepared.stateDir, scratch);
       }
     }
   } finally {
@@ -326,21 +373,41 @@ async function main(argv) {
   const { values } = parseArgs({ args: ownArgs, options });
   const prepared = installation({ stateDir: values['state-dir'] });
   if (command === 'setup') {
+    const setupStartedAt = Date.now();
     const code = await setup(prepared);
     if (code === 0) {
+      await pruneCaches(prepared, setupStartedAt);
       console.log(`watch-pr ready: ${prepared.cacheDir}`);
     }
     return code;
   }
-  if (!isReady(prepared)) {
-    throw new Error('watch-pr setup is required for this package version. Run the setup command with the same --state-dir.');
-  }
+  requireCache(prepared);
   const watchArgs = args.slice(separator + 1);
   const { timeoutMs, mode, pretty } = watchTiming(watchArgs);
   const deadline = timeoutMs > 0 ? startedAt + timeoutMs : Infinity;
   const watch = Number.isFinite(deadline) ? { deadline, mode, pretty } : undefined;
-  return executeBun(['--no-install', join(prepared.cacheDir, entry), ...watchArgs], resolve(values.cwd || '.'),
-    { ...process.env, ...deadlineEnvironment(deadline), GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' }, watch);
+  const unlock = await acquireSetupLock(prepared);
+  let watcher;
+  try {
+    requireCache(prepared);
+    watcher = mkdtempSync(join(prepared.cacheDir, watcherDirectory, 'run-'));
+  } finally {
+    unlock();
+  }
+  let result;
+  try {
+    result = await executeBun(['--no-install', join(prepared.cacheDir, entry), ...watchArgs], resolve(values.cwd || '.'),
+      { ...process.env, ...deadlineEnvironment(deadline), GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1' }, watch);
+    return result.code;
+  } finally {
+    if (!result?.stopError) rmdirSync(watcher);
+  }
+}
+
+function requireCache(prepared) {
+  if (!isReady(prepared)) {
+    throw new Error('watch-pr setup is required for this package version. Run the setup command with the same --state-dir.');
+  }
 }
 
 function isEntryPoint() {

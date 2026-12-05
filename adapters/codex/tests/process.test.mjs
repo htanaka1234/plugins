@@ -140,28 +140,28 @@ for (const signal of ['SIGINT', 'SIGHUP']) {
   });
 }
 
-test('a failing POSIX group leader cannot leave a grandchild holding its output pipe', { skip: process.platform === 'win32' }, async (t) => {
-  const files = fixture(t);
-  const [leader] = files.args;
-  writeFileSync(leader, `
-    import { spawn } from 'node:child_process';
-    import { existsSync } from 'node:fs';
-    import { setTimeout as wait } from 'node:timers/promises';
-    const [grandchild, heartbeat, ready] = process.argv.slice(2);
-    spawn(process.execPath, [grandchild, heartbeat, ready], { stdio: ['ignore', 'inherit', 'ignore'] });
-    while (!existsSync(ready)) await wait(20);
-    process.exit(7);
-  `);
-  const start = performance.now();
-  const result = await runManagedProcess({ command: process.execPath, args: [] }, files.args, {
-    cwd: files.directory, stdio: ['ignore', 'pipe', 'ignore'], timeoutMs: 5000,
+for (const code of [0, 7]) {
+  test(`POSIX group leader exit ${code} stops a grandchild before returning`, { skip: process.platform === 'win32' }, async (t) => {
+    const files = fixture(t);
+    const [leader] = files.args;
+    writeFileSync(leader, `
+      import { spawn } from 'node:child_process';
+      import { existsSync } from 'node:fs';
+      import { setTimeout as wait } from 'node:timers/promises';
+      const [grandchild, heartbeat, ready] = process.argv.slice(2);
+      spawn(process.execPath, [grandchild, heartbeat, ready], { stdio: ['ignore', 'inherit', 'ignore'] });
+      while (!existsSync(ready)) await wait(20);
+      process.exit(${code});
+    `);
+    const result = await runManagedProcess({ command: process.execPath, args: [] }, files.args, {
+      cwd: files.directory, stdio: ['ignore', code === 0 ? 'ignore' : 'pipe', 'ignore'], timeoutMs: 5000,
+    });
+    assert.equal(result.code, code);
+    assert.equal(result.stopped, undefined);
+    assert.equal(result.stopError, undefined);
+    await checkStopped(files);
   });
-  assert.equal(result.code, 7);
-  assert.equal(result.stopped, undefined);
-  assert.equal(result.stopError, undefined);
-  assert.ok(performance.now() - start < 9000, 'the supervisor waited for the grandchild to exit on its own');
-  await checkStopped(files);
-});
+}
 
 test('managed subprocess provides its PID synchronously before sending the prompt', async (t) => {
   const files = fixture(t);

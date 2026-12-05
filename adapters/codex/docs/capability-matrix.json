@@ -527,6 +527,7 @@
       "classification": "Unsupported",
       "reason": "Benny belongs to the upstream Cursor Automations deployment. These skills are intentionally absent from the Codex package.",
       "acceptance": "To support this flow a separate authorized event, issue and Slack integration is needed.",
+      "bundled": false,
       "paths": [
         "pstack/automations/benny/skills/reproduce-and-fix-issues/SKILL.md",
         "pstack/automations/benny/skills/setup-benny/SKILL.md",
@@ -538,6 +539,7 @@
       "classification": "Unsupported",
       "reason": "Cursor Automations, Slack and a configured issue service are upstream-only dependencies.",
       "acceptance": "Confirm there is no packaged automation entry point.",
+      "bundled": false,
       "paths": [
         "pstack/automations/benny/README.md"
       ]
@@ -545,8 +547,9 @@
     {
       "kind": "script",
       "classification": "Unsupported",
-      "reason": "Legacy Bash audit reads Cursor agent-transcripts; the Codex worktrees command can list local trees but cannot infer activity from those logs.",
-      "acceptance": "Use the local worktree list and verify activity before cleanup.",
+      "reason": "The legacy Bash audit reads Cursor transcripts and is absent from the Codex package.",
+      "acceptance": "Use cleanup --dry-run for managed runs. List other worktrees and verify activity before cleanup.",
+      "bundled": false,
       "paths": [
         "pstack/skills/poteto-mode/scripts/worktree-audit.sh"
       ]
@@ -738,6 +741,7 @@
         "adapters/codex/runtime/process.mjs",
         "adapters/codex/runtime/pstack.mjs",
         "adapters/codex/runtime/result.schema.json",
+        "adapters/codex/runtime/worktree-cleanup.mjs",
         "adapters/codex/runtime/worktree.mjs"
       ]
     },

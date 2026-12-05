@@ -12,7 +12,6 @@ const notes = new Map([
   [`${POTETO}/playbooks/investigation.md`, "If a second analysis is warranted, use the `debugger` role and an independent review with only the approved evidence. Keep the parent responsible for reproduction and conclusions."],
   [`${POTETO}/playbooks/feature.md`, "Use the workflow roles `architect`, `implementer`, and `reviewer` at the corresponding checkpoints if configured. Pick one runner per role unless the task calls for independent evidence. The parent verifies the integrated diff."],
   [`${POTETO}/playbooks/opening-a-pr.md`, "Apply PR write steps only when the user authorized them. An implementation request alone can end with local verification and the reviewed diff."],
-  [`${POTETO}/playbooks/worktree-cleanup.md`, "Use `node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>` to list worktrees. Inspect the intended worktree and recover changes before any cleanup. Leave dirty worktrees intact and use only Git's non-forced remove for an authorized, reviewed, clean worktree."],
   ["skills/create-verification-skill/SKILL.md", "Create the project-local skill under `.agents/skills`. Use the bundled local harness skills and prove the real user-facing behavior. Report any manual step or inaccessible control surface as unverified."],
   ["skills/maintain-verification-skill/SKILL.md", "Find the project's verification skill under `.agents/skills` or in its documented location. Use the currently available local harness and retain actual evidence."],
   ["skills/create-formal-verification-skill/SKILL.md", "Follow the installed `$skill-creator` when available or the project's own authoring instructions. Put project skills under `.agents/skills` and state the evidence from the actual model checker or proof tool."],
@@ -93,9 +92,9 @@ Obtain the user's authorization before any merge, PR publication, or external no
 `],
   ]],
   [`${POTETO}/playbooks/worktree-cleanup.md`, [
-    [/(^### Worktree and simulator cleanup\n\n)[\s\S]*/m, (_, heading) => heading + `Inspect the worktree list and the target's Git status, branch, and evidence. Unknown session liveness leaves the worktree in place. Preserve tracked and untracked changes and recover them before cleanup.
+    [/(^### Worktree and simulator cleanup\n\n)[\s\S]*/m, (_, heading) => heading + `Preview managed run cleanup with \`node <pstack>/runtime/pstack.mjs cleanup --cwd <repo> --dry-run\`. To remove the eligible worktrees, run the command without \`--dry-run\` after the user authorizes cleanup. Use \`--state-dir\` for runs saved in a custom state directory.
 
-When cleanup is authorized, use Git's non-forced worktree remove on the identified, clean worktree. If Git refuses, report its reason and leave that worktree intact.
+For other worktrees, list them with \`node <pstack>/runtime/pstack.mjs worktrees --cwd <repo>\`. Check the target's Git status, branch, and activity. Preserve any changes and keep the worktree if its activity is unknown. Use Git's non-forced worktree remove for a clean, inactive worktree when cleanup is authorized. Report any refusal from Git.
 `],
   ]],
   ["agents/poteto-agent.md", [
@@ -155,7 +154,7 @@ Wait for \`PTY_READY\`, send a test line and Enter, then check that \`PTY_INPUT\
   ]],
   ["skills/poteto-help/SKILL.md", [
     ["The links here point into the installed plugin, which the user may not be able to open, so give the user the file's public copy: `https://github.com/cursor/plugins/blob/main/pstack/` followed by its path.",
-      "To cite a bundled source, append its path relative to the Codex package root to `https://github.com/htanaka1234/plugins/blob/main/harness/pstack/codex/`. For an external source, reuse its existing URL."],
+      "Cite a bundled source by its path relative to the Codex package root. For unchanged pstack sources, append the original path relative to `pstack/` to `https://github.com/cursor/plugins/blob/main/pstack/`. For an external source, reuse its existing URL."],
     [", and mention once that a Custom Mode keeps it on", ""],
     [/^- No `~\/\.cursor\/rules\/pstack-models\.mdc`[^\n]+\n/m, "- Without a `.codex/pstack.json` override, independent runs use the Codex configuration default.\n"],
     [/## Get set up\n[\s\S]*?(?=## Pick a skill)/,

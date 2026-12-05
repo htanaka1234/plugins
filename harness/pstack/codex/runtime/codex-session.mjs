@@ -108,7 +108,8 @@ export function prepareCodexSession({ repo, worktree, plugin, kind, selection = 
   codex ??= verifyCodexSession(repo, selection);
   const sandbox = kind === 'review' ? 'read-only' : 'workspace-write';
   const toolOptions = independentToolOptions(codex, worktree);
-  const prefix = [...toolOptions, '--ask-for-approval', 'never', 'exec', '--cd', worktree, '--sandbox', sandbox];
+  const prefix = [...toolOptions, '-c', 'shell_environment_policy.set.PSTACK_DELEGATION_DEPTH="1"',
+    '--ask-for-approval', 'never', 'exec', '--cd', worktree, '--sandbox', sandbox];
   if (kind === 'worker') {
     prefix.push('-c', 'sandbox_workspace_write.writable_roots=[]', '-c', `sandbox_workspace_write.network_access=${allowNetwork}`);
   }

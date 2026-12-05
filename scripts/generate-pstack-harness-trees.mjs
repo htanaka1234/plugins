@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CODEX_GUIDE_SOURCE, renderCodex, updateCodexLock } from "../adapters/codex/generate.mjs";
 import { file, relativePath, textFile, walk } from "./lib/pstack-harness-files.mjs";
+import { syncHarnessTree } from "./lib/pstack-harness-output.mjs";
+import { cursorTerms } from "./lib/pstack-harness-terms.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PSTACK = join(ROOT, "pstack");
@@ -24,33 +25,8 @@ This folder is generated from \`pstack/\` and the Codex adapter sources in \`ada
 
 Cursor uses \`pstack/\` directly. Claude Code installs \`${CLAUDE_TREE}/\` and Codex installs \`codex/\`. Each tree contains the skills and runtime files for its host. See the [Codex package README](codex/README.md) for install and compatibility details.
 
-After editing those sources, run \`${COMMAND}\` from the repository root and commit the result.
+From the repository root, run \`${COMMAND}\` for Claude Code or \`node scripts/generate-pstack-codex.mjs\` for Codex. Commit the generated changes.
 `;
-
-const TERMS = [
-  { key: "`Task`", re: /`Task`|\bTask (tool|subagent|call)/ },
-  { key: "`AskQuestion`", re: /AskQuestion/ },
-  { key: "todolist", re: /\btodo ?list\b/i },
-  { key: "generalPurpose", re: /generalPurpose/ },
-  { key: "poteto-agent", re: /poteto-agent/ },
-  { key: "comment-sicko", re: /comment-sicko/ },
-  { key: "`readonly: true`", re: /readonly: (true|false)|readonly\/Ask/ },
-  { key: "`environment: \"cloud\"`", re: /environment: "(cloud|local)"/ },
-  { key: "cloud_base_branch", re: /cloud_base_branch/ },
-  { key: "`run_in_background: true`", re: /run_in_background/ },
-  { key: "`resume`", re: /`resume`/ },
-  { key: "`file_attachments`", re: /file_attachments/ },
-  { key: "claude-", re: /\bclaude-[a-z]+-\d/ },
-  { key: "grok-", re: /\bgrok-\d/ },
-  { key: "gpt-", re: /\bgpt-\d/ },
-  { key: "inherit-parent", re: /inherit-parent/ },
-  { key: "pstack-models.mdc", re: /pstack-models\.mdc/ },
-  { key: ".cursor/skills/", re: /\.cursor\/skills/ },
-  { key: "~/.cursor/plugins/", re: /\.cursor\/plugins|\.cursor-plugin/ },
-  { key: ".cursor/rules/", re: /\.cursor\/rules|always-applied rule/ },
-  { key: "agent-transcripts", re: /agent-transcripts|\.cursor\/projects/ },
-  { key: "Cursor-only features", re: /Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)\/automations|[Cc]loud [Aa]gent|built-in PR tool/ },
-];
 const ROUTE_KEY = "Run another pstack skill";
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -66,7 +42,7 @@ function classify(skill) {
   const usesCursorNames = new Set();
   for (const path of walk(dir).filter((path) => path.endsWith(".md"))) {
     const text = textFile(path);
-    for (const term of TERMS) if (term.re.test(text)) usesCursorNames.add(term.key);
+    for (const { key } of cursorTerms(text)) usesCursorNames.add(key);
     if (text.split("\n").some(namesBareSkill)) usesCursorNames.add(ROUTE_KEY);
   }
   const text = textFile(join(dir, "SKILL.md"));
@@ -86,14 +62,9 @@ for (const [skill, { usesCursorNames, wrap }] of classes) {
   if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
   if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
 }
-const adapterGuides = [
-  ["Claude Code", textFile(join(PSTACK, ADAPTER))],
-  ["Codex", textFile(join(ROOT, CODEX_GUIDE_SOURCE))],
-];
-for (const [host, guide] of adapterGuides) {
-  for (const [key, using] of users) {
-    if (!guide.includes(key)) problems.push(`${host} adapter has no row for ${key}, used by ${using.join(", ")}`);
-  }
+const guide = textFile(join(PSTACK, ADAPTER));
+for (const [key, using] of users) {
+  if (!guide.includes(key)) problems.push(`Claude Code adapter has no row for ${key}, used by ${using.join(", ")}`);
 }
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
@@ -157,62 +128,15 @@ for (const [path, entry] of files) {
 for (const link of dangling) console.log(`FAIL ${link}`);
 if (dangling.length > 0) process.exit(1);
 
-const [, , option, revision, ...extra] = process.argv;
-if (option === "--update-codex-lock" && revision && extra.length === 0) {
-  updateCodexLock(ROOT, revision);
-  process.exit(0);
-} else if ((option && option !== "--check") || revision) {
-  console.error(`Usage: ${COMMAND} [--check | --update-codex-lock <full-commit>]`);
+const [, , option, ...extra] = process.argv;
+if ((option && option !== "--check") || extra.length) {
+  console.error(`Usage: ${COMMAND} [--check]`);
   process.exit(1);
 }
 
-const trees = new Map([[CLAUDE_TREE, files], ["codex", renderCodex(ROOT)]]);
-const unexpectedRoots = existsSync(OUT)
-  ? readdirSync(OUT).filter((name) => name !== "README.md" && !trees.has(name))
-  : [];
-if (unexpectedRoots.length > 0) {
-  for (const name of unexpectedRoots.slice(0, 20)) console.log(`Unexpected file or directory: harness/pstack/${name}`);
-  console.log("Move unexpected entries outside harness/pstack before checking or regenerating it.");
-  process.exit(1);
-}
-
-const rendered = new Map([["README.md", { bytes: Buffer.from(README), executable: false }]]);
-const onDisk = new Map();
-for (const [tree, entries] of trees) {
-  for (const [path, entry] of entries) rendered.set(`${tree}/${path}`, entry);
-  const directory = join(OUT, tree);
-  if (!existsSync(directory)) continue;
-  if (!lstatSync(directory).isDirectory()) throw new Error(`Expected a generated directory: ${directory}`);
-  for (const path of walk(directory)) onDisk.set(relativePath(OUT, path), file(path));
-}
-const readme = join(OUT, "README.md");
-if (existsSync(readme)) onDisk.set("README.md", file(readme));
-
-const drifted = [...new Set([...rendered.keys(), ...onDisk.keys()])].sort().filter((path) => {
-  const [want, have] = [rendered.get(path), onDisk.get(path)];
-  return !want || !have || !want.bytes.equals(have.bytes)
-    || (process.platform !== "win32" && want.executable !== have.executable);
-});
-if (option === "--check") {
-  for (const path of drifted.slice(0, 20)) console.log(`harness/pstack/${path}`);
-  if (drifted.length > 0) {
-    console.log(`harness/pstack is out of date. Run \`${COMMAND}\` and commit the result.`);
-    process.exit(1);
-  }
-  console.log("harness/pstack is up to date.");
-} else {
-  for (const path of drifted) {
-    const destination = join(OUT, path);
-    const entry = rendered.get(path);
-    if (!entry) {
-      rmSync(destination, { force: true });
-      continue;
-    }
-    mkdirSync(dirname(destination), { recursive: true });
-    writeFileSync(destination, entry.bytes);
-    if (process.platform !== "win32") chmodSync(destination, entry.executable ? 0o755 : 0o644);
-  }
+const check = option === "--check";
+if (!syncHarnessTree(OUT, CLAUDE_TREE, files, { check, command: COMMAND, readme: README })) process.exit(1);
+if (!check) {
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  const codexSkillCount = [...trees.get("codex").keys()].filter((path) => /^skills\/[^/]+\/SKILL\.md$/.test(path)).length;
-  console.log(`${skills.length} Claude Code skills (${wrapped} with the adapter line), ${codexSkillCount} Codex skills`);
+  console.log(`${skills.length} Claude Code skills (${wrapped} with the adapter line)`);
 }

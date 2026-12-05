@@ -100,6 +100,18 @@ test('Gemini browser only hands the approved snapshot and task to the winning cl
   assert.equal(command('status', '--run', prepared.runDirectory).json.prompt, undefined);
 });
 
+test('Gemini browser claim uses the repository relay role captured at preparation', (t) => {
+  const { config, stage, command } = fixture(t);
+  config({ roles: { 'browser-relay': { model: 'gpt-example', effort: 'low' } } });
+  const prepared = stage();
+  config({ roles: { 'browser-relay': { model: 'gpt-other' } } });
+  const claimed = command('claim', '--run', prepared.runDirectory);
+  assert.equal(claimed.status, 0, claimed.stderr || claimed.stdout);
+  assert.deepEqual(prepared.controller, { model: 'gpt-example', reasoningEffort: 'low' });
+  assert.deepEqual(claimed.json.controller, prepared.controller);
+  assert.deepEqual(stage().controller, { model: 'gpt-other', reasoningEffort: 'medium' });
+});
+
 test('Gemini browser rejects recognized credentials and changed approved prompts', (t) => {
   const { stage, command, config, file } = fixture(t);
   const unsafeTask = file('unsafe.md', `Review with this token ${fixtureToken}.`);

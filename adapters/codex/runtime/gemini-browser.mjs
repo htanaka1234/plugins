@@ -2,17 +2,16 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { AgentError, assertExternalAuthorization, assertOrchestrator, executionBudget } from './agent-config.mjs';
+import { AgentError, assertExternalAuthorization, assertOrchestrator, browserRelayRole, executionBudget } from './agent-config.mjs';
 import { redactSecrets } from './agent-providers.mjs';
 import { timeoutSeconds } from './agent-run.mjs';
 import { captureScope, readScope, scopedPrompt } from './agent-scope.mjs';
-import { readConfig, stateDirectory } from './common.mjs';
+import { readConfig, stateDirectory, validateSelection } from './common.mjs';
 import { readState, withRunLock, writeState } from './continuation-state.mjs';
 import { commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory } from './worktree.mjs';
 
 const provider = 'gemini-web';
 const origin = 'https://gemini.google.com';
-const controller = { model: 'gpt-6.2-sol', reasoningEffort: 'medium' };
 const runPrefix = 'gemini-browser-';
 const maxTextBytes = 2 * 1024 * 1024;
 const controls = new Set(['chrome-extension', 'computer-use']);
@@ -67,19 +66,22 @@ function prepare(repo, state, options) {
   }
   assertExternalAuthorization(repo, { allowExternal: true, externalAccess: options['external-access'] });
   if (!options['task-file']) throw new Error('prepare requires --task-file.');
+  const { model = 'gpt-6.2-sol', effort = 'medium' } = config.roles?.[browserRelayRole] ?? {};
+  validateSelection({ model, effort });
   const seconds = timeoutSeconds({ timeoutSeconds: options['timeout-seconds'] }, executionBudget(config));
   const sourceHead = commitAt(repo, 'HEAD');
   const base = options.base ? commitAt(repo, options.base) : sourceHead;
   const paths = readScope(options['scope-file']);
   const scope = captureScope(repo, base, paths, 'review', sourceHead);
   const task = readText(options['task-file'], 'Task');
-  const prompt = scopedPrompt({ task, scope, kind: 'review', role: 'reviewer', instructions: [] });
+  const prompt = scopedPrompt({ task, taskFile: options['task-file'], scope, kind: 'review', role: 'reviewer', instructions: [] });
   if (redactSecrets(prompt) !== prompt) throw new AgentError('scope-rejected', 'The browser prompt contains a recognized credential.');
   const runDirectory = mkdtempSync(join(prepareStateDirectory(repo, state), runPrefix));
   const now = Date.now();
   const result = {
     id: basename(runDirectory), kind: 'review', repo, runDirectory, base, sourceHead, snapshot: { id: scope.id }, scope: paths,
-    requestedProvider: provider, actualProvider: null, actualModel: null, controller, permission: 'scoped',
+    requestedProvider: provider, actualProvider: null, actualModel: null,
+    controller: { model, reasoningEffort: effort }, permission: 'scoped',
     destination: `${origin}/app`, control: null, pageUrl: null, response: null, errorCategory: null, promptSha256: hash(prompt),
     startedAt: new Date(now).toISOString(), deadlineAt: new Date(now + seconds * 1000).toISOString(),
     status: 'prepared', dispatchPhase: 'before-send', mayHaveRun: false,

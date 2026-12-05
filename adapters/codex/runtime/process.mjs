@@ -80,7 +80,7 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, abort
         stopping = Promise.resolve('The Windows process root exited before cancellation. Its descendants could not be verified.');
         for (const stream of child.stdio) stream?.destroy();
       } else {
-        stopping = stopTree(child, signal).catch((error) => error.message);
+        stopping ??= stopTree(child, signal).catch((error) => error.message);
       }
     }
 
@@ -108,12 +108,10 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, abort
     // A streaming consumer can write after the child has already closed stdin.
     child.stdin?.on('error', () => {});
     if (process.platform !== 'win32') {
-      child.once('exit', (code, signal) => {
+      child.once('exit', () => {
         // A grandchild can keep the pipes open after the group leader dies.
         // Start cleanup at exit, before close waits for the remaining handles.
-        if (!stopping && (code !== 0 || signal)) {
-          stopping = stopTree(child, 'SIGTERM').catch((error) => error.message);
-        }
+        stopping ??= stopTree(child, 'SIGTERM').catch((error) => error.message);
       });
     }
     child.once('close', (code, signal) => {

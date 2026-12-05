@@ -17,6 +17,14 @@
     "workflow": { "type": ["string", "null"] },
     "repo": { "type": "string" },
     "worktree": { "type": "string" },
+    "worktreeCleanup": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["removed", "retained", "kept"] },
+        "reason": { "type": "string" }
+      }
+    },
     "base": { "type": ["string", "null"] },
     "sourceHead": { "type": ["string", "null"] },
     "snapshot": {

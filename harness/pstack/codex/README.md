@@ -1,6 +1,6 @@
 # pstack for Codex
 
-pstack brings evidence-driven investigation, bug fixes, and independent review to the Codex CLI. This package contains the 59 regular pstack skills and the `deslop`, `control-cli`, and `control-ui` dependencies from Cursor's team kit. The [Codex harness mapping](./docs/harness/codex.md) describes the execution paths and feature limits.
+pstack brings evidence-driven investigation, bug fixes, and independent review to the Codex CLI. This package contains the 60 regular pstack skills and the `deslop`, `control-cli`, and `control-ui` dependencies from Cursor's team kit. The [Codex harness mapping](./docs/harness/codex.md) describes the execution paths and feature limits.
 
 ## Install from this checkout
 
@@ -55,12 +55,12 @@ Send the `skill` item to select the installed skill and use the `text` item to r
     "input": [
       {
         "type": "text",
-        "text": "$pstack:poteto-mode\n\nBefore answering, read the complete installed SKILL.md with this read-only command:\nnode -e \"process.stdout.write(require('node:fs').readFileSync(process.argv[1]))\" \"C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.50/skills/poteto-mode/SKILL.md\"\nUse the complete output as the skill instructions. For this check, return only the exact final non-empty line of SKILL.md."
+        "text": "$pstack:poteto-mode\n\nBefore answering, read the complete installed SKILL.md with this read-only command:\nnode -e \"process.stdout.write(require('node:fs').readFileSync(process.argv[1]))\" \"C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.51/skills/poteto-mode/SKILL.md\"\nUse the complete output as the skill instructions. For this check, return only the exact final non-empty line of SKILL.md."
       },
       {
         "type": "skill",
         "name": "poteto-mode",
-        "path": "C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.50/skills/poteto-mode/SKILL.md"
+        "path": "C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.51/skills/poteto-mode/SKILL.md"
       }
     ]
   }
@@ -95,6 +95,8 @@ The adapter uses Git worktrees to isolate parallel writes and independent read-o
 
 A worker starts from a fresh Git checkout. Dependencies and local files from the original worktree, such as `node_modules`, `.venv`, and `.env`, are absent. Its shell can write in the worker checkout and has network access disabled by default. If a trusted task needs to install locked dependencies, pass `--allow-network` when starting a worker run or worker continuation. Include the project's setup in the task brief and put caches and build outputs inside the worker checkout. For example, an npm project can run `npm ci --cache .npm-cache` before its test command. The launch option applies to workers and remains in effect on resume. Worker commands are subject to the host's shell and network policies.
 
+Terminal workers cannot start another pstack run from their active checkout. The runner sets its delegation flag through Codex's shell configuration and checks the active run record if the shell policy filters out the flag. [Codex shell environment implementation](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/shell_environment.rs)
+
 A review copies staged and unstaged changes and ordinary Git-visible untracked files. It records separate untracked Git repositories in `snapshot.excludedUntracked` and supplies the exclusions to the reviewer. Open each listed repository separately to review it.
 
 ## Watch a GitHub pull request
@@ -108,6 +110,8 @@ node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner OWNER --r
 ```
 
 Name the PR's base repository explicitly, especially when the checkout is a fork. If you gave `setup` a custom `--state-dir`, give `run` the same directory before `--`. The default is `$CODEX_HOME/pstack/watch-pr` or `~/.codex/pstack/watch-pr`. Use `runtime/doctor.mjs` to check readiness, with `--watch-pr-state-dir` if you used a custom directory.
+
+After preparing the current version, `setup` removes older idle caches and quarantined invalid entries. It preserves active caches and caches whose activity the launcher cannot verify, including caches prepared by versions that did not track watcher activity.
 
 The watcher emits newline-delimited JSON by default. `--status-only` returns one `STATUS` snapshot with the PR head SHA, review threads, and checks. A monitoring run polls pending checks and ends on a watcher verdict such as `READY`, `BLOCKER`, or `TIMEOUT`. Check the final verdict and exit status together. If GitHub exposes no check data for an open PR, the watcher reports a query blocker. After a push or review change, request a fresh status and confirm `facts.headRefOid` before using the results. Verify GitHub's current merge requirements separately. Use `--pretty` for human-readable output or `--help` after `--` for the upstream flags.
 
@@ -175,12 +179,15 @@ Both keys are optional and continue to configure Codex. Setting a Codex effort r
 
 ## External agents
 
-Codex owns task selection, verification, and integration. The same runner can dispatch approved tasks to the official Claude Code (`claude`) and Google Antigravity (`agy`) CLIs. See the [worked examples](examples/multi-provider.md) for direct review, investigation, parallel review, Arena, implementation, and resume.
+Codex owns task selection, verification, and integration. The runner can dispatch approved tasks to the official Claude Code CLI (`claude`). Antigravity (`agy`) is experimental. The tested CLI advertised tools outside the adapter's allowlist during initialization, so the adapter stopped before sending the task. Live task execution and session resume remain unverified. [Compatibility report](https://github.com/htanaka1234/plugins/blob/4b0a343424d564a8cdc946293f179653e74085b8/adapters/codex/docs/desktop-compatibility-report.md) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
+
+The [worked examples](examples/multi-provider.md) cover direct review, investigation, parallel review, Arena, implementation, and resume.
 
 | Setting | Meaning |
 | --- | --- |
 | `providers.<id>` | Set `enabled` and optionally `model` and `effort`. Claude and Antigravity start disabled. |
 | `roles.<role>` | Select `provider`, `model`, and `effort` for planner, architect, implementer, debugger, reviewer, adversary, judge, or verifier. |
+| `roles.browser-relay` | Set the Codex model and reasoning effort of the Gemini Web Chrome controller. |
 | `workflows.<name>` | Select a workflow-wide provider, model, or effort. Set `roles.<role>` inside the workflow for a more specific selection. |
 | `external` | Set `false` to disable all external runs in the repository. Source sharing always requires separate authorization. |
 | `fallback` | `none` by default. `codex` permits a separate Codex run after an eligible pre-dispatch failure for an implicitly selected external provider in a standalone task. |
@@ -194,24 +201,30 @@ When a Windows shell is marked as network-restricted by Codex, the Claude runner
 
 Set `--allow-external` for an approved run or batch. For repeated invocations, set `PSTACK_EXTERNAL_REPO` outside the repository configuration to a trusted checkout's absolute path. Provide `--external-access scoped` and an explicit JSON list of files through `--scope-file`. Use `[]` for a review or design task with no shared files. Reviewers receive only the approved base, staged, working, and untracked file content. Workers receive a separate checkout of approved files with its own Git baseline. The parent reviews and applies the resulting patch.
 
+Scopes accept up to 64 literal, slash-separated repository-relative paths, each up to 240 characters and unique ignoring case. Each captured version must be a regular UTF-8 text file no larger than 128 KiB. The combined limit is 512 KiB across captured base, HEAD, index, and working-copy versions. The assembled prompt has a 2 MiB limit.
+
+The scope rejects traversal, Windows-reserved names, symlinks, unmerged entries, Git metadata, and conventional credential locations such as `.env` variants, SSH keys, `.netrc`, `.npmrc`, cloud and CLI credential files, and private key or keystore extensions. Review scopes can include `.github` workflows, route groups with parentheses, `AGENTS.md`, and ordinary source files such as `secrets.ts`. Worker scopes exclude repository controls that could alter the isolated workspace or provider, including `.gitattributes`, `.gitignore`, `.gitmodules`, `.mcp.json`, provider configuration directories, and agent instruction files.
+
+Recognized credentials in a source file, task brief, or worker output produce a diagnostic with the file, line, and matching rule. The diagnostic omits the credential value. The adapter checks inputs before sending the task and worker edits before exporting the patch. If a worker writes a recognized credential, the edits stay in the local workspace for inspection.
+
 Claude restricts built-in tools and disables unmanaged customizations in headless mode. Antigravity uses a terminal-agent definition, session policy, and an initialization check before dispatch. Both use vendor tool permissions. A review requiring enforced operating-system read-only access uses the Codex read-only runner. Organization-managed policies, vendor-owned logs, and protection against unrecognized credentials remain outside the adapter's verification. When using a custom state directory, use a trusted location outside projects with CLI customizations. Review task files and the scope before authorizing a transfer.
 
 ### Gemini Web in Chrome
 
-Invoke `$pstack:gemini-browser` from a Codex chat with native subagent and Chrome control tools when you want a Gemini answer or read-only review. This route is available as an explicitly approved alternative when `agy` is unavailable. The parent prepares a scoped packet with `runtime/gemini-browser.mjs`. A `gpt-6.2-sol` subagent at `medium` reasoning effort submits the packet to a new chat on `gemini.google.com` and returns the finished reply. It uses the Chrome extension or supported Computer Use to operate Chrome.
+Invoke `$pstack:gemini-browser` from a Codex chat with native subagent and Chrome control tools when you want a Gemini answer or read-only review. The parent prepares a scoped packet with `runtime/gemini-browser.mjs`. The Chrome controller uses the model and effort in `roles.browser-relay`, with defaults of `gpt-6.2-sol` and `medium`. It submits the packet to a new chat on `gemini.google.com` and returns the finished reply.
 
-Provide a brief and an explicit file scope, including `[]` when sharing no source. Authorize Gemini Web specifically before preparation. `external: false` blocks this route. The local helper reserves a single send before handing over the packet and records the answer, destination, and browser control method reported by the worker. When the completed reply's details show a model label, pass it with `record --actual-model "<model-label>"`. Without a label, the receipt's `actualModel` remains `null`. If the send is uncertain, inspect the browser session before starting a separate run. These results are advisory and use their own receipt. CLI resume and automatic cross-vendor batch counts apply to the CLI providers below. [Browser delegation skill](skills/gemini-browser/SKILL.md)
+Provide a brief and an explicit file scope, including `[]` when sharing no source. Before authorizing Gemini Web, confirm the signed-in account's data-use and retention settings and the organization's sharing policy. `external: false` blocks this route. The local helper reserves a single send before handing over the packet and records the answer, destination, and browser control method reported by the worker. When the completed reply's details show a model label, pass it with `record --actual-model "<model-label>"`. Without a label, the receipt's `actualModel` remains `null`. If the send is uncertain, inspect the browser session before starting a separate run. These results are advisory and use their own receipt. CLI resume and automatic cross-vendor batch counts apply to the CLI providers below. [Browser delegation skill](skills/gemini-browser/SKILL.md)
 
 ### Provider capabilities
 
-| Capability | Codex | Claude Code | Antigravity |
+| Capability | Codex | Claude Code | Antigravity (experimental) |
 | --- | --- | --- | --- |
-| Independent review | Read-only Codex sandbox | Tool-free review of approved input | Tool allowlist and approved input |
-| Implementation | Git worktree and Codex workspace-write sandbox | Scoped checkout with restricted file tools | Scoped checkout with file-tool allowlist |
-| Shell and worker network | Native shell, network by explicit opt-in | File tools only | File tools only |
-| Session continuation | `continue.mjs` checkpoints | Saved run and Claude session ID | Saved run and initialized conversation ID |
-| Model and effort | Codex selection | Flag support checked on the installed CLI | Flag support checked on the installed CLI |
-| Authentication diagnosis | Codex login status | Claude auth status | Determined at task initialization |
+| Independent review | Read-only Codex sandbox | Tool-free review of approved input | Tested initialization stopped before task dispatch |
+| Implementation | Git worktree and Codex workspace-write sandbox | Scoped checkout with restricted file tools | Tested initialization stopped before task dispatch |
+| Shell and worker network | Native shell, network by explicit opt-in | File tools only | The adapter rejects an advertised shell tool before dispatch |
+| Session continuation | `continue.mjs` checkpoints | Saved run and Claude session ID | Live resume unverified |
+| Model and effort | Codex selection | Flag support checked on the installed CLI | CLI flags and model catalog can be checked before dispatch |
+| Authentication diagnosis | Codex login status | Claude auth status | Initialization can report authentication errors |
 
 To add a provider, add its identifier and config routes in `runtime/agent-config.mjs`, then implement its CLI probe and turn protocol in `runtime/agent-providers.mjs`. Use the existing scoped workspace, normalized result, deadline, and call budget in `runtime/agent-run.mjs`. Extend the mock CLI tests and update the capability inventory. Only expose permissions and metadata that the new provider can verify.
 
@@ -229,9 +242,11 @@ Use the original run directory with `resume` to continue an external session. Th
 
 Run `batch --plan <original-plan> --resume-batch <batch-directory>` to recover queued tasks with the original remaining call and time budget. The plan, task text, scope manifests, configuration, and checkout identity must match the saved batch. The runtime keeps terminal outcomes and requires manual reconciliation for a task that may have received its prompt.
 
-Strict vendor gates count actual model families reported by the CLI. Use `--exclude-vendor` when the author used Antigravity, whose catalog includes partner models. Codex CLI 0.169 and 0.173 do not report a model in their `exec --json` events, so the strict gate cannot confirm an OpenAI model from those events. Those releases can still submit a Codex proposal to an Arena comparison. [Codex CLI event definition](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec/src/exec_events.rs#L39-L53)
+`requireDistinctProviders` counts results from distinct CLIs with distinct reported model vendors. Codex CLI 0.169 and 0.173 omit the active model from `exec --json`, so a two-vendor batch gate on these versions requires two other CLIs reporting models from different vendors. The tested Antigravity initialization leaves this gate unmet. A Codex author can still use a Claude Code judge with `--exclude-provider codex` when the judge reports a recognized Claude model. [Codex CLI event definition](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec/src/exec_events.rs#L39-L53) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
 
-Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. When a retained worktree is clean and inactive, use `git worktree remove "<worktree>"` from its repository.
+After saving the run record and snapshot artifacts, standalone native Codex reviews remove clean linked worktrees. Git worktrees with changes, untracked files, or ignored files stay in place, including reviews of a dirty snapshot. `result.json` records the outcome in `worktreeCleanup`. Use `--keep-worktree` to preserve a review checkout for inspection.
+
+Use `node "<pstack>/runtime/pstack.mjs" worktrees --cwd "<target-repo>"` to list worktrees. To preview cleanup of clean, inactive worktrees from finished workers, reviews, and continuation plans, run `node "<pstack>/runtime/pstack.mjs" cleanup --cwd "<target-repo>" --dry-run`. Use `--older-than <days>` to require a minimum age or `--state-dir <path>` to scan a custom store instead of the default runs and continuations stores. Running without `--dry-run` removes eligible worktrees without force and runs `git worktree prune`. Run records and artifacts stay available. Use `git worktree remove "<worktree>"` to remove an explicitly retained checkout after inspecting it.
 
 ## Acceptance verification
 
@@ -258,7 +273,7 @@ Both platforms ran `watch-pr` with Bun `1.3.14` and authenticated `gh` (`2.90.0`
 | GitHub PR monitoring | Supported with the prepared watcher, Bun, and authenticated `gh`. |
 | Resumable local plans | Serial execution in a single worktree with saved checkpoints and a manual foreground resume. |
 | Desktop app and IDE extension | CLI is the initial validation target. Plugin discovery and execution in these interfaces have separate acceptance checks. |
-| Cross-vendor Arena, Interrogate, Swarm, and Architect | Available through approved provider routing and bounded batches. Strict gates require observed distinct model vendors. |
+| Cross-vendor Arena, Interrogate, Swarm, and Architect | Codex and Claude Code can contribute through approved routing and bounded batches. Antigravity's tested initialization stopped before dispatch. On Codex CLI 0.169 and 0.173, a strict two-vendor batch requires two other CLIs with verified distinct model vendors. [Issue #1](https://github.com/htanaka1234/plugins/issues/1) |
 | Unattended scheduling, Cursor transcript import, Benny, webhook routines | Deferred. |
 
-The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-harness-trees.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs adapters/codex/tests/codex-cli-smoke.mjs` to verify install, refresh, removal, and session resume with a real Codex CLI. The session test uses a local response fixture in an isolated Codex home.
+The distribution is generated from the pinned [upstream inputs](./upstream.lock.json). Rebuild from the fork root with `node scripts/generate-pstack-codex.mjs` and check for drift with the same command plus `--check`. From that root, run `node --test adapters/codex/tests/plugin-lifecycle.mjs adapters/codex/tests/codex-cli-smoke.mjs` to verify install, refresh, removal, and session resume with a real Codex CLI. The session test uses a local response fixture in an isolated Codex home.

@@ -1,31 +1,54 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { AgentError } from './agent-config.mjs';
-import { redactSecrets } from './agent-providers.mjs';
+import { findCredential, redactSecrets } from './agent-providers.mjs';
 import { commitAt, git, gitEnvironment } from './worktree.mjs';
 
 const maxScopeBytes = 512 * 1024;
 const maxFileBytes = 128 * 1024;
-const forbiddenName = /^(?:\.|_agents?$|(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)|(?:agents|claude|gemini)\.md$|id_(?:rsa|dsa|ed25519|ecdsa)(?:\.|$)|secrets?(?:[_.-]|$)|credentials?(?:[_.-]|$))|\.(?:key|pem|p12|pfx|jks|kdbx)$/i;
+const deviceName = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/i;
+const credentialNames = [
+  /^\.env(?:rc$|[._-]|$)|^id_(?:rsa|dsa|ed25519|ecdsa)(?:\.|$)/i,
+  /^(?:\.ssh|\.gnupg|\._?netrc|_netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|\.my\.cnf|\.dockercfg)$/i,
+  /^(?:\.?(?:secrets?|credentials?)(?:\.(?:json|ini|toml|ya?ml))?|service[-_]account\.json)$/i,
+  /\.(?:key|pem|p12|pfx|jks|kdbx)$/i,
+];
+const workerControl = /^(?:\.(?:agents|claude|codex|gemini|mcp\.json|gitattributes|gitignore|gitmodules)|_agents?|(?:agents(?:\.override)?|claude(?:\.local)?|gemini)\.md)$/i;
 
 function reject(message) {
   return new AgentError('scope-rejected', message);
 }
 
-function safeName(name) {
-  return typeof name === 'string' && name.length > 0 && name.length <= 240 &&
-    name.split('/').every((part) => part.length > 0 && !/[\\<>:"|?*()\x00-\x1f]|[ .]$/.test(part)
-      && !forbiddenName.test(part));
+function pathProblem(name) {
+  if (typeof name !== 'string' || name.length > 240) return 'literal repository-relative path';
+  const parts = name.split('/');
+  if (parts.some((part) => !part || /[\\<>:"|?*\x00-\x1f]|[ .]$/.test(part) || deviceName.test(part))) {
+    return 'literal repository-relative path';
+  }
+  if (parts.some((part) => /^(?:\.git|git~1)$/i.test(part))) return 'Git metadata path';
+  if (parts.some((part) => credentialNames.some((pattern) => pattern.test(part))) ||
+      /(?:^|\/)(?:\.docker\/config\.json|\.kube\/config|\.config\/gh\/hosts\.yml)(?:\/|$)/i.test(name) ||
+      findCredential(name)) return 'credential path';
+  return null;
 }
 
 export function readScope(path) {
   if (!path) throw reject('Specify an explicit --scope-file for shared source (use [] for a task without source files).');
   if (lstatSync(path).size > 64 * 1024) throw reject('The scope manifest is too large.');
   const names = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
-  if (!Array.isArray(names) || names.length > 64 || names.some((name) => !safeName(name)) ||
-      new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
-    throw reject('The scope must contain at most 64 unique literal repository-relative file names without sensitive or control paths.');
+  if (!Array.isArray(names) || names.length > 64) {
+    throw reject('The scope must be a JSON array of at most 64 paths.');
+  }
+  for (const [index, name] of names.entries()) {
+    const problem = pathProblem(name);
+    if (problem) {
+      const label = typeof name === 'string' && name.length <= 240 ? JSON.stringify(redactSecrets(name)) : `#${index + 1}`;
+      throw reject(`Scope entry ${label} violates the ${problem} rule.`);
+    }
+  }
+  if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+    throw reject('Scope paths must be unique, ignoring case.');
   }
   return names.sort();
 }
@@ -40,23 +63,29 @@ function regularFile(root, name) {
     const physical = realpathSync(path);
     if (info.isSymbolicLink() || relative(path, physical) !== '' ||
         !(index === parts.length - 1 ? info.isFile() : info.isDirectory())) {
-      throw reject('A scoped file is a link, a special file or outside the expected directory.');
+      throw reject(`Scoped file ${JSON.stringify(name)} is a link, a special file or outside the expected directory.`);
     }
     if (index === parts.length - 1) return { path, size: info.size, executable: Boolean(info.mode & 0o100) };
   }
 }
 
+function checkCredentials(content, name) {
+  const finding = findCredential(content);
+  if (finding) {
+    throw reject(`Recognized credential at ${JSON.stringify(`${redactSecrets(name)}:${finding.line}`)} (rule: ${finding.rule}).`);
+  }
+}
+
 function checkedText(bytes, name) {
-  if (bytes.length > maxFileBytes) throw reject('A scoped file exceeds the file size limit.');
+  if (bytes.length > maxFileBytes) throw reject(`Scoped file ${JSON.stringify(name)} exceeds 128 KiB.`);
   let content;
   try {
     content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    throw reject('A scoped file is not UTF-8 text.');
+    throw reject(`Scoped file ${JSON.stringify(name)} is not UTF-8 text.`);
   }
-  if (content.includes('\0') || redactSecrets(content) !== content) {
-    throw reject(`A scoped file contains binary data or a recognized credential (${name}).`);
-  }
+  if (content.includes('\0')) throw reject(`Scoped file ${JSON.stringify(name)} contains binary data.`);
+  checkCredentials(content, name);
   return content;
 }
 
@@ -65,18 +94,18 @@ function gitBlob(repo, entry, name) {
   const [mode, typeOrOid, oidOrStage] = entry.slice(0, entry.indexOf('\t')).split(' ');
   const oid = typeOrOid === 'blob' ? oidOrStage : typeOrOid;
   if (!['100644', '100755'].includes(mode) || !/^[\da-f]{40,64}$/.test(oid)) {
-    throw reject('A scoped Git entry is a non-regular or unmerged file.');
+    throw reject(`Scoped Git entry ${JSON.stringify(name)} is a non-regular or unmerged file.`);
   }
   const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' };
   const length = Number(git(repo, ['cat-file', '-s', oid], { env }).trim());
-  if (length > maxFileBytes) throw reject('A scoped Git blob exceeds the file size limit.');
+  if (length > maxFileBytes) throw reject(`Scoped Git blob ${JSON.stringify(name)} exceeds 128 KiB.`);
   return { mode, content: checkedText(git(repo, ['cat-file', 'blob', oid], { encoding: 'buffer', env }), name) };
 }
 
 function readWorkingFile(repo, path, expectedMode) {
   const file = regularFile(repo, path);
   if (!file) return null;
-  if (file.size > maxFileBytes) throw reject('A scoped file exceeds the file size limit.');
+  if (file.size > maxFileBytes) throw reject(`Scoped file ${JSON.stringify(path)} exceeds 128 KiB.`);
   const executable = process.platform === 'win32' ? expectedMode === '100755' : file.executable;
   return { mode: executable ? '100755' : '100644', content: checkedText(readFileSync(file.path), path) };
 }
@@ -87,19 +116,25 @@ function hash(value) {
 
 export function captureScope(repo, base, paths, kind, sourceHead = kind === 'review' ? commitAt(repo, 'HEAD') : base) {
   const headRef = kind === 'worker' ? base : sourceHead;
+  if (kind === 'worker') {
+    const control = paths.find((name) => name.split('/').some((part) => workerControl.test(part)));
+    if (control !== undefined) throw reject(`Scope entry ${JSON.stringify(control)} violates the worker control path rule.`);
+  }
   const treeFile = (ref, path) => gitBlob(repo, git(repo, ['--literal-pathspecs', 'ls-tree', '-z', ref, '--', path]).split('\0')[0], path);
   const entries = paths.map((path) => {
     const head = treeFile(headRef, path);
     if (kind === 'worker') return { path, head };
     const indexed = git(repo, ['--literal-pathspecs', 'ls-files', '--stage', '-z', '--', path]).split('\0').filter(Boolean);
-    if (indexed.length > 1 || indexed[0] && !/ 0\t/.test(indexed[0])) throw reject('A scoped Git entry is unmerged.');
+    if (indexed.length > 1 || indexed[0] && !/ 0\t/.test(indexed[0])) {
+      throw reject(`Scoped Git entry ${JSON.stringify(path)} is unmerged.`);
+    }
     const index = gitBlob(repo, indexed[0], path);
     return { path, ...(base !== headRef && { base: treeFile(base, path) }), head, index,
       current: readWorkingFile(repo, path, index?.mode ?? head?.mode) };
   });
   if (entries.reduce((size, entry) => size + ['base', 'head', 'index', 'current']
     .reduce((sum, key) => sum + Buffer.byteLength(entry[key]?.content ?? ''), 0), 0) > maxScopeBytes) {
-    throw reject('The combined shared context exceeds the byte limit.');
+    throw reject('The combined shared context exceeds 512 KiB.');
   }
   return { id: hash({ base, sourceHead: headRef, entries }), sourceHead: headRef, entries };
 }
@@ -145,10 +180,12 @@ export function scopedDiff(cwd, baseline, names, output, controls = []) {
       const name = prefix + item.name;
       if (item.isDirectory() && known.some((entry) => entry.startsWith(`${name}/`))) {
         const child = join(directory, item.name);
-        if (relative(child, realpathSync(child)) !== '') throw reject('A worker created a linked directory.');
+        if (relative(child, realpathSync(child)) !== '') {
+          throw reject(`Worker path ${JSON.stringify(name)} is a linked directory.`);
+        }
         check(child, `${name}/`);
       } else if (!item.isFile() || !known.includes(name)) {
-        throw reject('A worker produced a path outside its approved scope.');
+        throw reject(`Worker path ${JSON.stringify(redactSecrets(name))} violates the approved scope rule.`);
       }
     }
   }
@@ -159,14 +196,14 @@ export function scopedDiff(cwd, baseline, names, output, controls = []) {
   const changedFiles = isolatedGit(cwd, ['diff', '--no-renames', '--name-only', '-z', baseline, '--']).split('\0').filter(Boolean);
   const diff = isolatedGit(cwd, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--binary',
     '--full-index', baseline, '--']);
-  if (diff !== redactSecrets(diff) || changedFiles.some((name) => !names.includes(name))) {
-    throw reject('The worker diff contains an unexpected path or recognized credential.');
-  }
+  if (changedFiles.some((name) => !names.includes(name))) throw reject('The worker diff contains an unexpected path.');
+  checkCredentials(diff, basename(output));
   if (diff) writeFileSync(output, diff, { flag: 'wx', mode: 0o600 });
   return { changedFiles, diff: diff ? output : null };
 }
 
-export function scopedPrompt({ task, scope, kind, role, instructions, native = false }) {
+export function scopedPrompt({ task, taskFile, scope, kind, role, instructions, native = false }) {
+  if (!native) checkCredentials(task, taskFile ? basename(taskFile) : 'Task');
   const context = kind === 'review' ? scope.entries.map(({ path, base, head, index, current }) => ({
     path, head: head?.content ?? null,
     ...(base !== undefined && { base: base?.content ?? null }),
@@ -183,8 +220,6 @@ export function scopedPrompt({ task, scope, kind, role, instructions, native = f
       : 'Do not delegate or run commands. Do not publish or integrate changes. The parent verifies your claims and decides what to use.',
     ...instructions, task, `Shared snapshot: ${scope.id}\n${JSON.stringify(context)}`,
   ].join('\n\n');
-  if (Buffer.byteLength(prompt) > 2 * 1024 * 1024 || (!native && redactSecrets(task) !== task)) {
-    throw reject('The task or context exceeds the sharing limit or contains a recognized credential.');
-  }
+  if (Buffer.byteLength(prompt) > 2 * 1024 * 1024) throw reject('The complete sharing prompt exceeds 2 MiB.');
   return prompt;
 }

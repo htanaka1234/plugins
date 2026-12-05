@@ -101,6 +101,26 @@ export function addWorktree(repo, path, head, hooks) {
   }
 }
 
+export function removeRunWorktree(repo, path, head, { dryRun = false } = {}) {
+  const entry = listWorktrees(repo).slice(1).find(({ worktree }) => relative(path, worktree) === '');
+  if (!entry && !lstatSync(path, { throwIfNoEntry: false })) return;
+  if (!entry?.detached || entry.locked || !head || entry.HEAD !== head) {
+    throw new Error('The checkout is not an unlocked detached worktree at its original commit.');
+  }
+  if (relative(path, realpathSync(path)) || relative(path, projectRoot(path))) {
+    throw new Error('The checkout does not resolve to the recorded worktree.');
+  }
+  const hooks = join(dirname(path), 'disabled-hooks');
+  const status = gitWithoutHooks(path, hooks, ['status', '--porcelain=v1', '-z',
+    '--untracked-files=all', '--ignored=matching', '--ignore-submodules=none']);
+  if (status) throw new Error('The checkout contains changes or untracked files.');
+  const tracked = git(path, ['ls-files', '-v', '-z']);
+  if (/(?:^|\0)[a-zS] /.test(tracked)) {
+    throw new Error('The checkout index hides paths marked assume-unchanged or skip-worktree.');
+  }
+  if (!dryRun) gitWithoutHooks(repo, hooks, ['worktree', 'remove', '--', path]);
+}
+
 export function addReviewWorktree(repo, path, head, runDirectory) {
   const hooks = join(runDirectory, 'disabled-hooks');
   addWorktree(repo, path, head, hooks);
@@ -108,10 +128,7 @@ export function addReviewWorktree(repo, path, head, runDirectory) {
     return snapshotReview(repo, path, head, runDirectory);
   } catch (error) {
     try {
-      const status = gitWithoutHooks(path, hooks, ['status', '--porcelain=v1', '-z',
-        '--untracked-files=all', '--ignored=matching', '--ignore-submodules=none']);
-      if (status) throw new Error('The checkout contains changes or untracked files.');
-      gitWithoutHooks(repo, hooks, ['worktree', 'remove', path]);
+      removeRunWorktree(repo, path, head);
       rmdirSync(hooks);
     } catch (cleanupError) {
       throw new Error(`${error.message} Could not finish cleanup of the review worktree at ${path}: ${cleanupError.message}`, { cause: error });

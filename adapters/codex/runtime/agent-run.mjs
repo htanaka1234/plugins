@@ -108,7 +108,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     if (!task.trim()) throw new AgentError('scope-rejected', 'The task file is empty.');
     result.taskSha256 = hash(task);
     const instructions = readPromptInstructions(plugin, request.skill, { relativeLabels: true });
-    const prompt = scopedPrompt({ task, scope: resume && request.kind === 'worker'
+    const prompt = scopedPrompt({ task, taskFile: request.taskFile, scope: resume && request.kind === 'worker'
       ? { ...scope, entries: result.scope.map((path) => ({ path })) } : scope,
     kind: request.kind, role: selection.role, instructions });
     if (!resume) baseline = seedScopeWorkspace(cwd, scope, request.kind);
@@ -153,6 +153,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     } catch (error) {
       result.unverified.push('The retained workspace could not be exported as a scope-checked diff.');
       if (result.status === 'complete') recordFailure(result, error);
+      else if (error instanceof AgentError) result.unverified.push(error.message);
     }
   }
   inspectResult?.(request, result);

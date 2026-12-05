@@ -32,11 +32,11 @@ test("capability inventory covers upstream features, bundled dependencies and ac
   }
   const lock = JSON.parse(readFileSync(join(root, "adapters/codex/upstream.lock.json"), "utf8"));
   assert.equal(matrix.upstreamCommit, lock.commit);
-  for (const { classification, reason, acceptance, paths } of matrix.groups) {
+  for (const { classification, reason, acceptance, bundled = true, paths } of matrix.groups) {
     assert.ok(classifications.has(classification) && reason && acceptance && paths.length);
     for (const source of paths) {
       const output = source.replace(/^(?:pstack|cursor-team-kit|adapters\/codex)\//, "");
-      assert.equal(existsSync(join(root, matrix.packageRoot, output)), !source.startsWith("pstack/automations/"), source);
+      assert.equal(existsSync(join(root, matrix.packageRoot, output)), bundled, source);
     }
   }
 });
