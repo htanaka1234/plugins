@@ -33,6 +33,14 @@ function writable(path) {
   return path;
 }
 
+function modelAvailabilityDetail({ model, status, category }) {
+  if (status === "available") {
+    return `Configured model ${model} is listed by agy models. Task execution and tool enforcement require an opt-in run.`;
+  }
+  if (status === "unavailable") return `Configured model ${model} is absent from agy models.`;
+  return `Could not verify configured model ${model} with agy models (${category}).`;
+}
+
 async function check({ cwd, stateDir, watchPrStateDir, providers }) {
   const checks = [];
   const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
@@ -189,11 +197,15 @@ async function check({ cwd, stateDir, watchPrStateDir, providers }) {
       id: provider, status: "prepare", detail: "Disabled for this repository. Use --provider to inspect the installation.", category: "provider-disabled",
     };
     try {
-      const detected = await probeExternal(provider, { cwd: packageRoot, selection: settings ?? {} });
-      const { version, authentication, capabilities } = detected;
+      const { version, authentication, capabilities, modelAvailability } = await probeExternal(provider, {
+        cwd: packageRoot, selection: settings ?? {}, checkModel: provider === "agy",
+      });
+      const detail = modelAvailability ? modelAvailabilityDetail(modelAvailability)
+        : "Model access and tool enforcement require an opt-in run.";
       return { id: provider, status: authentication === "authenticated" ? "ready" : "prepare",
-        detail: `CLI ${version}; authentication ${authentication}. Model access and tool enforcement require an opt-in run.`,
-        category: authentication === "unknown" ? "authentication-unknown" : null, version, authentication, capabilities };
+        detail: `CLI ${version}; authentication ${authentication}. ${detail}`,
+        category: modelAvailability?.category ?? (authentication === "unknown" ? "authentication-unknown" : null),
+        version, authentication, capabilities, ...(modelAvailability && { modelAvailability }) };
     } catch (error) {
       return { id: provider, status: error.category === "unsupported-version" ? "unsupported" : "prepare",
         detail: error.message, category: error.category ?? "probe-failed", version: error.version ?? null };

@@ -223,7 +223,33 @@ export function prepareProviderWorkspace(id, cwd, kind, create) {
   return [agyAgentFile];
 }
 
-export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000, deadline = Infinity, abortSignal } = {}) {
+async function agyModelAvailability(model, receive) {
+  let answer;
+  try {
+    answer = await receive(['models']);
+  } catch (error) {
+    if (!(error instanceof AgentError)) throw error;
+    return { model, status: 'unknown', category: error.category };
+  }
+  const failure = probeFailure(answer, 'model catalog');
+  if (failure && failure.category !== 'provider-failed') {
+    return { model, status: 'unknown', category: failure.category };
+  }
+  const ids = answer.stdout.split(/\r?\n/).filter((line) => line.trim())
+    .map((line) => {
+      const row = /^([\w][\w./:+-]*)\t([^\t]+)$/.exec(line);
+      return row?.[2].trim() ? row[1] : null;
+    });
+  if (!failure && ids.length && ids.every(Boolean)) {
+    const listed = ids.includes(model);
+    return { model, status: listed ? 'available' : 'unavailable', category: listed ? null : 'model-unavailable' };
+  }
+  const authenticationError = categorize(`${answer.stdout}\n${answer.stderr}`) === 'authentication';
+  return { model, status: 'unknown',
+    category: authenticationError ? 'authentication' : failure?.category ?? 'model-catalog-unrecognized' };
+}
+
+export async function probeExternal(id, { cwd, selection = {}, checkModel = false, timeoutMs = 5000, deadline = Infinity, abortSignal } = {}) {
   const command = externalCommand(id);
   const receive = async (args) => {
     const timeLeft = Math.min(timeoutMs, deadline - performance.now());
@@ -244,6 +270,7 @@ export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000,
     throw Object.assign(new AgentError('unsupported-version',
       `Unsupported ${id} CLI version or missing options: ${missing.join(', ') || 'unknown version'}.`), { version });
   }
+  let modelAvailability;
   if (id === 'agy') {
     try {
       agyCustomizationCheck();
@@ -252,6 +279,7 @@ export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000,
         : new AgentError('permission-unsupported', 'Antigravity global customization could not be checked.');
       throw Object.assign(problem, { version });
     }
+    if (checkModel && selection.model) modelAvailability = await agyModelAvailability(selection.model, receive);
   }
   let authentication = 'unknown';
   if (id === 'claude') {
@@ -274,7 +302,7 @@ export async function probeExternal(id, { cwd, selection = {}, timeoutMs = 5000,
       throw Object.assign(new AgentError('authentication', 'Claude Code official login could not be confirmed.'), { version });
     }
   }
-  return { command, version, authentication, capabilities: {
+  return { command, version, authentication, ...(modelAvailability && { modelAvailability }), capabilities: {
     resume: true, model: flags.has('--model'), effort: flags.has('--effort'),
     agentShell: false, osReadOnly: false, permission: 'provider-scoped',
   } };

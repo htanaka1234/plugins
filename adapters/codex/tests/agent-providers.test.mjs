@@ -41,6 +41,8 @@ const alternate = config.otherSessionId;
 
 if (args.includes('--version')) {
   console.log({ claude: '2.1.336 (Claude Code)', agy: '1.5.23', codex: 'codex-cli 0.173.0' }[program]);
+} else if (program === 'codex' && args[0] === 'login' && args[1] === 'status') {
+  console.log('Fixture login active');
 } else if (program === 'codex' && args.includes('mcp') && args.includes('list')) {
   json([]);
 } else if (program === 'codex' && args.includes('--help')) {
@@ -55,8 +57,14 @@ if (args.includes('--version')) {
 } else if (args[0] === 'auth' && args[1] === 'status') {
   json({ loggedIn: !credentials.unauthenticated, authMethod: 'claude.ai', apiProvider: 'firstParty' });
   process.exitCode = credentials.unauthenticated ? 1 : 0;
-} else if (args[0] === 'models') {
-  console.log('fixture-llm    Fixture LLM');
+} else if (program === 'agy' && args[0] === 'models') {
+  const input = readFileSync(0, 'utf8');
+  writeFileSync(new URL('./model-probe.json', import.meta.url), JSON.stringify({ args, input }));
+  process.stdout.write(credentials.catalog ?? 'fixture-llm\tFixture LLM\n');
+  if (credentials.catalogError) {
+    console.error(credentials.catalogError);
+    process.exitCode = 1;
+  }
 } else {
   const resumed = has('--resume') || has('--conversation');
   const scenario = resumed ? credentials.resume ?? credentials : credentials;
@@ -198,8 +206,9 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
   }
   const access = ['--allow-external', '--external-access', 'scoped'];
   async function invoke(command, args, extraEnv = {}, preload) {
+    const entry = command === 'doctor' ? [join(plugin, 'runtime', 'doctor.mjs')] : [runner, command];
     const contract = [...(preload ? ['--import', pathToFileURL(preload).href] : []),
-      runner, command, '--cwd', repo, '--state-dir', state, ...args];
+      ...entry, '--cwd', repo, '--state-dir', state, ...args];
     let stdio;
     try {
       stdio = { ...await exec(process.execPath, contract, {
@@ -211,6 +220,13 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
     }
     const result = stdio.stdout.trim().startsWith('{') ? JSON.parse(stdio.stdout) : null;
     return { ...stdio, result };
+  }
+  function doctor(...options) {
+    return invoke('doctor', ['--json', ...options]);
+  }
+  function modelProbe() {
+    const path = join(directory, 'model-probe.json');
+    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
   }
   function run(provider, { brief = '日本語の委任タスク', options = [], consent = true, kind = 'review', env, preload } = {}) {
     const task = file('依頼.txt', brief);
@@ -236,7 +252,7 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
     return readdirSync(directory).filter((name) => name.startsWith('receipt-'))
       .map((name) => JSON.parse(readFileSync(join(directory, name), 'utf8')));
   }
-  return { batch, batchPlan, dispatchBatch, env, file, git, receipts, repo, resume, run, scope, state };
+  return { batch, batchPlan, dispatchBatch, doctor, env, file, git, modelProbe, receipts, repo, resume, run, scope, state };
 }
 
 function assertComplete(execution) {
@@ -465,6 +481,44 @@ test('Windows Claude transport preserves interruption and the original deadline'
   assert.deepEqual(receipts(), []);
   const exchanges = readFileSync(join(dirname(preload), 'head-requests.jsonl'), 'utf8').trim().split('\n');
   assert.equal(exchanges.length, 2);
+});
+
+for (const [label, scenario, status, category, detail] of [
+  ['listed model', { catalog: '\r\ngemini-fixture\tGemini Fixture\r\n' }, 'available', null, /is listed/],
+  ['missing exact ID', { catalog: 'gemini-fixture-high\tGemini Fixture High\nother-fixture\tgemini-fixture\n' },
+    'unavailable', 'model-unavailable', /is absent/],
+  ['unrecognized catalog', { catalog: 'gemini-fixture Gemini Fixture\n' },
+    'unknown', 'model-catalog-unrecognized', /Could not verify/],
+  ['failed catalog', { catalog: '', catalogError: 'Not logged in. Sign in required.' },
+    'unknown', 'authentication', /Could not verify/],
+]) {
+  test(`doctor checks the configured Antigravity model: ${label}`, async (t) => {
+    const model = 'gemini-fixture';
+    const { doctor, modelProbe, receipts } = fixture(t, {
+      scenario: { agy: scenario },
+      config: { providers: { agy: { enabled: true, model } } },
+    });
+    const execution = await doctor();
+    const check = execution.result?.checks.find(({ id }) => id === 'agy');
+    assert.ok(check, execution.stderr);
+    assert.deepEqual(check.modelAvailability, { model, status, category });
+    assert.equal(check.required, false);
+    assert.match(check.detail, detail);
+    assert.deepEqual(modelProbe(), { args: ['models'], input: '' });
+    assert.deepEqual(receipts(), []);
+  });
+}
+
+test('Antigravity skips catalog lookup for an unconfigured model and when dispatching a task', async (t) => {
+  const { doctor, modelProbe, run } = fixture(t, { config: { providers: { agy: { enabled: true } } } });
+  const execution = await doctor('--provider', 'agy');
+  const check = execution.result?.checks.find(({ id }) => id === 'agy');
+  assert.ok(check, execution.stderr);
+  assert.equal(check.modelAvailability, undefined);
+  assert.equal(modelProbe(), null);
+
+  assertComplete(await run('agy', { options: ['--model', 'gemini-fixture'] }));
+  assert.equal(modelProbe(), null);
 });
 
 test('Antigravity resumes the recorded ID and workspace before sending the next task', async (t) => {
