@@ -193,3 +193,42 @@ test('Windows reports an unverified tree at the deadline when an exited root lef
     assert.equal(result.stopped, 'timeout');
     assert.match(result.stopError, /root exited.*descendants/);
   });
+
+test('Windows App Server launcher stops an inherited stdout holder and preserves the root exit code',
+  { skip: process.platform !== 'win32' }, async (t) => {
+    const files = fixture(t);
+    const [leader, worker] = files.args;
+    writeFileSync(leader, `
+      import { spawn } from 'node:child_process';
+      import { existsSync } from 'node:fs';
+      import { setTimeout as wait } from 'node:timers/promises';
+      const [worker, heartbeat, ready] = process.argv.slice(2);
+      spawn(process.execPath, [worker, heartbeat, ready], {
+        stdio: ['ignore', 'inherit', 'ignore'], detached: true, windowsHide: true,
+      }).unref();
+      const deadline = Date.now() + 3000;
+      while (!existsSync(ready) && Date.now() < deadline) await wait(20);
+      process.exit(existsSync(ready) ? 9 : 10);
+    `);
+    writeFileSync(worker, `console.log('stdout inherited');\n${readFileSync(worker, 'utf8')}`);
+
+    const launcher = join(here, 'windows-app-server.ps1');
+    const launch = { command: process.execPath, args: files.args };
+    const encoded = Buffer.from(JSON.stringify(launch)).toString('base64');
+    let output = '';
+    let stderr = '';
+    const result = await runManagedProcess({
+      command: 'pwsh.exe', args: ['-NoProfile', '-NonInteractive', '-File', launcher, encoded],
+    }, [], {
+      detached: false, stdio: ['ignore', 'pipe', 'pipe'], timeoutMs: 8000,
+      onSpawn(_pid, child) {
+        child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+        child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+      },
+    });
+    assert.equal(result.code, 9, stderr);
+    assert.equal(result.stopped, undefined);
+    assert.equal(result.stopError, undefined);
+    assert.match(output, /stdout inherited/);
+    await checkStopped(files);
+  });

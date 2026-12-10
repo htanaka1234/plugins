@@ -61,7 +61,9 @@ export function runManagedProcess(spec, args, { input, timeoutMs, onSpawn, abort
       resolve({ code: null, signal: null, stopped: 'interrupted' });
       return;
     }
-    const child = spawn(spec.command, [...spec.args, ...args], { ...options, detached: true, windowsHide: true });
+    // POSIX cleanup requires an isolated process group.
+    const detached = process.platform !== 'win32' || options.detached !== false;
+    const child = spawn(spec.command, [...spec.args, ...args], { ...options, detached, windowsHide: true });
     let abnormalExit;
     let persistenceError;
     let stopped;

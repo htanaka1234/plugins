@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { codexCommand } from '../runtime/common.mjs';
 import { runManagedProcess } from '../runtime/process.mjs';
+
+function appServerCommand(configArgs) {
+  const codex = codexCommand();
+  const launch = { command: codex.command, args: [...codex.args, ...configArgs, 'app-server', '--listen', 'stdio://'] };
+  if (process.platform !== 'win32') return launch;
+  const script = fileURLToPath(new URL('./windows-app-server.ps1', import.meta.url));
+  const encoded = Buffer.from(JSON.stringify(launch)).toString('base64');
+  return { command: 'pwsh.exe', args: ['-NoProfile', '-NonInteractive', '-File', script, encoded] };
+}
 
 // A fresh stdio connection models an App Server restart. The process deadline
 // also applies if a protocol version stops answering one of the requests.
@@ -12,8 +22,8 @@ export async function withAppServer({ cwd, env, configArgs = [], timeoutMs = 30_
   let completedTurn;
   let tokenUsage;
   const itemCounts = new Map();
-  const finished = runManagedProcess(codexCommand(), [...configArgs, 'app-server', '--listen', 'stdio://'], {
-    cwd, env, timeoutMs, stdio: ['pipe', 'pipe', 'ignore'],
+  const finished = runManagedProcess(appServerCommand(configArgs), [], {
+    cwd, env, timeoutMs, detached: false, stdio: ['pipe', 'pipe', 'ignore'],
     onSpawn(_pid, process) {
       child = process;
       child.stdin.on('error', () => {});
