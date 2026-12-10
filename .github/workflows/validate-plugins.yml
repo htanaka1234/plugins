@@ -73,4 +73,6 @@ jobs:
         run: node --test adapters/codex/tests/codex-cli-smoke.mjs
 
       - name: Verify installed skills and plugin toggles through App Server
-        run: node --test adapters/codex/tests/app-server-plugin.mjs
+        timeout-minutes: 5
+        # A failed Windows shutdown can leave handles open after the test reports its failure.
+        run: node --test --test-force-exit adapters/codex/tests/app-server-plugin.mjs
