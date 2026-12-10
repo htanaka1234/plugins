@@ -51,7 +51,7 @@ test('App Server resolves installed skills, selects the full body and persists d
   const list = async (request) => {
     const { data } = await request('skills/list', { cwds: [cwd], forceReload: true });
     assert.equal(data.length, 1);
-    return data[0].skills.filter((skill) => skill.pluginId === pluginId || skill.name.startsWith('pstack:'));
+    return data[0].skills.filter((skill) => skill.pluginId === pluginId);
   };
   const setEnabled = (request, value) => request('config/value/write', {
     keyPath: `plugins."${pluginId}".enabled`, value, mergeStrategy: 'replace',
