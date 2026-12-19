@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readCodexEvents } from '../runtime/codex-session.mjs';
+import { resolveAgent, validateAgentConfig } from '../runtime/agent-config.mjs';
 import { copyFixtureTree } from './fixture-files.mjs';
 
 const exec = promisify(execFile);
@@ -159,7 +160,7 @@ function fixture(t) {
   writeFileSync(mock, mockCodex);
 
   const runner = join(plugin, 'runtime', 'pstack.mjs');
-  const env = { ...process.env, PSTACK_CODEX: mock, PSTACK_FIXTURE_RUNNER: runner };
+  const env = { ...process.env, CODEX_HOME: join(directory, 'codex home'), PSTACK_CODEX: mock, PSTACK_FIXTURE_RUNNER: runner };
   function start(kind, task, more = [], extra = {}) {
     const taskPath = join(directory, `${task}.md`);
     writeFileSync(taskPath, `日本語 task: ${task}`);
@@ -319,6 +320,68 @@ test('review snapshots the index, Windows-style working text, binary changes and
   const worktrees = JSON.parse(found.stdout);
   assert.equal(worktrees.length, 2);
   assert.ok(worktrees.some(({ worktree, detached }) => worktree.includes('作業 ログ') && detached));
+});
+
+test('role models keep panel selection, workflow overrides and provider defaults separate', () => {
+  const config = {
+    roleModels: {
+      defaultEffort: 'high', feature: { model: 'implementation' },
+      'arena-runners': [{ model: 'candidate' }], 'arena-cross-judge-pool': [{ model: 'judge', effort: 'max' }],
+    },
+    workflows: { feature: { model: 'workflow' } },
+    providers: { claude: { enabled: true, model: 'external' } },
+  };
+  const worker = { kind: 'worker', workflow: 'feature' };
+  assert.equal(resolveAgent(config, worker).model, 'workflow');
+  assert.equal(resolveAgent(config, { ...worker, model: 'explicit' }).model, 'explicit');
+  assert.equal(resolveAgent(config, { ...worker, provider: 'claude' }).effort, undefined);
+  const arena = { workflow: 'arena', role: 'architect', panelIndex: 0 };
+  assert.equal(resolveAgent(config, arena).model, 'candidate');
+  const judge = resolveAgent(config, { ...arena, role: 'judge' });
+  assert.deepEqual([judge.model, judge.effort], ['judge', 'max']);
+  for (const change of [{ panelIndex: 1 }, { panelIndex: -1 }, { panelIndex: '0' }, { role: 'reviewer' }, { provider: 'claude' }]) {
+    assert.throws(() => resolveAgent(config, { ...arena, ...change }), /panelIndex/);
+  }
+  for (const roleModels of [{ unknown: {} }, { defaultEffort: 'invalid' }, { feature: { model: 'a'.repeat(129) } },
+    { feature: [] }, { 'arena-runners': [] },
+    { 'arena-runners': [{}] }, { feature: { model: 'a', provider: 'invalid' } }]) {
+    assert.throws(() => validateAgentConfig({ roleModels }), /roleModels/);
+  }
+});
+
+test('role-models merges by key and routes global and local choices through run and batch', async (t) => {
+  const { gitRoot, runner, env, state, start } = fixture(t);
+  const home = env.CODEX_HOME;
+  mkdirSync(home);
+  mkdirSync(join(gitRoot, '.codex'));
+  const cli = async (...args) => JSON.parse((await exec(process.execPath, [runner, ...args], { env, cwd: home })).stdout);
+  writeFileSync(join(home, 'pstack.json'), JSON.stringify({ roleModels: {
+    defaultEffort: 'high', feature: { model: 'global' }, 'bug-fix': { model: 'repair', effort: 'max' },
+    'interrogate-reviewers': [{ model: 'first' }, { model: 'second', effort: 'low' }],
+    'arena-runners': [{ model: 'one' }, { model: 'two' }],
+  } }));
+  writeFileSync(join(gitRoot, '.codex', 'pstack.json'), JSON.stringify({
+    roles: { implementer: { model: 'legacy' } },
+    roleModels: { defaultEffort: 'medium', feature: { model: 'local' }, 'arena-runners': [{ model: 'new' }] },
+  }));
+  const global = await cli('role-models', '--global');
+  assert.equal(global.defaultEffort, 'high');
+  assert.deepEqual(global.feature, [{ model: 'global', effort: 'high' }]);
+  const merged = await cli('role-models', '--cwd', gitRoot);
+  assert.deepEqual(merged['arena-runners'], [{ model: 'new', effort: 'medium' }]);
+  assert.deepEqual(merged['bug-fix'], [{ model: 'repair', effort: 'max' }]);
+  const run = JSON.parse((await start('worker', 'worker A', ['--workflow', 'feature'])).stdout);
+  assert.equal(run.requestedModel, 'local');
+  assert.equal(run.requestedReasoningEffort, 'medium');
+  writeFileSync(join(home, 'brief.md'), '日本語 task: Review the patch.');
+  writeFileSync(join(home, 'plan.json'), JSON.stringify({
+    workflow: 'interrogate', tasks: [1, 0].map((panelIndex) => ({
+      id: 'review-' + panelIndex, kind: 'review', role: 'adversary', skill: 'interrogate', taskFile: 'brief.md', panelIndex,
+    })),
+  }));
+  const batch = await cli('batch', '--cwd', gitRoot, '--plan', 'plan.json', '--state-dir', state);
+  assert.deepEqual(batch.tasks.map((task) => [task.requestedModel, task.requestedReasoningEffort]),
+    [['second', 'low'], ['first', 'medium']]);
 });
 
 test('two concurrent workers each start from HEAD and keep changes in their own worktree', async (t) => {

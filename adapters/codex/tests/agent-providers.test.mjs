@@ -233,8 +233,8 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
     return invoke('run', ['--kind', kind, '--skill', 'interrogate', '--task-file', task,
       ...(provider ? ['--provider', provider] : []), '--scope-file', scope, ...(consent ? access : []), ...options], env, preload);
   }
-  function resume(runDirectory, { brief = '前回の続きです', options = [], env, preload } = {}) {
-    return invoke('resume', ['--run', runDirectory, '--task-file', file('継続.txt', brief), ...access, ...options], env, preload);
+  function resume(runDirectory, { brief = '前回の続きです', options = [], env, preload, consent = true } = {}) {
+    return invoke('resume', ['--run', runDirectory, '--task-file', file('継続.txt', brief), ...(consent ? access : []), ...options], env, preload);
   }
   function batchPlan(workflow, tasks, options = {}) {
     const task = file('一括依頼.txt', '日本語の一括委任タスク');
@@ -242,8 +242,8 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
       kind: 'review', skill: 'interrogate', taskFile: relative(directory, task), scopeFile: relative(directory, scope), ...entry,
     })) }));
   }
-  function dispatchBatch(plan, { resumeBatch, preload } = {}) {
-    return invoke('batch', ['--plan', plan, ...access, ...(resumeBatch ? ['--resume-batch', resumeBatch] : [])], {}, preload);
+  function dispatchBatch(plan, { resumeBatch, preload, consent = true } = {}) {
+    return invoke('batch', ['--plan', plan, ...(consent ? access : []), ...(resumeBatch ? ['--resume-batch', resumeBatch] : [])], {}, preload);
   }
   function batch(workflow, tasks, options) {
     return dispatchBatch(batchPlan(workflow, tasks, options));
@@ -438,6 +438,45 @@ test('repository provider settings alone cannot authorize external transmission'
   assert.notEqual(execution.code, 0);
   assert.match(execution.result?.errorCategory ?? execution.stderr, /consent|allow-external|authoriz/i);
   assert.deepEqual(receipts(), []);
+});
+
+test('global scoped consent applies to run, batch and resume, and repository denial revokes it', async (t) => {
+  const { env, repo, run, resume, dispatchBatch, batchPlan, receipts } = fixture(t, { config: { providers: {} } });
+  mkdirSync(env.CODEX_HOME, { recursive: true });
+  writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({
+    providers: { claude: { enabled: true, sharing: 'scoped' }, agy: { enabled: true, sharing: 'ask' } },
+  }));
+  const inherited = { consent: false };
+  const first = assertComplete(await run('claude', inherited));
+  assertComplete(await resume(runDirectory(first), inherited));
+  assertComplete(await dispatchBatch(batchPlan('interrogate', [{ id: 'review', provider: 'claude' }]), inherited));
+  assertFailure(await run('agy', inherited), 'external-consent-required', false);
+  assertFailure(await run('claude', { ...inherited, options: ['--external-access', 'unrestricted'] }), 'permission-unsupported', false);
+  writeFileSync(join(repo, '.codex', 'pstack.json'), JSON.stringify({
+    providers: { claude: { sharing: 'deny' }, agy: { enabled: false } },
+  }));
+  assertFailure(await resume(runDirectory(first)), 'external-consent-required');
+  assertFailure(await run('claude', { env: { PSTACK_EXTERNAL_REPO: repo } }), 'external-consent-required', false);
+  assertFailure(await run('agy'), 'provider-disabled');
+  assert.equal(receipts().length, 3);
+});
+
+test('only trusted exact checkout overrides can grant standing consent', async (t) => {
+  const { env, repo, run, receipts } = fixture(t, { config: {
+    providers: { claude: { enabled: true, sharing: 'scoped' } },
+  } });
+  mkdirSync(env.CODEX_HOME, { recursive: true });
+  const global = join(env.CODEX_HOME, 'pstack.json');
+  const grant = { providers: { claude: { enabled: true, sharing: 'scoped' } } };
+  const inherited = { consent: false };
+  assertFailure(await run('claude', inherited), 'external-consent-required', false);
+  writeFileSync(global, JSON.stringify({ repositories: { [dirname(repo)]: grant } }));
+  assertFailure(await run('claude', inherited), 'external-consent-required', false);
+  writeFileSync(global, JSON.stringify({ providers: { claude: { sharing: 'deny' } }, repositories: { [repo]: grant } }));
+  assertComplete(await run('claude', inherited));
+  writeFileSync(join(repo, '.codex', 'pstack.json'), JSON.stringify({ providers: { claude: { sharing: 'ask' } } }));
+  assertFailure(await run('claude', inherited), 'external-consent-required', false);
+  assert.equal(receipts().length, 1);
 });
 
 test('a terminal worker cannot recursively launch an external provider', async (t) => {
@@ -758,6 +797,53 @@ test('a timed-out task records ambiguous execution and stops its CLI process', a
   assert.ok(receipt.prompt);
   assert.equal(receipt.finished, undefined);
   assert.throws(() => process.kill(receipt.pid, 0), { code: 'ESRCH' });
+});
+
+test('role panels dispatch through Claude and agy using model defaults, signals and explicit effort', async (t) => {
+  const { batch, run, receipts, env } = fixture(t, { config: { roleModels: {
+    modelDefaults: { 'claude-test': { effort: 'medium' } },
+  } } });
+  mkdirSync(env.CODEX_HOME, { recursive: true });
+  writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({ roleModels: {
+    defaultEffort: 'low',
+    modelDefaults: { 'gemini-4-neon': { effort: 'high', promotions: { disagreement: 'xhigh' } } },
+    'strongest-judgment': [{ provider: 'claude', model: 'claude-test' }, { provider: 'agy', model: 'gemini-4-neon' }],
+  } }));
+  const result = assertComplete(await batch('strongest-judgment', [
+    { id: 'a', panelIndex: 0 }, { id: 'b', panelIndex: 1, signals: ['disagreement'] },
+  ]));
+  assert.deepEqual(result.tasks.map((task) => task.actualProvider), ['claude', 'agy']);
+  assertComplete(await run(undefined, { options: ['--workflow', 'strongest-judgment', '--panel-index', '1',
+    '--signal', 'disagreement', '--effort', 'medium'] }));
+  const calls = receipts();
+  assert.equal(calls.find((call) => call.program === 'claude').effort, 'medium');
+  const gemini = calls.filter((call) => call.program === 'agy');
+  assert.deepEqual(gemini.map((call) => call.model).sort(), ['gemini-4-neon-medium', 'gemini-4-neon-xhigh']);
+  assert.ok(gemini.every((call) => !call.args.some((arg) => arg.startsWith('--effort'))));
+});
+
+test('parallel companion joins a matched pair once with no tools or persistent session', async (t) => {
+  const { batch, receipts, env } = fixture(t);
+  mkdirSync(env.CODEX_HOME, { recursive: true });
+  writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({ parallelCompanion: {
+    whenModels: ['gpt-one', 'gpt-two'], provider: 'claude', model: 'claude-test', effort: 'high', mode: 'isolated-patch',
+  } }));
+  const result = assertComplete(await batch('interrogate', [
+    { id: 'a', model: 'gpt-one' }, { id: 'b', model: 'gpt-two' },
+  ]));
+  assert.equal(result.tasks.length, 3);
+  const calls = receipts().filter((call) => call.program === 'claude');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, 'claude-test');
+  assert.ok(calls[0].args.includes('--no-session-persistence'));
+  assert.equal(calls[0].args[calls[0].args.indexOf('--tools') + 1], '');
+  assert.equal(result.tasks[2].sessionId, null);
+  const existing = assertComplete(await batch('interrogate', [
+    { id: 'a', model: 'gpt-one' }, { id: 'b', model: 'gpt-two' },
+    { id: 'c', provider: 'claude', model: 'claude-test' },
+  ]));
+  assert.equal(existing.tasks.length, 3);
+  assert.equal(receipts().filter((call) => call.program === 'claude').length, 2);
 });
 
 test('parallel external reviews see one scope snapshot and retain the successful result if a peer fails', async (t) => {

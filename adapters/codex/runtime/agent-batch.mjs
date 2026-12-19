@@ -11,7 +11,7 @@ import { readState, withRunLock, writeState } from './continuation-state.mjs';
 import { commitAt, prepareStateDirectory, projectRoot } from './worktree.mjs';
 
 const taskKeys = ['id', 'kind', 'skill', 'taskFile', 'role', 'provider', 'model', 'effort', 'scopeFile', 'base',
-  'timeoutSeconds', 'excludeProviders', 'excludeVendors'];
+  'panelIndex', 'signals', 'timeoutSeconds', 'excludeProviders', 'excludeVendors'];
 const vendors = { codex: 'openai', claude: 'anthropic', agy: 'google' };
 
 export function modelVendor(model) {
@@ -98,10 +98,39 @@ function hasDistinctProviderVendors(results, required) {
   });
 }
 
+function addParallelCompanions(plan, config) {
+  const rule = config.parallelCompanion;
+  if (!rule) return;
+  const groups = new Map();
+  for (const task of plan.tasks) {
+    if (task.role === 'judge' || task.excludeProviders || task.excludeVendors) continue;
+    let selected;
+    try {
+      selected = resolveAgent(config, { ...task, workflow: plan.workflow });
+    } catch {
+      continue;
+    }
+    const key = JSON.stringify([task.kind, selected.role, task.skill, task.taskFile, task.scopeFile, task.base]);
+    if (!groups.has(key)) groups.set(key, new Map());
+    groups.get(key).set(selected.provider + '/' + selected.model, task);
+  }
+  for (const group of groups.values()) {
+    if (!rule.whenModels.every((model) => group.has('codex/' + model)) || group.has(rule.provider + '/' + rule.model)) continue;
+    const { kind, role, skill, taskFile, scopeFile, base } = group.get('codex/' + rule.whenModels[0]);
+    const id = 'companion-' + plan.tasks.length;
+    if (plan.tasks.length >= 32 || plan.tasks.some((task) => task.id === id)) {
+      throw new Error('Cannot allocate parallel companion ' + id + '.');
+    }
+    plan.tasks.push({ id, kind, role, skill, taskFile, scopeFile, base, provider: rule.provider,
+      model: rule.model, effort: rule.effort, companion: true });
+  }
+}
+
 export async function runBatch(options, context) {
   const plan = planAt(realpathSync(options.plan));
   const repo = projectRoot(resolve(options.cwd ?? '.'));
   const config = readConfig(repo);
+  addParallelCompanions(plan, config);
   const budget = executionBudget(config);
   const state = prepareStateDirectory(repo, resolve(options.stateDir ?? stateDirectory()));
   const directory = options.resumeBatch ? realpathSync(options.resumeBatch) : mkdtempSync(join(state, 'batch-'));
@@ -200,7 +229,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           arenaBrief ??= brief;
           if (arenaBrief !== brief) throw new AgentError('snapshot-mismatch', 'Arena candidates must receive the same task file content.');
         }
-        if (plan.workflow === 'swarm' && request.kind === 'worker') {
+        if (plan.workflow === 'swarm' && request.kind === 'worker' && !request.companion) {
           if (!paths?.length) throw new AgentError('scope-rejected', 'Swarm workers require a nonempty approved write scope.');
           if (paths.some((file) => swarmPaths.has(file.toLowerCase()))) {
             throw new AgentError('scope-rejected', 'Swarm worker write scopes overlap.');
@@ -216,7 +245,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
             errorCategory: 'dispatch-uncertain', error: 'A prior attempt was dispatched and requires manual reconciliation.' });
           continue;
         }
-        if (selection.provider !== 'codex') assertExternalAuthorization(repo, request);
+        if (selection.provider !== 'codex') assertExternalAuthorization(repo, request, config.providers[selection.provider].sharing);
         if (paths && !scopes.has(key)) scopes.set(key, captureScope(repo, base, paths, request.kind, batchHead));
         const scope = scopes.get(key);
         const snapshotId = scope?.id ?? null;

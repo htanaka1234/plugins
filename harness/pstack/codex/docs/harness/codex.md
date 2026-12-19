@@ -19,6 +19,14 @@ Read this file before following a pstack workflow in Codex. Its mappings take pr
 | `resume` | Wait for a live worker in the current turn. For a saved Codex continuation plan, inspect it with `runtime/continue.mjs status`. For an external provider, use the original run directory with `runtime/pstack.mjs resume`. |
 | `file_attachments` | Put applicable absolute or worktree-relative paths in the brief and check that the worker can read them. |
 
+## Resolve pstack roles
+
+Before delegation, run `node "<pstack>/runtime/pstack.mjs" role-models --cwd "<repo>"`. The [role table](../../README.md#pstack-role-models) maps each playbook to a workflow and role. The command merges global and repository choices. If an entry is missing, follow existing routing. For native Codex subagents, pass the selected model and effort separately. Use `judgment-and-prose` for delegated writing and judgment, `strongest-judgment` for the most demanding decisions, and `swarm-workers` for mechanical work. Use the matching playbook key for code. These settings do not change the parent model.
+
+Before each dispatch, classify the task using the [signal table](../../README.md#task-signals). Pass each applicable condition to `role-models` and `run` with `--signal`, or set `signals` on each batch task. Reassess after failed attempts or reviewer disagreement. Use the resolved effort. Supply the workflow and role, and one task per selected panel member with its original index. Only pass Codex models to native subagents. Use scoped CLI delegation for other providers. Report unavailable seats and never silently substitute a model.
+
+Honor the global `parallelCompanion` rule for the same brief in parallel. Use a batch for matched models, with identical task and scope files. The runtime adds the companion once. For native parallel delegation, include a single authorized Claude Code participant with that rule's model and effort, the same criteria and only the necessary excerpts. Run from a neutral directory with `rtk proxy claude -p --safe-mode --model <model> --effort <effort> --no-session-persistence --strict-mcp-config --tools "" --output-format json`. Require successful exit, false `is_error` and matching `modelUsage`. Request a patch for implementation. Verify it locally, include the result in the synthesis and report failures. Keep cross-judges separate. Do not add Claude elsewhere unless configured or explicitly requested. Never infer permission to use external providers from a role assignment. Keep separate participation rules and cross-vendor checks in force.
+
 ## Worker kickoff and evidence
 
 For a native Codex subagent, start the kickoff with `Read <pstack>/skills/poteto-mode/worker.md before anything else.` Add the absolute paths of this guide, `<pstack>/skills/poteto-mode/SKILL.md`, the routed skill, and the relevant agent instructions. Give the worker the objective, work scope, and evidence required. Keep the package path fixed across the run.
@@ -37,7 +45,7 @@ The exit status, session completion, and reported verification answer different 
 
 Keep Codex responsible for the plan, evidence checks, and integration. Choose an external provider when independent judgment or parallel implementation warrants the call. Check the workspace policy, requested permission level, provider readiness, and budget before launch. Use the package's [configuration and usage reference](../../README.md).
 
-For a single task, use `run` with the workflow and role so repository routing applies. Add `--provider` to select an explicit provider. External runs require an enabled provider and trusted authorization to share the task and scoped files. Set `--allow-external` only when the user authorized the share, or use the trusted host setting `PSTACK_EXTERNAL_REPO` for the exact repository. Use `--external-access scoped` for provider-level permission controls. If the task requires OS-enforced read-only, use the Codex CLI review sandbox and report any unmet vendor requirement. Keep host approval requirements in force.
+For a single task, use `run` with the workflow and role so repository routing applies. Add `--provider` to select an explicit provider. External runs require an enabled provider and trusted authorization to share the task and scoped files. Inspect `node "<pstack>/runtime/pstack.mjs access --cwd "<repo>"` first. Respect `deny`. For `scoped` CLI access, retain the approved scope file and omit consent flags. For `ask`, set `--allow-external` only when the user authorized the share, or use the trusted host setting `PSTACK_EXTERNAL_REPO` for the exact repository. Use `--external-access scoped` for provider-level permission controls. If the task requires OS-enforced read-only, use the Codex CLI review sandbox and report any unmet vendor requirement. Keep host approval requirements in force.
 
 Write the task as UTF-8 Markdown. Include the goal, rules, base, constraints, required output, and verification conditions. Write the approved source scope as a JSON array of literal repository-relative file paths. Check both inputs for secrets. Send only what the worker needs. Example for an authorized Claude Code review:
 
@@ -76,7 +84,7 @@ For bounded local work with verifiable serial steps, follow the [resumable-plan 
 
 | Upstream model setting | Codex behavior |
 | --- | --- |
-| `pstack-models.mdc` under `.cursor/rules/` or an always-applied rule | Read `.codex/pstack.json` in the target Git repository. The pstack runtime reads this file explicitly. Do not add the model rules to `AGENTS.md`. |
+| `pstack-models.mdc` under `.cursor/rules/` or an always-applied rule | Read global and repository settings with `role-models` as described above. The pstack runtime reads this file explicitly. Do not add the model rules to `AGENTS.md`. |
 | `claude-`, `gemini-`, `grok-`, or `gpt-` role and effort slugs | Use the model ID and reasoning effort supported by the selected official CLI and account. Pass these separately with `--model` and `--effort` or the adapter settings. Cursor suffixes carry no meaning in the adapter. |
 | `inherit-parent`, `auto` | Omit the model override to keep the provider default. The Codex CLI default can differ from the interactive selection. |
 | Agent role models and cross-vendor judges | Use a native Codex subagent override when available. Use the independent runner for an external provider. Verify the actual author and judge providers from their results. |

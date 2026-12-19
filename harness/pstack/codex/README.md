@@ -177,9 +177,107 @@ To select a model for independent runs, create `.codex/pstack.json` in the targe
 
 Both keys are optional and continue to configure Codex. Setting a Codex effort requires an explicit model. Without a selection, the CLI uses its own defaults. Existing `continue.mjs` plans remain serial Codex sessions.
 
+### Pstack role models
+
+Ask `$pstack:setup-pstack` to set a role globally or for this repository. For example, “Set the global default effort to high and use medium for the second Arena runner.” The global file is `$CODEX_HOME/pstack.json` or `~/.codex/pstack.json`. It accepts `roleModels`, `parallelCompanion` and [external access settings](#external-access). Keep project-specific model overrides in the repository’s `.codex/pstack.json`.
+
+Repository roles replace whole global entries, including ordered panels. Repository `modelDefaults` replace individual models. Delete an override to inherit again. Each entry takes a `provider` (`codex` by default, `claude` or `agy`), a `model` and optional `effort`. A role effort overrides the model default and then the shared default. External dispatch still requires provider enablement, authorization and an approved scope. For Antigravity use `gemini-4-neon` or `gemini-helium` with a separate effort. The runner appends the level to the model ID and omits the unsupported effort flag.
+
+```json
+{
+  "roleModels": {
+    "defaultEffort": "high",
+    "modelDefaults": {
+      "implementation-model": { "effort": "medium", "promotions": { "complex-state": "xhigh" } }
+    },
+    "feature": { "model": "implementation-model" },
+    "arena-runners": [
+      { "model": "first-model" },
+      { "provider": "claude", "model": "second-model", "effort": "xhigh" }
+    ]
+  }
+}
+```
+
+| Role key | Workflow | Runtime role |
+| --- | --- | --- |
+| `feature`, `refactoring`, `perf-issue`, `hillclimb` | Same as key | `implementer` |
+| `bug-fix` | `bug-fix` | `implementer` or `debugger` |
+| `judgment-and-prose`, `strongest-judgment` | Same as key | `reviewer` or `judge` |
+| `swarm-workers` | `swarm` | `implementer` |
+| `thermos-reviewers` | `thermos` | `reviewer` |
+| `no-comments-reviewer` | `no-comments` | `reviewer` |
+
+| Ordered list key | Workflow | Runtime role |
+| --- | --- | --- |
+| `arena-runners` | `arena` | `architect` or `implementer` |
+| `arena-cross-judge-pool` | `arena` | `judge` |
+| `interrogate-reviewers` | `interrogate` | `adversary` |
+
+The two judgment roles and `thermos-reviewers` also accept ordered panels. Use one task per participant and synthesize their results. The cross-judge list is a pool. Filter it by author exclusions before dispatch.
+
+Inspect global or merged entries without starting an agent. The output includes the configured `defaultEffort` and an ordered array for each configured role. A single model appears in a one-element array. These commands show role settings before task and workflow overrides. They do not verify account access.
+
+```sh
+node <pstack>/runtime/pstack.mjs role-models --global
+node <pstack>/runtime/pstack.mjs role-models --cwd <repo>
+```
+
+For a single role, pass the matching `--workflow` and `--role` to `run`. For a panel, add a zero-based `panelIndex` to each selected batch task. For example, in an `arena` plan, `{"id":"b","kind":"worker","skill":"poteto-mode","taskFile":"brief.md","role":"implementer","panelIndex":1}` selects the second runner. Use `--panel-index` for an individual run. Omitting the index keeps ordinary routing. An index never launches additional tasks or relaxes judge exclusions. Thermos is a routing name for callers that supply that workflow. This package has no Thermos skill.
+
+#### Task signals
+
+The parent selects conditions based on the brief and observed evidence. The runner takes the highest applicable effort without lowering an existing choice. Explicit task effort wins. Pass repeated `--signal` flags to `role-models` or `run`, or set `"signals": ["complex-state", "repeated-failure"]` on a batch task. With no signal the base effort applies. The runner does not infer difficulty from keywords.
+
+| Signal | When to apply |
+| --- | --- |
+| `cross-subsystem`, `unknown-cause` | Changes span subsystems or a defect has no known cause |
+| `concurrency`, `complex-state`, `repeated-failure` | Hard synchronization, complex transitions or repeated failed fixes |
+| `architecture`, `design-decision`, `independent-review` | Architectural change, major design choice or independent assessment |
+| `requirements`, `global-optimization`, `disagreement` | Reconsider requirements, weigh system-wide tradeoffs or reconcile conflicting conclusions |
+
+#### Parallel companion
+
+Only the global file accepts a top-level rule such as `"parallelCompanion": {"whenModels":["gpt-a","gpt-b"],"provider":"claude","model":"claude-example","effort":"high","mode":"isolated-patch"}`. Matching Codex tasks in one batch must share the same kind, role, skill, task file, scope file and base. The runner adds one tool-free Claude participant if missing, subject to the same permissions and budgets. It skips judges and tasks with author exclusions. The companion receives the brief and scoped evidence, returns text or a proposed patch, and cannot resume. The parent checks the result and integrates verified changes. Remove the global rule to disable it.
+
 ## External agents
 
 Codex owns task selection, verification, and integration. The runner can dispatch approved tasks to the official Claude Code CLI (`claude`). Direct Antigravity (`agy`) runs still reject unexpected tools before dispatch. [Compatibility report](https://github.com/htanaka1234/plugins/blob/4b0a343424d564a8cdc946293f179653e74085b8/adapters/codex/docs/desktop-compatibility-report.md) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
+
+### External access
+
+Use `$pstack:setup-pstack` to configure Claude Code (`claude`) and Antigravity CLI (`agy`) independently. Enablement and permission to share are separate. The defaults are disabled and `ask`. Inspect the effective settings without contacting either provider.
+
+```sh
+node <pstack>/runtime/pstack.mjs access --global
+node <pstack>/runtime/pstack.mjs access --cwd <repo>
+```
+
+In the global `$CODEX_HOME/pstack.json` (default `~/.codex/pstack.json`), use `providers` for defaults and `repositories` for exceptions. Use the exact absolute Git root printed as `repo` by `access`. The following example gives standing permission to Claude only in one checkout.
+
+```json
+{
+  "providers": {
+    "claude": { "enabled": true, "sharing": "ask" },
+    "agy": { "enabled": false }
+  },
+  "repositories": {
+    "C:/src/example": {
+      "providers": { "claude": { "sharing": "scoped" } }
+    }
+  }
+}
+```
+
+| Sharing mode | Effect on run, batch and resume |
+| --- | --- |
+| `ask` | Require one-time flags or the trusted host setting and scoped access. |
+| `scoped` | Preauthorize the task and approved file scope for this CLI. Both authorization flags may be omitted. |
+| `deny` | Block sharing even with flags or the trusted host setting. |
+
+A global `scoped` grant applies to every checkout unless restricted. Use it only if that scope is intended. New tasks still require a scope file. Use `[]` for a prompt-only review. Container execution and Gemini Web retain their separate authorization checks.
+
+Fields inherit from global defaults, then the exact checkout entry, then the repository's `.codex/pstack.json`. For example, `{"providers":{"claude":{"sharing":"ask"},"agy":{"enabled":false}}}` requires authorization for Claude and disables agy. Deleting a field restores inheritance. A repository may configure enablement but cannot grant itself standing consent. That requires both `enabled: true` and `sharing: "scoped"` in the merged user settings. A trusted `deny` or `external: false` cannot be relaxed by repository files. To make an exception, edit the exact checkout entry in the global file.
 
 ### Antigravity container reviews and workers (opt-in preview)
 
@@ -200,7 +298,7 @@ node runtime/pstack.mjs agy-container status --profile personal --engine docker
 
 For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. Use a new profile when changing the image. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
 
-Enable `providers.agy.enabled` in the target repository as described below. Supply a task and a JSON scope file containing approved relative paths (or `[]` for a prompt-only review). Run from the target checkout with the absolute path to the installed runner.
+Enable `providers.agy.enabled` for the target repository. Supply a task and a JSON scope file containing approved relative paths (or `[]` for a prompt-only review). Run from the target checkout with the absolute path to the installed runner.
 
 ```sh
 node /path/to/runtime/pstack.mjs run --kind review --skill poteto-mode --provider agy --agy-container personal --task-file review.md --scope-file scope.json --allow-external --external-access scoped
@@ -223,7 +321,7 @@ The [worked examples](examples/multi-provider.md) cover direct review, investiga
 
 | Setting | Meaning |
 | --- | --- |
-| `providers.<id>` | Set `enabled` and optionally `model` and `effort`. Claude and Antigravity start disabled. |
+| `providers.<id>` | Set `enabled`, `model`, `effort` and, for external CLIs, `sharing` as needed. Claude and Antigravity start disabled. |
 | `roles.<role>` | Select `provider`, `model`, and `effort` for planner, architect, implementer, debugger, reviewer, adversary, judge, or verifier. |
 | `roles.browser-relay` | Set the Codex model and reasoning effort of the Gemini Web Chrome controller. |
 | `workflows.<name>` | Select a workflow-wide provider, model, or effort. Set `roles.<role>` inside the workflow for a more specific selection. |
@@ -231,13 +329,13 @@ The [worked examples](examples/multi-provider.md) cover direct review, investiga
 | `fallback` | `none` by default. `codex` permits a separate Codex run after an eligible pre-dispatch failure for an implicitly selected external provider in a standalone task. |
 | `budget` | Set `concurrency`, `perProvider`, `maxCalls`, `maxRetries`, `timeoutSeconds`, and `workerTimeoutSeconds`. Defaults are 3 concurrent tasks, 2 per provider, 8 calls, 0 retries, 3,600 seconds per batch, and 1,800 seconds per task. |
 
-Selection starts with explicit flags, then checks the workflow role, the workflow, the repository role, and the provider defaults. Model and effort apply to the selected provider. Standalone and batch workers respect the smaller configured deadline. Deadlines cover model processes and external CLI probes. Synchronous Git preparation uses the existing worktree runner. Retries consume the call budget and apply only to transient failures before dispatch. Strict judging, explicit provider choices, and batches require the configured provider.
+Selection starts with explicit flags or task fields, then checks an indexed panel entry, the workflow role, the workflow, a matching single role model, the repository role, and the provider defaults. Model and effort apply to the selected provider. Standalone and batch workers respect the smaller configured deadline. Deadlines cover model processes and external CLI probes. Synchronous Git preparation uses the existing worktree runner. Retries consume the call budget and apply only to transient failures before dispatch. Strict judging, explicit provider choices, and batches require the configured provider.
 
 Run `runtime/doctor.mjs --provider claude --provider agy --json` to inspect the CLI installations. The runtime probes version, flags, and Claude's official login status. When `providers.agy.model` is configured, doctor checks its exact ID against `agy models` and reports `modelAvailability` as `available`, `unavailable`, or `unknown`. If the catalog cannot be read, the result is `unknown`. Confirm task execution and tool enforcement in an opt-in run. The runtime uses native executables on Windows and recognizes the official npm Claude shim's entry point. The process environment can select an absolute executable with `PSTACK_CLAUDE` or `PSTACK_AGY`.
 
 When a Windows shell is marked as network-restricted by Codex, the Claude runner checks its first-party HTTPS endpoint before sending the task. The check sends neither credentials nor task content. If the endpoint is unreachable, `transport-unavailable` identifies a stop before dispatch. Run the scoped task through Desktop's standard approval route or from an authorized host with endpoint access. [Claude Code network requirements](https://code.claude.com/docs/en/network-config#network-access-requirements)
 
-Set `--allow-external` for an approved run or batch. For repeated invocations, set `PSTACK_EXTERNAL_REPO` outside the repository configuration to a trusted checkout's absolute path. Provide `--external-access scoped` and an explicit JSON list of files through `--scope-file`. Use `[]` for a review or design task with no shared files. Reviewers receive only the approved base, staged, working, and untracked file content. Workers receive a separate checkout of approved files with its own Git baseline. The parent reviews and applies the resulting patch.
+In `ask` mode, set `--allow-external` for an approved run or batch. For repeated invocations, set `PSTACK_EXTERNAL_REPO` outside the repository configuration to a trusted checkout's absolute path. Provide `--external-access scoped` and an explicit JSON list of files through `--scope-file`. Use `[]` for a review or design task with no shared files. Reviewers receive only the approved base, staged, working, and untracked file content. Workers receive a separate checkout of approved files with its own Git baseline. The parent reviews and applies the resulting patch.
 
 Scopes accept up to 64 literal, slash-separated repository-relative paths, each up to 240 characters and unique ignoring case. Each captured version must be a regular UTF-8 text file no larger than 128 KiB. The combined limit is 512 KiB across captured base, HEAD, index, and working-copy versions. The assembled prompt has a 2 MiB limit.
 

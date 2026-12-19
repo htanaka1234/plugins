@@ -72,7 +72,7 @@ export function makeCallBudget(maxCalls, initial = 0, onReserve) {
   };
 }
 
-export async function runExternal(request, { repo, selection, plugin, budget, callBudget, deadline,
+export async function runExternal(request, { repo, selection, plugin, budget, callBudget, deadline, sharing,
   abortSignal, approvedScope, resume, beforeDispatch, inspectResult } = {}) {
   const state = prepareStateDirectory(repo, resolve(request.stateDir ?? stateDirectory()));
   const runDirectory = mkdtempSync(join(state, 'agent-'));
@@ -93,7 +93,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   let release;
   const cwd = worktree;
   try {
-    assertExternalAuthorization(repo, request);
+    assertExternalAuthorization(repo, request, sharing);
     if (container) {
       result.permission = 'agy-container';
       if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume || selection.role === 'judge'
@@ -116,11 +116,11 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     const task = request.task ?? markdown(request.taskFile);
     if (!task.trim()) throw new AgentError('scope-rejected', 'The task file is empty.');
     result.taskSha256 = hash(task);
-    const instructions = readPromptInstructions(plugin, request.skill, { relativeLabels: true });
+    const instructions = request.companion ? [] : readPromptInstructions(plugin, request.skill, { relativeLabels: true });
     const prompt = scopedPrompt({ task, taskFile: request.taskFile, scope: resume && request.kind === 'worker'
       ? { ...scope, entries: result.scope.map((path) => ({ path })) } : scope,
-    kind: request.kind, role: selection.role, instructions });
-    if (!resume) baseline = seedScopeWorkspace(cwd, scope, request.kind);
+    kind: request.kind, role: selection.role, instructions, companion: request.companion });
+    if (!resume) baseline = seedScopeWorkspace(cwd, scope, request.companion ? 'review' : request.kind);
     result.baseline = baseline;
     const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, !resume);
     if (baseline && resume) scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'before.diff'), controls);
@@ -144,7 +144,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
         result.guestWorkspace = 'seeded';
       }
       Object.assign(result, await executeExternalTurn({
-        probe, cwd, kind: request.kind, selection, prompt, sessionId: resume?.sessionId,
+        probe, cwd, kind: request.kind, selection, prompt, sessionId: resume?.sessionId, companion: request.companion,
         timeoutMs: deadline - performance.now(), abortSignal,
         onStart() { result.actualProvider = selection.provider; },
         onDispatch() {
@@ -160,7 +160,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
         importWorkerFiles(cwd, scope.entries, await probe.transfer('collect-work', scope.entries));
         result.guestWorkspace = 'collected';
       }
-      if (container || result.errorCategory !== 'transient' || result.mayHaveRun) break;
+      if (container || request.companion || result.errorCategory !== 'transient' || result.mayHaveRun) break;
     }
     result.status = result.errorCategory ? blockedStatus(result.errorCategory) : 'complete';
   } catch (error) {
@@ -221,7 +221,7 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
     calls.reserve();
     return runCodex(request, { repo, selection: selected, deadline: workerDeadline, abortSignal, approvedScope });
   }
-  const result = await runExternal(request, { repo, selection: selected, plugin, budget,
+  const result = await runExternal(request, { repo, selection: selected, plugin, budget, sharing: config.providers[selected.provider].sharing,
     deadline: workerDeadline, abortSignal, callBudget: calls, approvedScope, inspectResult });
   if (request.agyContainer !== undefined || config.fallback !== 'codex' || request.provider || request.parentRunId
       || request.excludeProviders?.length || request.excludeVendors?.length
@@ -265,10 +265,11 @@ export async function resumeExternal(request, { plugin, assertSelection, inspect
       stateDir: state, parentRunId: session.runId, excludeProviders, excludeVendors };
     resolveAgent(config, { ...selection, workflow: selection.workflow ?? undefined, excludeProviders });
     assertSelection(resumedRequest, selection);
-    assertExternalAuthorization(repo, resumedRequest);
+    const sharing = config.providers[selection.provider].sharing;
+    assertExternalAuthorization(repo, resumedRequest, sharing);
     const budget = executionBudget(config);
     const result = await runExternal(resumedRequest, {
-      repo, selection, plugin, budget, resume: session, callBudget: makeCallBudget(budget.maxCalls),
+      repo, selection, plugin, budget, sharing, resume: session, callBudget: makeCallBudget(budget.maxCalls),
       deadline: performance.now() + timeoutSeconds(request, budget) * 1000,
       inspectResult,
       beforeDispatch() { writeState(sessionFile, { ...session, status: 'in-flight' }); },

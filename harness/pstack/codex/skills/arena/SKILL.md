@@ -15,7 +15,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 1. State the artifact each candidate is producing.
 2. Write the same observable acceptance criteria in every candidate brief. Derive the judge's rubric from those criteria before launching candidates.
-3. Pick at least two independent candidates from the configured Codex, Claude Code, or Antigravity selections. Record the requested and actual providers and models. Check the capabilities required by the candidate tasks.
+3. Use `arena-runners` from `role-models` when configured, with one task per entry and its zero-based `panelIndex`. Pick at least two independent candidates from the configured Codex, Claude Code, or Antigravity selections. Record the requested and actual providers and models. Check the capabilities required by the candidate tasks.
 4. Pin the same base and approved grounding for all candidates. Give every implementation candidate a separate worktree.
 
 ## Phase B: Fan out
@@ -28,7 +28,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 After all candidates finish, prepare judge briefs with the rubric and neutral labels. Remove provider names, run paths, and model markers from evidence provided to the judges. Keep a local map of labels to authoring CLIs and observed model vendors.
 
-Run `review` tasks with role `judge`. Exclude each authoring CLI with `--exclude-provider` and each observed model vendor with `--exclude-vendor`. The batch fields are `excludeProviders` and `excludeVendors`. An unknown author vendor leaves the strict gate open. If no single judge qualifies for all candidates, use separate tasks with the same rubric. Check the recorded judge model vendor before accepting a judgment.
+Select eligible judges from `arena-cross-judge-pool` when configured. Use their original zero-based `panelIndex` with the configured provider. Keep this pool separate from runners. Run `review` tasks with role `judge`. Exclude each authoring CLI with `--exclude-provider` and each observed model vendor with `--exclude-vendor`. The batch fields are `excludeProviders` and `excludeVendors`. An unknown author vendor leaves the strict gate open. If no single judge qualifies for all candidates, use separate tasks with the same rubric. Check the recorded judge model vendor before accepting a judgment.
 
 ## Phase D: Pick a base
 

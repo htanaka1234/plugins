@@ -392,9 +392,10 @@ async function claudeTurn(context) {
   const { probe, kind, sessionId, selection, prompt } = context;
   const args = ['--print', '--output-format', 'json', '--restricted', '--safe-mode', '--strict-mcp-config',
     '--disable-slash-commands', '--no-chrome', '--permission-prompts', 'none', '--agent', 'general-purpose',
-    '--permission-mode', kind === 'review' ? 'plan' : 'acceptEdits', '--disallowed-tools', 'mcp__*',
+    '--permission-mode', kind === 'review' || context.companion ? 'plan' : 'acceptEdits', '--disallowed-tools', 'mcp__*',
     '--settings', JSON.stringify({ disableAllHooks: true }),
-    '--tools', kind === 'review' ? '' : 'Read,Glob,Grep,Edit,Write'];
+    '--tools', kind === 'review' || context.companion ? '' : 'Read,Glob,Grep,Edit,Write'];
+  if (context.companion) args.push('--no-session-persistence');
   if (sessionId) args.push('--resume', sessionId);
   args.push(...modelArgs(selection));
   const raw = await exchange(probe.command, args, { ...context, input: prompt });
@@ -411,8 +412,11 @@ async function claudeTurn(context) {
     failure = new AgentError('session-mismatch', 'Claude Code reported a different session after dispatch.', raw.sent);
   }
   const models = Object.keys(result?.modelUsage ?? {});
+  if (context.companion && !failure && (result.is_error !== false || !models.includes(selection.model))) {
+    failure = new AgentError('protocol', 'Claude companion did not confirm the requested model and success.', raw.sent);
+  }
   return normalize(raw, result, failure, 'claude', {
-    response: failure ? null : result.result, sessionId: !failure ? result.session_id : null,
+    response: failure ? null : result.result, sessionId: !failure && !context.companion ? result.session_id : null,
     model: actualModel(result?.model ?? (models.length === 1 ? models[0] : null)),
   });
 }

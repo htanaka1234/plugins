@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, extname, join, resolve } from 'node:path';
-
-const efforts = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
+import { delimiter, extname, join, relative, resolve } from 'node:path';
+import { validateAgentConfig, validateSelectionShape } from './agent-config.mjs';
 
 export function codexCommand() {
   const override = process.env.PSTACK_CODEX || process.env.CODEX_APP_RUNTIME_CLI_PATH;
@@ -52,12 +51,52 @@ export function verifyExec(codex, cwd) {
   }
 }
 
+function codexHome() {
+  return resolve(process.env.CODEX_HOME || join(homedir(), '.codex'));
+}
+
 export function stateDirectory() {
-  return resolve(process.env.CODEX_HOME || join(homedir(), '.codex'), 'pstack', 'runs');
+  return join(codexHome(), 'pstack', 'runs');
+}
+
+export function readGlobalConfig() {
+  return readSettings(join(codexHome(), 'pstack.json'),
+    ['roleModels', 'parallelCompanion', 'external', 'providers', 'repositories'], true);
 }
 
 export function readConfig(projectRoot) {
-  const path = join(projectRoot, '.codex', 'pstack.json');
+  const { repositories = {}, ...global } = readGlobalConfig();
+  const local = readSettings(join(projectRoot, '.codex', 'pstack.json'),
+    ['model', 'effort', 'providers', 'roles', 'roleModels', 'workflows', 'budget', 'external', 'fallback']);
+  const matches = Object.keys(repositories).filter((root) => relative(root, projectRoot) === '');
+  if (matches.length > 1) throw new Error('Duplicate repository overrides for ' + projectRoot);
+  const override = repositories[matches[0]] ?? {};
+  const merged = { ...global, ...override, ...local };
+  if ((override.external ?? global.external) === false) merged.external = false;
+  if (merged.providers) {
+    merged.providers = { ...local.providers };
+    for (const id of ['claude', 'agy']) {
+      const trusted = { ...global.providers?.[id], ...override.providers?.[id] };
+      const project = local.providers?.[id];
+      if (!project && !Object.keys(trusted).length) continue;
+      const provider = { ...trusted, ...project };
+      if (trusted.sharing === 'deny') provider.sharing = 'deny';
+      if (provider.sharing === 'scoped' && (trusted.sharing !== 'scoped' || trusted.enabled !== true)) {
+        provider.sharing = 'ask';
+      }
+      merged.providers[id] = provider;
+    }
+  }
+  if (global.roleModels) {
+    merged.roleModels = { ...global.roleModels, ...local.roleModels };
+    if (global.roleModels.modelDefaults) {
+      merged.roleModels.modelDefaults = { ...global.roleModels.modelDefaults, ...local.roleModels?.modelDefaults };
+    }
+  }
+  return merged;
+}
+
+function readSettings(path, keys, global = false) {
   let config;
   try {
     config = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
@@ -68,21 +107,16 @@ export function readConfig(projectRoot) {
     throw new Error(`Cannot read ${path}: ${error.message}`);
   }
   if (!config || typeof config !== 'object' || Array.isArray(config)
-      || Object.keys(config).some((key) => !['model', 'effort', 'providers', 'roles', 'workflows', 'budget', 'external', 'fallback'].includes(key))) {
-    throw new Error(`${path} must be a JSON object with supported Pstack settings.`);
+      || Object.keys(config).some((key) => !keys.includes(key))) {
+    throw new Error(`${path} must be a JSON object with supported Pstack settings. Allowed keys: ${keys.join(', ')}.`);
   }
-  validateSelectionShape(config);
-  validateAgentConfig(config);
+  try {
+    validateSelectionShape(config);
+    validateAgentConfig(config, global);
+  } catch (error) {
+    throw new Error(`${path}: ${error.message}`);
+  }
   return config;
-}
-
-function validateSelectionShape({ model, effort }) {
-  if (model !== undefined && (typeof model !== 'string' || !/^[\w][\w./:-]*$/.test(model))) {
-    throw new Error('The model must be a nonempty Codex model ID.');
-  }
-  if (effort !== undefined && !efforts.has(effort)) {
-    throw new Error(`Unsupported reasoning effort ${JSON.stringify(effort)}. Choose ${[...efforts].join(', ')}.`);
-  }
 }
 
 export function validateSelection(selection) {
@@ -122,4 +156,3 @@ export function diagnoseSelection(codex, selection, cwd) {
   }
   return `${label}. The current Codex catalog lists this selection; service access is tested at execution.`;
 }
-import { validateAgentConfig } from './agent-config.mjs';

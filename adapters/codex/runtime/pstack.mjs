@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
   readPromptInstructions, startupDiagnostic, verifyCodexSession } from './codex-session.mjs';
-import { runCommand, stateDirectory } from './common.mjs';
+import { readConfig, readGlobalConfig, runCommand, stateDirectory } from './common.mjs';
 import { addWorktree, commitAt, git, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, removeRunWorktree,
   snapshotReview, worktreeStatus } from './worktree.mjs';
 import { cleanupWorktrees } from './worktree-cleanup.mjs';
 import { withRunLock, writeState } from './continuation-state.mjs';
-import { AgentError, assertOrchestrator } from './agent-config.mjs';
+import { AgentError, assertOrchestrator, resolveRoleModels } from './agent-config.mjs';
 import { assertJudgeSelection, enforceJudgeResult, runBatch } from './agent-batch.mjs';
 import { dispatchRun, exitStatus, resumeExternal, runMetadata } from './agent-run.mjs';
 import { captureScope, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
@@ -18,6 +18,8 @@ import { captureScope, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace }
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
 const usage = `Usage:
+  node pstack.mjs role-models [--cwd <path> | --global] [--signal <name> ...]
+  node pstack.mjs access [--cwd <path> | --global]
   node pstack.mjs run --kind review|worker --skill <slug> --task-file <markdown> [options]
   node pstack.mjs batch --plan <json> [--resume-batch <batch-directory>] [--cwd <path>] [--state-dir <path>]
   node pstack.mjs resume --run <agent-directory> --task-file <markdown> [--cwd <path>] [--state-dir <path>] [--allow-external --external-access scoped]
@@ -31,6 +33,8 @@ Run options:
   --provider <id>          codex, claude, or agy (default: configured selection)
   --role <role>            Route by role (default: reviewer or implementer)
   --workflow <slug>        Apply workflow-specific routing
+  --signal <name>          Raise role effort for a task condition (repeatable)
+  --panel-index <n>        Select one zero-based panel entry
   --model <slug>           Explicit model supported by the selected provider
   --effort <level>         Reasoning effort for an explicit model
   --timeout-seconds <n>    Maximum worker time within the configured budget
@@ -52,21 +56,27 @@ Manage a trusted local image and login outside the repository
 Results are JSON. Exit codes: 0 complete, 1 failed, 2 blocked, 130 interrupted.`;
 
 const optionsFor = (...keys) => Object.fromEntries(keys.map((option) => [option, { type: 'string' }]));
+const signal = { type: 'string', multiple: true };
 const sharedOptions = {
   ...optionsFor('cwd', 'state-dir', 'external-access'),
   'allow-external': { type: 'boolean' },
 };
 const dispatchOptions = { ...sharedOptions, ...optionsFor('agy-container', 'agy-engine') };
 const runOptions = { ...dispatchOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
-  'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file'),
+  'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file', 'panel-index'), signal,
   'allow-network': { type: 'boolean' }, 'keep-worktree': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
   'exclude-vendor': { type: 'string', multiple: true } };
 
 function requestOptions(values) {
+  if (values['panel-index'] !== undefined) {
+    if (!/^\d+$/.test(values['panel-index'])) throw new Error('Invalid --panel-index.');
+    values.panelIndex = Number(values['panel-index']);
+    delete values['panel-index'];
+  }
   const names = { 'task-file': 'taskFile', 'state-dir': 'stateDir', 'scope-file': 'scopeFile',
     'allow-network': 'allowNetwork', 'keep-worktree': 'keepWorktree', 'allow-external': 'allowExternal', 'external-access': 'externalAccess',
     'timeout-seconds': 'timeoutSeconds', 'exclude-provider': 'excludeProviders', 'exclude-vendor': 'excludeVendors',
-    'agy-container': 'agyContainer', 'agy-engine': 'agyEngine',
+    'agy-container': 'agyContainer', 'agy-engine': 'agyEngine', signal: 'signals',
     run: 'runDirectory', 'resume-batch': 'resumeBatch' };
   if (values['agy-engine'] !== undefined && values['agy-container'] === undefined) {
     throw new Error('--agy-engine requires --agy-container.');
@@ -237,6 +247,26 @@ async function main() {
     const { values } = parseArgs({ args: rest, options: optionsFor('profile', 'engine', 'image') });
     const { manageContainer } = await import('./agy-container.mjs');
     console.log(JSON.stringify(await manageContainer(action, values), null, 2));
+    return 0;
+  }
+  if (command === 'role-models' || command === 'access') {
+    const options = { ...optionsFor('cwd'), global: { type: 'boolean' } };
+    if (command === 'role-models') options.signal = signal;
+    const { values } = parseArgs({ args, options });
+    if (values.global && values.cwd !== undefined) throw new Error('Choose --global or --cwd.');
+    const repo = values.global ? null : projectRoot(resolve(values.cwd ?? '.'));
+    const config = values.global ? readGlobalConfig() : readConfig(repo);
+    if (command === 'access') {
+      const providers = {};
+      for (const id of ['claude', 'agy']) {
+        const provider = config.providers?.[id];
+        const enabled = config.external !== false && provider?.enabled === true;
+        providers[id] = { enabled, sharing: enabled ? provider.sharing ?? 'ask' : 'deny' };
+      }
+      console.log(JSON.stringify({ repo, providers }, null, 2));
+      return 0;
+    }
+    console.log(JSON.stringify(resolveRoleModels(config, values.signal), null, 2));
     return 0;
   }
   if (command === 'worktrees') {
