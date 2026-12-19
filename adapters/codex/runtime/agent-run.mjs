@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, realpathSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent } from './agent-config.mjs';
+import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
 import { checkExternalTransport, executeExternalTurn, externalProviders, prepareProviderWorkspace, probeExternal } from './agent-providers.mjs';
 import { captureScope, importWorkerFiles, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
 import { markdown, readPromptInstructions } from './codex-session.mjs';
@@ -72,7 +72,7 @@ export function makeCallBudget(maxCalls, initial = 0, onReserve) {
   };
 }
 
-export async function runExternal(request, { repo, selection, plugin, budget, callBudget, deadline, sharing,
+export async function runExternal(request, { repo, selection, plugin, budget, callBudget, deadline, providerSettings,
   abortSignal, approvedScope, resume, beforeDispatch, inspectResult } = {}) {
   const state = prepareStateDirectory(repo, resolve(request.stateDir ?? stateDirectory()));
   const runDirectory = mkdtempSync(join(state, 'agent-'));
@@ -93,7 +93,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   let release;
   const cwd = worktree;
   try {
-    assertExternalAuthorization(repo, request, sharing);
+    assertExternalAuthorization(repo, request, providerSettings);
     if (container) {
       result.permission = 'agy-container';
       if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume || selection.role === 'judge'
@@ -124,8 +124,11 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     result.baseline = baseline;
     const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, !resume);
     if (baseline && resume) scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'before.diff'), controls);
+    const target = providerSettings?.container;
+    const profile = target?.profile === request.agyContainer && target?.engine === request.agyEngine
+      ? target?.registration ?? request.agyContainer : request.agyContainer;
     const probe = container
-      ? await (await import('./agy-container.mjs')).prepareContainer(request, { selection, deadline, abortSignal })
+      ? await (await import('./agy-container.mjs')).prepareContainer({ ...request, agyContainer: profile }, { selection, deadline, abortSignal })
       : await probeExternal(selection.provider, { cwd, selection, deadline, abortSignal });
     release = probe.release;
     result.cliVersion = probe.version;
@@ -209,6 +212,7 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
   assertSelection, inspectResult } = {}) {
   const budget = executionBudget(config);
   const selected = selection ?? resolveAgent(config, request);
+  if (selected.provider === 'agy') request = withContainerDefault(request, config);
   if (request.agyContainer !== undefined && selected.provider !== 'agy') {
     throw new AgentError('incompatible-provider', '--agy-container requires the agy provider.');
   }
@@ -221,7 +225,7 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
     calls.reserve();
     return runCodex(request, { repo, selection: selected, deadline: workerDeadline, abortSignal, approvedScope });
   }
-  const result = await runExternal(request, { repo, selection: selected, plugin, budget, sharing: config.providers[selected.provider].sharing,
+  const result = await runExternal(request, { repo, selection: selected, plugin, budget, providerSettings: config.providers[selected.provider],
     deadline: workerDeadline, abortSignal, callBudget: calls, approvedScope, inspectResult });
   if (request.agyContainer !== undefined || config.fallback !== 'codex' || request.provider || request.parentRunId
       || request.excludeProviders?.length || request.excludeVendors?.length
@@ -265,11 +269,14 @@ export async function resumeExternal(request, { plugin, assertSelection, inspect
       stateDir: state, parentRunId: session.runId, excludeProviders, excludeVendors };
     resolveAgent(config, { ...selection, workflow: selection.workflow ?? undefined, excludeProviders });
     assertSelection(resumedRequest, selection);
-    const sharing = config.providers[selection.provider].sharing;
-    assertExternalAuthorization(repo, resumedRequest, sharing);
+    const providerSettings = config.providers[selection.provider];
+    if (providerSettings.container) {
+      throw new AgentError('permission-unsupported', 'Cannot resume a host session with a container default. Start a fresh task.');
+    }
+    assertExternalAuthorization(repo, resumedRequest, providerSettings);
     const budget = executionBudget(config);
     const result = await runExternal(resumedRequest, {
-      repo, selection, plugin, budget, sharing, resume: session, callBudget: makeCallBudget(budget.maxCalls),
+      repo, selection, plugin, budget, providerSettings, resume: session, callBudget: makeCallBudget(budget.maxCalls),
       deadline: performance.now() + timeoutSeconds(request, budget) * 1000,
       inspectResult,
       beforeDispatch() { writeState(sessionFile, { ...session, status: 'in-flight' }); },

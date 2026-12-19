@@ -285,7 +285,7 @@ test('container reviews require explicit authorization and never fall back to a 
 });
 
 test('container checks guest init, isolates worker edits and issues no resume ticket', async t => {
-  const { run, file, receipts, repo, git } = fixture(t, { allowed: [tracked, secondTracked, untracked] });
+  const { run, file, receipts, repo, git, env, batchPlan, dispatchBatch } = fixture(t, { allowed: [tracked, secondTracked, untracked] });
   const options = ['--agy-container', 'test', '--agy-engine', 'docker'];
   const log = file('guest.log', '');
   const helper = file('guest.mjs', `
@@ -323,6 +323,8 @@ test('container checks guest init, isolates worker edits and issues no resume ti
     export function stateDir() {}
     export function setupEngine() {}
     export async function withEngine(profile, engine, fn) {
+      assert.equal(profile, 'test');
+      assert.equal(engine, 'docker');
       return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, id:'a'.repeat(64),
         async run(args, input) {
           const encode = text => Buffer.from(text).toString('base64');
@@ -378,6 +380,15 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   }
   assertFailure(await run('agy', { ...worker, env: { GUEST_TEST: 'tools' } }), 'permission-unsupported', false);
   assert.ok(readFileSync(log, 'utf8').endsWith('seed\nclean\n'));
+  mkdirSync(env.CODEX_HOME, { recursive: true });
+  const agy = { enabled: true, sharing: 'scoped', container: { profile: 'gemini', registration: 'test', engine: 'docker' } };
+  writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({ providers: { agy } }));
+  const inherited = { consent: false };
+  assert.equal(assertComplete(await run('agy', inherited)).permission, 'agy-container');
+  const plan = batchPlan('interrogate', [{ id: 'guest', provider: 'agy' }]);
+  assert.equal(assertComplete(await dispatchBatch(plan, inherited)).tasks[0].permission, 'agy-container');
+  assertFailure(await run('agy', { ...inherited, options: ['--agy-container', 'other'] }), 'external-consent-required');
+  assertFailure(await run('agy', { ...inherited, options: ['--role', 'judge'] }), 'permission-unsupported');
   assert.deepEqual(receipts(), []);
 });
 

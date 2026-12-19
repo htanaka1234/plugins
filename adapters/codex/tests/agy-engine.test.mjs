@@ -5,8 +5,48 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { reapUnregistered, setupEngine, stateDir, verifyContainer, withEngine } from '../runtime/agy-engine.mjs';
+import { refreshImage } from '../runtime/agy-release.mjs';
 
 const record = { id: 'a'.repeat(64), image: 'sha256:' + 'b'.repeat(64), gen: '1'.repeat(32) };
+
+test('cold start checks the release, rebuilds on change and verifies the resulting immutable image', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const release = { version: '2.0.0', sha512: 'c'.repeat(128) };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(release));
+  const image = 'sha256:' + 'e'.repeat(64);
+  let installed = release.version;
+  let built = release.version;
+  let builds = 0;
+  const cli = { engine: 'docker', async run(args) {
+    if (args[0] === 'run') return args.at(-2) === image ? built : installed;
+    if (args[0] === 'build') {
+      builds++;
+      assert.ok(args.includes('EXPECTED_SHA512=' + release.sha512));
+      writeFileSync(args[args.indexOf('--iidfile') + 1], image);
+      return '';
+    }
+    assert.deepEqual(args, ['image', 'inspect', image]);
+    return JSON.stringify([{ Id: image, Os: 'linux', Architecture: 'amd64', Config: { Entrypoint: ['/opt/pstack/guest', 'boot'] } }]);
+  } };
+  const refresh = (current = record) => refreshImage(cli, dir, 'test', current, false, () => {});
+  assert.equal((await refresh()).id, record.id);
+  assert.equal(builds, 0);
+  installed = '1.9.0';
+  const updated = await refresh();
+  assert.equal(updated.image, image);
+  assert.equal(updated.id, undefined);
+  assert.equal(builds, 1);
+  installed = release.version;
+  await refresh({ ...record, sha512: 'f'.repeat(128) });
+  assert.equal(builds, 2);
+  built = '1.8.0';
+  installed = '1.9.0';
+  await assert.rejects(refresh(), /build or verify/);
+  release.sha512 = 'broken';
+  await assert.rejects(refresh(), /official agy release/);
+  assert.equal(builds, 3);
+});
 
 test('Windows keeps existing profiles and puts new ones under LocalAppData', { skip: process.platform !== 'win32' }, t => {
   const home = mkdtempSync(join(tmpdir(), 'agy-home-'));

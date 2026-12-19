@@ -6,6 +6,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { refreshImage } from './agy-release.mjs';
+import { AgentError } from './agent-config.mjs';
 
 const windows = process.platform === 'win32';
 const linux = process.platform === 'linux';
@@ -340,6 +342,18 @@ export async function withEngine(profile, engine, callback, options = {}) {
     check();
     const current = read(dir);
     let state = current.id && await inspect(cli, current);
+    if (state?.Running && action === 'rebuild') {
+      throw new AgentError('permission-unsupported', 'Stop this agy container before rebuilding it.');
+    }
+    if (create && !state?.Running) {
+      const next = await refreshImage(cli, dir, profile, current, action === 'rebuild', check);
+      check();
+      if (next.image !== current.image) {
+        writeFileSync(join(dir, 'previous-' + randomUUID() + '.json'), JSON.stringify(current), { flag: 'wx', mode: 0o600 });
+        state = null;
+      }
+      write(dir, next);
+    }
     if (!state && create) {
       check();
       await delegate(profile, cli.engine);
@@ -364,7 +378,8 @@ export async function withEngine(profile, engine, callback, options = {}) {
       unresolved: files.filter(file => unresolved.test(file)).map(file => name(file.slice(0, 32))).sort(),
       reaping: files.filter(file => removing.test(file)).map(file => name(file.slice(0, 32))).sort(),
     } : undefined;
-    return callback({ ...cli, image: record.image, id, running: !!state?.Running, recovery });
+    return callback({ ...cli, image: record.image, version: record.version, versioned: record.versioned,
+      id, running: !!state?.Running, recovery });
   }, check);
 }
 

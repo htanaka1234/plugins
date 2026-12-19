@@ -48,7 +48,7 @@ Run options:
 
 Manage a trusted local image and login outside the repository
   node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image>
-  node pstack.mjs agy-container login|status|start|stop --profile <name> --engine docker|podman
+  node pstack.mjs agy-container login|status|start|stop|rebuild --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
   --exclude-provider <id>  Exclude an author CLI and vendor from judging (repeatable)
   --exclude-vendor <id>    Observed author model vendor: openai, anthropic, or google (repeatable)
@@ -246,7 +246,17 @@ async function main() {
     const [action, ...rest] = args;
     const { values } = parseArgs({ args: rest, options: optionsFor('profile', 'engine', 'image') });
     const { manageContainer } = await import('./agy-container.mjs');
-    console.log(JSON.stringify(await manageContainer(action, values), null, 2));
+    const target = readGlobalConfig().providers?.agy?.container;
+    if (target?.registration && target.profile === values.profile && target.engine === values.engine) {
+      if (action === 'setup') throw new Error('Choose a new registration name for setup instead of the configured alias.');
+      values.profile = target.registration;
+    }
+    const result = await manageContainer(action, values);
+    if (target?.registration === result.profile && target.engine === result.engine) {
+      result.registration = result.profile;
+      result.profile = target.profile;
+    }
+    console.log(JSON.stringify(result, null, 2));
     return 0;
   }
   if (command === 'role-models' || command === 'access') {
@@ -262,6 +272,7 @@ async function main() {
         const provider = config.providers?.[id];
         const enabled = config.external !== false && provider?.enabled === true;
         providers[id] = { enabled, sharing: enabled ? provider.sharing ?? 'ask' : 'deny' };
+        if (provider?.container) providers[id].container = provider.container;
       }
       console.log(JSON.stringify({ repo, providers }, null, 2));
       return 0;

@@ -1,4 +1,5 @@
 # pstack for Codex
+To keep a stable public name for an existing global registration, use `"container": {"profile":"gemini","engine":"docker","registration":"existing-profile"}`. The runner and global profile management commands such as `agy-container status --profile gemini --engine docker` use that registration. Keep the registration and its encrypted login together. Use the managed rebuild below to keep the same registration and login across updates. Use an unversioned profile name distinct from other registered profiles.
 
 pstack brings evidence-driven investigation, bug fixes, and independent review to the Codex CLI. This package contains the 60 regular pstack skills and the `deslop`, `control-cli`, and `control-ui` dependencies from Cursor's team kit. The [Codex harness mapping](./docs/harness/codex.md) describes the execution paths and feature limits.
 
@@ -275,13 +276,17 @@ In the global `$CODEX_HOME/pstack.json` (default `~/.codex/pstack.json`), use `p
 | `scoped` | Preauthorize the task and approved file scope for this CLI. Both authorization flags may be omitted. |
 | `deny` | Block sharing even with flags or the trusted host setting. |
 
-A global `scoped` grant applies to every checkout unless restricted. Use it only if that scope is intended. New tasks still require a scope file. Use `[]` for a prompt-only review. Container execution and Gemini Web retain their separate authorization checks.
+A global `scoped` grant applies to every checkout unless restricted. Use it only if that scope is intended. New tasks still require a scope file. Use `[]` for a prompt-only review. Gemini Web requires separate authorization. A scoped grant covers only the configured container target when a container default is set.
 
 Fields inherit from global defaults, then the exact checkout entry, then the repository's `.codex/pstack.json`. For example, `{"providers":{"claude":{"sharing":"ask"},"agy":{"enabled":false}}}` requires authorization for Claude and disables agy. Deleting a field restores inheritance. A repository may configure enablement but cannot grant itself standing consent. That requires both `enabled: true` and `sharing: "scoped"` in the merged user settings. A trusted `deny` or `external: false` cannot be relaxed by repository files. To make an exception, edit the exact checkout entry in the global file.
 
 ### Antigravity container reviews and workers (opt-in preview)
 
-Use this route for one-turn reviews and edits of material approved for sharing with Google. It runs Linux agy 1.6.1 under Landlock in a reusable container. Each task has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
+To use an authenticated container by default, add `"container": {"profile": "personal", "engine": "docker"}` inside `providers.agy` in the user file. Use `docker` or `podman`. A checkout-specific entry under `repositories` in that file can select a different registered target. Project files cannot select a container. Inspect the resolved target with `access --cwd <repo>`. Remove the user setting to return to direct CLI execution after the host issue is resolved.
+
+The default applies to agy reviews and workers in both standalone runs and batches. Omit container flags to use it. Trusted `sharing: "scoped"` covers that exact profile and engine. Another target requires explicit authorization. With a default container selected, host session resume is blocked. A failed container never switches to the host.
+
+Use this route for one-turn reviews and edits of material approved for sharing with Google. It runs the Linux amd64 release of agy under Landlock in a reusable container. Each task has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
 
 **Trust boundary.** Use a trusted local engine, trusted image and a dedicated account. All jobs for a profile on one engine share a readable login seed. The guest has outbound network access. The CLI still advertises 60 tools, including browser, command and delegation tools. The adapter checks the exact inventory and asks the CLI to deny those operations. It cannot guarantee tool denial or destination filtering. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Session resume, judge exclusions and strict cross-vendor votes are unavailable. A failed container task never retries on the host.
 
@@ -290,13 +295,13 @@ Use a Linux amd64 engine with Landlock ABI 6 or later. Windows was tested with D
 From the installed plugin root, build the bundled image and register its local image ID. Run login in your terminal. Enter the Google authorization code there only.
 
 ```sh
-docker build -t localhost/pstack-agy:1.6.1 runtime/agy-guest
-node runtime/pstack.mjs agy-container setup --profile personal --engine docker --image localhost/pstack-agy:1.6.1
+docker build -t localhost/pstack-agy:latest runtime/agy-guest
+node runtime/pstack.mjs agy-container setup --profile personal --engine docker --image localhost/pstack-agy:latest
 node runtime/pstack.mjs agy-container login --profile personal --engine docker
 node runtime/pstack.mjs agy-container status --profile personal --engine docker
 ```
 
-For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. Use a new profile when changing the image. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
+For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. A manually supplied replacement image needs a new profile and login. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
 
 Enable `providers.agy.enabled` for the target repository. Supply a task and a JSON scope file containing approved relative paths (or `[]` for a prompt-only review). Run from the target checkout with the absolute path to the installed runner.
 
@@ -309,9 +314,21 @@ For workers, rebuild the image from this version and register a new profile if y
 
 Workers can read and edit files. Run commands and tests on the host after reviewing the patch. On success, the host validates the returned files and writes `changes.diff` in the run directory if anything changed. Check `artifacts.diff` and `changedFiles` before applying it. Unexpected paths, links, executable-bit changes and oversized files fail collection. The limits are 128 KiB per file and 512 KiB total.
 
-The same flags `--agy-container personal --allow-external --external-access scoped` apply to agy entries in a batch. They must come from the caller. Use `--agy-engine docker` or `--agy-engine podman` to pin the choice. Auto prefers a running registered Podman, then a running registered Docker. With both stopped, it tries the first registered engine in that order on Windows and macOS. A missing container is recreated from the pinned image. After a restart the first task restores the encrypted login from `<profile>/<engine>/auth.enc` under the private state directory. No host watcher is required.
+For a one-off container selection, the same flags `--agy-container personal --allow-external --external-access scoped` apply to agy entries in a batch. Use `--agy-engine docker` or `--agy-engine podman` to pin the choice. Auto prefers a running registered Podman, then a running registered Docker. With both stopped, it tries the first registered engine in that order on Windows and macOS. A missing container is recreated from the pinned image. After a restart the first task restores the encrypted login from `<profile>/<engine>/auth.enc` under the private state directory. No host watcher is required.
 
 New Windows installations store profiles under `%LOCALAPPDATA%\pstack-agy`. Other platforms and existing Windows installations use `~/.pstack-agy`. The Windows sandbox can grant read access to folders directly under the home directory, which fails the private directory check. To migrate, close active pstack jobs, verify only your account has access, and move the entire `~/.pstack-agy` directory to `%LOCALAPPDATA%\pstack-agy` on the same volume. Do not merge profile directories. Verify the permissions and run `agy-container status` before dispatch.
+
+On a cold start, pstack checks the [Google Linux amd64 manifest](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json). It rebuilds the bundled Dockerfile when the version or recorded release checksum changes, or the image is missing. An already running container continues unchanged. Status and stop do not fetch updates. The build verifies the official archive’s SHA-512 and checks the binary version. Dispatch still requires the approved tool inventory. A failed release check blocks startup.
+
+For a manual rebuild, wait until all jobs finish, then run these commands with the configured profile and engine.
+
+```sh
+node runtime/pstack.mjs agy-container stop --profile personal --engine docker
+node runtime/pstack.mjs agy-container rebuild --profile personal --engine docker
+node runtime/pstack.mjs agy-container status --profile personal --engine docker
+```
+
+Only a managed rebuild can migrate a saved login within the same profile and engine. The host verifies the new image and saves a separately encrypted record bound to its image ID before switching the registration. Previous encrypted records and stopped containers remain on the host. An expired or revoked login still requires interactive sign-in. Never add credentials to the build context.
 
 Use `agy-container stop` or `agy-container start` with the same profile and engine for maintenance. Stop interrupts active jobs and clears guest tmpfs. Stop after a hard interruption if cleanup could not be confirmed. If the login expires, run login again.
 

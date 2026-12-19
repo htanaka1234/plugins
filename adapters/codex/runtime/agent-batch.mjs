@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent } from './agent-config.mjs';
+import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
 import { dispatchRun, makeCallBudget } from './agent-run.mjs';
 import { captureScope, readScope } from './agent-scope.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
@@ -130,6 +130,7 @@ export async function runBatch(options, context) {
   const plan = planAt(realpathSync(options.plan));
   const repo = projectRoot(resolve(options.cwd ?? '.'));
   const config = readConfig(repo);
+  options = withContainerDefault(options, config);
   addParallelCompanions(plan, config);
   const budget = executionBudget(config);
   const state = prepareStateDirectory(repo, resolve(options.stateDir ?? stateDirectory()));
@@ -245,7 +246,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
             errorCategory: 'dispatch-uncertain', error: 'A prior attempt was dispatched and requires manual reconciliation.' });
           continue;
         }
-        if (selection.provider !== 'codex') assertExternalAuthorization(repo, request, config.providers[selection.provider].sharing);
+        if (selection.provider !== 'codex') assertExternalAuthorization(repo, request, config.providers[selection.provider]);
         if (paths && !scopes.has(key)) scopes.set(key, captureScope(repo, base, paths, request.kind, batchHead));
         const scope = scopes.get(key);
         const snapshotId = scope?.id ?? null;

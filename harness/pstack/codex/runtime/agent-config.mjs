@@ -134,7 +134,16 @@ function bounded(value, name, ceiling, minimum = 1) {
 function validateProviders(providers, trustedDefaults = false) {
   for (const [id, value] of Object.entries(object(providers, 'providers', trustedDefaults ? ['claude', 'agy'] : providerIds))) {
     const name = 'providers.' + id;
-    selection(value, name, id === 'codex' ? ['enabled'] : ['enabled', 'sharing']);
+    const keys = id === 'codex' ? ['enabled'] : ['enabled', 'sharing'];
+    if (trustedDefaults && id === 'agy') keys.push('container');
+    selection(value, name, keys);
+    if (value.container !== undefined) {
+      const { profile, engine, registration } = object(value.container, name + '.container', ['profile', 'engine', 'registration']);
+      identifier(registration, name + '.container.registration', (id) => /^[a-z][a-z0-9_-]{0,31}$/.test(id));
+      if (typeof profile !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(profile) || !['docker', 'podman'].includes(engine)) {
+        throw new Error('providers.agy.container requires a profile and docker or podman engine.');
+      }
+    }
     if (value.enabled !== undefined && typeof value.enabled !== 'boolean') throw new Error(name + '.enabled must be a boolean.');
     identifier(value.sharing, name + '.sharing', (mode) => ['ask', 'scoped', 'deny'].includes(mode));
   }
@@ -242,9 +251,17 @@ function resolveRoleModel(config, workflow, role, panelIndex, taskSignals = []) 
   return entry && { provider: 'codex', ...roleModelSelection(entry, config.roleModels, taskSignals) };
 }
 
-export function assertExternalAuthorization(repo, request, sharing = 'ask') {
+export function withContainerDefault(request, config) {
+  const target = config.providers?.agy?.container;
+  if (!target || (request.agyContainer !== undefined && request.agyContainer !== target.profile)) return request;
+  if (request.agyEngine !== undefined && request.agyEngine !== target.engine) return request;
+  return { ...request, agyContainer: target.profile, agyEngine: target.engine };
+}
+
+export function assertExternalAuthorization(repo, request, { sharing = 'ask', container } = {}) {
   if (sharing === 'deny') throw new AgentError('external-consent-required', 'Sharing is denied for this provider.');
-  const preapproved = sharing === 'scoped' && request.agyContainer === undefined;
+  const preapproved = sharing === 'scoped' && (request.agyContainer === undefined ||
+    (request.agyContainer === container?.profile && request.agyEngine === container?.engine));
   const trusted = process.env.PSTACK_EXTERNAL_REPO;
   let matches = false;
   if (trusted && isAbsolute(trusted)) {

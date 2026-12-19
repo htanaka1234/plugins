@@ -449,7 +449,7 @@ async function agyTurn(context) {
   const { probe, kind, cwd, selection, prompt, sessionId } = context;
   const review = kind === 'review';
   const container = probe.guestCwd !== undefined;
-  if (container && (sessionId || probe.version !== '1.6.1' || probe.capabilities.policy !== `${kind}-v1`)) {
+  if (container && (sessionId || probe.capabilities.policy !== `${kind}-v1`)) {
     throw new AgentError('permission-unsupported', 'Unexpected guest policy.');
   }
   const denied = ['command', 'unsandboxed', 'mcp', 'read_url', 'execute_url', 'download_url'];

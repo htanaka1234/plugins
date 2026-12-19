@@ -6,7 +6,6 @@ import { setupEngine, stateDir, withEngine } from './agy-engine.mjs';
 import { loadAuth, saveAuth } from './agy-vault.mjs';
 
 const guest = '/opt/pstack/guest';
-const version = '1.6.1';
 const authFailure = () => new AgentError('authentication',
   'Container authentication unavailable. Check the OS credential store and run agy-container login for this profile and engine.');
 
@@ -40,7 +39,7 @@ async function login(profile, target) {
     { ...options, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 65536, timeout: 15000 });
   try {
     if (result.status !== 0 || result.error) throw authFailure();
-    await saveAuth(...identity(profile, target), result.stdout);
+    await saveAuth(...identity(profile, target), result.stdout, target.versioned);
   } catch {
     throw authFailure();
   } finally {
@@ -58,7 +57,7 @@ async function restore(profile, target) {
   if (await seedState(target) === 'ready') return;
   let token;
   try {
-    token = await loadAuth(...identity(profile, target));
+    token = await loadAuth(...identity(profile, target), target.versioned);
     if (!token) throw authFailure();
     await target.run(['exec', '-i', target.id, guest, 'restore'], token, 15000);
     if (await seedState(target) !== 'ready') throw authFailure();
@@ -71,9 +70,9 @@ async function restore(profile, target) {
 
 export async function manageContainer(action, { profile, engine, image }) {
   checkTarget(profile, engine);
-  if (!['setup', 'status', 'start', 'stop', 'login'].includes(action)
+  if (!['setup', 'status', 'start', 'stop', 'login', 'rebuild'].includes(action)
       || (action === 'setup' ? !image : image !== undefined)) {
-    throw new AgentError('permission-unsupported', 'Use setup --image <local-image>, status, login, start or stop.');
+    throw new AgentError('permission-unsupported', 'Use setup --image <local-image>, status, login, start, rebuild or stop.');
   }
   return guarded(async () => {
     if (action === 'setup') {
@@ -82,8 +81,8 @@ export async function manageContainer(action, { profile, engine, image }) {
     }
     return withEngine(profile, engine, async target => {
       if (action === 'login') await login(profile, target);
-      if (action === 'start') await restore(profile, target);
-      return { profile, engine, image: target.image, running: target.running, recovery: target.recovery,
+      if (action === 'start' || action === 'rebuild') await restore(profile, target);
+      return { profile, engine, image: target.image, version: target.version, running: target.running, recovery: target.recovery,
         seed: target.running ? await seedState(target) : null };
     }, { action });
   });
@@ -92,7 +91,7 @@ export async function manageContainer(action, { profile, engine, image }) {
 export async function prepareContainer({ agyContainer: profile, agyEngine: engine = 'auto', kind },
   { selection, deadline, abortSignal }) {
   checkTarget(profile, engine, true);
-  if (selection.effort) throw new AgentError('unsupported-version', 'The pinned container CLI does not support effort.');
+  if (selection.effort) throw new AgentError('unsupported-version', 'Use an agy model ID with the effort suffix.');
   const remaining = () => {
     if (abortSignal?.aborted) throw new AgentError('interrupted', 'Container task interrupted.');
     const ms = Math.ceil(deadline - performance.now());
@@ -128,7 +127,8 @@ export async function prepareContainer({ agyContainer: profile, agyEngine: engin
     }
   }
   try {
-    if ((await probe('--version')).trim() !== version) {
+    const version = (await probe('--version')).trim();
+    if (!/^\d+\.\d+\.\d+$/.test(version) || target.version && target.version !== version) {
       throw new AgentError('unsupported-version', 'Unexpected Antigravity guest version.');
     }
     await probe('login', '--status').catch(() => { throw authFailure(); });

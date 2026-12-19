@@ -76,10 +76,10 @@ function transform(data, context, encrypt, previous) {
   }
 }
 
-async function record(dir, binding) {
+async function record(dir, binding, versioned) {
   if (typeof binding !== 'string' || !binding) throw new Error('Missing vault binding.');
   const context = createHash('sha256').update(service).update('\0').update(binding).digest();
-  const path = join(dir, 'auth.enc');
+  const path = join(dir, versioned ? 'auth-' + context.toString('hex') + '.enc' : 'auth.enc');
   const stat = await lstat(path).catch(error => {
     if (error.code !== 'ENOENT') throw error;
   });
@@ -90,9 +90,9 @@ async function record(dir, binding) {
 }
 
 // The caller owns a private directory and holds the profile lock throughout the operation.
-export async function saveAuth(dir, binding, token) {
+export async function saveAuth(dir, binding, token, versioned = false) {
   if (!Buffer.isBuffer(token) || !token.length || token.length > limit) throw new Error('Invalid agy credential.');
-  const { path, context, previous } = await record(dir, binding);
+  const { path, context, previous } = await record(dir, binding, versioned);
   const sealed = transform(token, context, true, previous);
   if (!sealed.length) throw new Error('Empty vault record.');
   const temp = path + '.' + randomBytes(12).toString('hex');
@@ -111,8 +111,8 @@ export async function saveAuth(dir, binding, token) {
   }
 }
 
-export async function loadAuth(dir, binding) {
-  const { context, previous } = await record(dir, binding);
+export async function loadAuth(dir, binding, versioned = false) {
+  const { context, previous } = await record(dir, binding, versioned);
   if (!previous) return null;
   const token = transform(previous, context, false, previous);
   if (!token.length || token.length > limit) throw new Error('Invalid agy credential.');
