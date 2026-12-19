@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
@@ -240,6 +240,16 @@ test("Claude Code generation is independent of the Codex upstream lock", (t) => 
   assert.equal(checkClaude.status, 0, checkClaude.stderr);
   assert.match(readFileSync(join(harness, "claude-code", "README.md"), "utf8"), /Independent change\./);
   assert.equal(readFileSync(join(harness, "codex", "upstream-readme.md"), "utf8"), codexReadme);
+
+  const claudeTree = join(harness, "claude-code");
+  for (const [source, output] of [
+    ["skills/delegate/SKILL.md", "skills/delegate/SKILL.md"],
+    ["README.md", "docs/harness/cli-delegation.md"],
+  ]) {
+    const portable = readFileSync(join(fixture, "adapters", "cli", source), "utf8");
+    assert.equal(readFileSync(join(claudeTree, output), "utf8"), portable.replaceAll("\r\n", "\n"));
+  }
+  assert.equal(existsSync(join(claudeTree, "runtime", "pstack.mjs")), false);
 
   mkdirSync(join(harness, "unmanaged"));
   writeFileSync(join(harness, "unmanaged", "keep.txt"), "nested user data");

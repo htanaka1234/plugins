@@ -10,6 +10,7 @@ import { cursorTerms } from "./lib/pstack-harness-terms.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PSTACK = join(ROOT, "pstack");
 const SKILLS = join(PSTACK, "skills");
+const CLI_ADAPTER = join(ROOT, "adapters", "cli");
 // Outside pstack/ so Cursor, which copies the whole plugin folder, does not install this tree too.
 const OUT = join(ROOT, "harness", "pstack");
 const CLAUDE_TREE = "claude-code";
@@ -21,9 +22,9 @@ const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
 const README = `# pstack harness tree
 
-This folder is generated from \`pstack/\` and the Codex adapter sources in \`adapters/codex/\`. Do not edit it by hand.
+This folder is generated from \`pstack/\` and the adapter sources in \`adapters/\`. Do not edit it by hand.
 
-Cursor uses \`pstack/\` directly. Claude Code installs \`${CLAUDE_TREE}/\` and Codex installs \`codex/\`. Each tree contains the skills and runtime files for its host. See the [Codex package README](codex/README.md) for install and compatibility details.
+Cursor uses \`pstack/\` directly. Claude Code installs \`${CLAUDE_TREE}/\` and Codex installs \`codex/\`. Each tree contains the skills and runtime files for its host. See the [Codex package README](codex/README.md) for install and compatibility details. The [CLI delegation guide](claude-code/docs/harness/cli-delegation.md) covers Claude Code and Antigravity CLI.
 
 From the repository root, run \`${COMMAND}\` for Claude Code or \`node scripts/generate-pstack-codex.mjs\` for Codex. Commit the generated changes.
 `;
@@ -99,6 +100,8 @@ function renderClaudeCode() {
     const text = files.get(path).bytes.toString("utf8");
     if (wrap) files.get(path).bytes = Buffer.from(text.replace(/^(# .*)\n+/m, `$1\n\n${line}\n\n`));
   }
+  files.set("skills/delegate/SKILL.md", file(join(CLI_ADAPTER, "skills", "delegate", "SKILL.md")));
+  files.set("docs/harness/cli-delegation.md", file(join(CLI_ADAPTER, "README.md")));
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
   for (const manifest of MANIFESTS) files.set(manifest, file(join(PSTACK, "plugin.json")));
   for (const [path, entry] of files) {
@@ -138,5 +141,5 @@ const check = option === "--check";
 if (!syncHarnessTree(OUT, CLAUDE_TREE, files, { check, command: COMMAND, readme: README })) process.exit(1);
 if (!check) {
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} Claude Code skills (${wrapped} with the adapter line)`);
+  console.log(`${skills.length + 1} Claude Code skills (${wrapped} with the adapter line)`);
 }

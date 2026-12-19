@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const windows = process.platform === 'win32';
 const linux = process.platform === 'linux';
-const root = join(homedir(), '.pstack-agy');
+const homeRoot = join(homedir(), '.pstack-agy');
+const root = windows && process.env.LOCALAPPDATA && !existsSync(homeRoot)
+  ? join(process.env.LOCALAPPDATA, 'pstack-agy') : homeRoot;
 const engines = ['podman', 'docker'];
 const fullID = /^[a-f0-9]{64}$/;
 const self = fileURLToPath(import.meta.url);

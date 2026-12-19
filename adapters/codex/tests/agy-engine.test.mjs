@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { reapUnregistered, setupEngine, stateDir, verifyContainer, withEngine } from '../runtime/agy-engine.mjs';
 
 const record = { id: 'a'.repeat(64), image: 'sha256:' + 'b'.repeat(64), gen: '1'.repeat(32) };
+
+test('Windows keeps existing profiles and puts new ones under LocalAppData', { skip: process.platform !== 'win32' }, t => {
+  const home = mkdtempSync(join(tmpdir(), 'agy-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const local = join(home, 'AppData', 'Local');
+  const engine = new URL('../runtime/agy-engine.mjs', import.meta.url);
+  const profile = () => execFileSync(process.execPath, ['--input-type=module', '-e',
+    `import { stateDir } from '${engine.href}'; process.stdout.write(stateDir('personal', 'docker'))`],
+    { encoding: 'utf8', env: { ...process.env, USERPROFILE: home, LOCALAPPDATA: local } });
+  assert.equal(profile(), join(local, 'pstack-agy', 'personal', 'docker'));
+  mkdirSync(join(home, '.pstack-agy'));
+  assert.equal(profile(), join(home, '.pstack-agy', 'personal', 'docker'));
+});
+
 function fixture() {
   return {
     Id: record.id, Image: record.image, Name: '/pstack-agy-' + record.gen, Mounts: [],
