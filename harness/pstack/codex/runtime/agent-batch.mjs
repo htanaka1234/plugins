@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
+import { AgentError, assertExternalAuthorization, configuredRole, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
 import { dispatchRun, makeCallBudget } from './agent-run.mjs';
 import { captureScope, readScope } from './agent-scope.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
@@ -69,6 +69,10 @@ function judgeExclusions(request) {
 
 export function assertJudgeSelection(request, selection) {
   const excluded = judgeExclusions(request);
+  if (selection.workflow === 'arena' && selection.role === 'judge' &&
+      (request.kind !== 'review' || !request.excludeProviders?.length || !request.excludeVendors?.length)) {
+    throw new AgentError('vendor-unverified', 'Arena judging requires a review with observed author providers and vendors.');
+  }
   if (!excluded.length) return;
   const vendor = selection.provider === 'claude' ? 'anthropic' : modelVendor(selection.model);
   if (!vendor || excluded.includes(vendor)) {
@@ -79,6 +83,12 @@ export function assertJudgeSelection(request, selection) {
 export function enforceJudgeResult(request, result) {
   result.actualVendor = modelVendor(result.actualModel);
   const excluded = judgeExclusions(request);
+  if (result.status === 'complete' && (request.panelIndex !== undefined || (excluded.length && request.agyContainer))
+      && (!result.actualModel || result.actualModel !== result.requestedModel)) {
+    result.status = 'blocked';
+    result.errorCategory = 'model-unverified';
+    result.error = 'The reported model does not confirm the configured selection.';
+  }
   if (excluded.length && result.status === 'complete' && (!result.actualVendor || excluded.includes(result.actualVendor))) {
     result.status = 'blocked';
     result.errorCategory = 'vendor-unverified';
@@ -96,6 +106,36 @@ function hasDistinctProviderVendors(results, required) {
       result.actualProvider !== actualProvider && result.actualVendor !== actualVendor);
     return hasDistinctProviderVendors(remaining, required - 1);
   });
+}
+
+function expandPanels(plan, config) {
+  const groups = new Map();
+  plan.tasks = plan.tasks.flatMap((task) => {
+    const role = task.role ?? (task.kind === 'worker' ? 'implementer' : 'reviewer');
+    const panel = configuredRole(config, plan.workflow, role);
+    if (!Array.isArray(panel)) return [task];
+    const excluded = judgeExclusions(task);
+    const eligible = panel.flatMap(({ provider = 'codex', model }, index) =>
+      task.excludeProviders?.includes(provider) || excluded.includes(modelVendor(model)) ? [] : [index]);
+    if (!eligible.length) throw new Error('No eligible panel member for ' + task.id);
+    const key = JSON.stringify([role, task.kind, task.skill, task.taskFile, task.scopeFile, task.base, eligible]);
+    if (task.panelIndex === undefined) {
+      if (groups.has(key)) throw new Error('Duplicate panel template for ' + task.id);
+      groups.set(key, new Set());
+      if (task.provider || task.model) throw new Error('Specify panelIndex for a pinned panel task: ' + task.id);
+      return eligible.map((panelIndex) => ({ ...task, id: task.id + '-' + panelIndex, panelIndex }));
+    }
+    if (!groups.has(key)) groups.set(key, new Set(eligible));
+    if (!groups.get(key).delete(task.panelIndex)) throw new Error('Duplicate or ineligible panelIndex for ' + task.id);
+    return [task];
+  });
+  for (const missing of groups.values()) {
+    if (missing.size) throw new Error('Missing panelIndex: ' + [...missing].join(', '));
+  }
+  const ids = plan.tasks.map(({ id }) => id);
+  if (ids.length > 32 || new Set(ids).size !== ids.length || ids.some((id) => id.length > 64)) {
+    throw new Error('Expanded panels require at most 32 unique task IDs of up to 64 characters.');
+  }
 }
 
 function addParallelCompanions(plan, config) {
@@ -131,6 +171,7 @@ export async function runBatch(options, context) {
   const repo = projectRoot(resolve(options.cwd ?? '.'));
   const config = readConfig(repo);
   options = withContainerDefault(options, config);
+  expandPanels(plan, config);
   addParallelCompanions(plan, config);
   const budget = executionBudget(config);
   const state = prepareStateDirectory(repo, resolve(options.stateDir ?? stateDirectory()));
@@ -184,7 +225,10 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
   }
 
   function persist(final = false) {
-    const evidence = plan.tasks.map(({ id }) => outcomes.get(id)).filter(Boolean);
+    const evidence = plan.tasks.map(({ id, panelIndex }) => {
+      const outcome = outcomes.get(id);
+      return outcome && { ...outcome, panelIndex };
+    }).filter(Boolean);
     const completed = evidence.filter(({ status }) => status === 'complete');
     const providerCount = new Set(completed.map(({ actualProvider }) => actualProvider).filter(Boolean)).size;
     const vendorCount = new Set(completed.map(({ actualVendor }) => actualVendor).filter(Boolean)).size;
@@ -194,8 +238,10 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
     };
     const status = !final ? 'running' : controller.signal.aborted ? 'interrupted'
       : completed.length === plan.tasks.length && (crossVendor === null || crossVendor.fulfilled) ? 'complete' : 'blocked';
+    const panels = plan.tasks.filter((task) => task.panelIndex !== undefined);
+    const missing = panels.filter(({ id }) => outcomes.get(id)?.status !== 'complete').map(({ id }) => id);
     const result = { id: parentRunId, workflow: plan.workflow, repo, sourceHead: batchHead, status, result: file,
-      calls: calls.count, host, deadlineAt, signature, crossVendor, tasks: evidence };
+      calls: calls.count, host, deadlineAt, signature, crossVendor, missingPanelTasks: missing, tasks: evidence };
     writeState(file, result);
     return result;
   }
@@ -210,8 +256,6 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
         if (selection.provider !== 'agy') {
           delete request.agyContainer;
           delete request.agyEngine;
-        } else if (request.agyContainer !== undefined && plan.requireDistinctProviders) {
-          throw new AgentError('incompatible-provider', 'Container tasks cannot certify an independent vendor vote.');
         }
         assertJudgeSelection(request, selection);
         const paths = scopePaths.get(task.id) ?? null;
@@ -278,7 +322,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
         persist();
         const call = dispatchRun(request, { ...context, repo, config, selection, deadline, abortSignal: controller.signal,
           callBudget: calls, approvedScope: scope }).then(
-          (result) => outcomes.set(request.id, { ...enforceJudgeResult(request, result), snapshotId: scope?.id ?? null }),
+          (result) => outcomes.set(request.id, { ...result, snapshotId: scope?.id ?? null }),
           (error) => failed(request, error),
         ).finally(() => {
           counts.set(provider, counts.get(provider) - 1);

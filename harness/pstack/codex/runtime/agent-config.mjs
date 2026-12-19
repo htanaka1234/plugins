@@ -207,9 +207,12 @@ export function resolveAgent(config, request) {
     throw new Error('Invalid excluded provider.');
   }
   const flow = Object.hasOwn(config.workflows ?? {}, workflow) ? config.workflows[workflow] : undefined;
+  if (panelIndex === undefined && !request.provider && !request.model && Array.isArray(configuredRole(config, workflow, role))) {
+    throw new Error('Use batch for the configured panel or --panel-index for one member.');
+  }
   const seat = resolveRoleModel(config, workflow, role, panelIndex, request.signals);
-  if (panelIndex !== undefined && request.provider && request.provider !== seat.provider) {
-    throw new AgentError('incompatible-provider', 'panelIndex conflicts with the requested provider.');
+  if (panelIndex !== undefined && ((request.provider && request.provider !== seat.provider) || (request.model && request.model !== seat.model))) {
+    throw new AgentError('incompatible-provider', 'panelIndex conflicts with the requested provider or model.');
   }
   const routes = [request, panelIndex !== undefined ? seat : undefined, flow?.roles?.[role], flow,
     panelIndex === undefined ? seat : undefined, config.roles?.[role]].filter(Boolean);
@@ -235,17 +238,21 @@ export function resolveAgent(config, request) {
   return { provider, role, workflow: workflow ?? null, model, effort };
 }
 
+export function configuredRole(config, workflow, role) {
+  const key = Object.keys(roleModelRoutes).find((key) => {
+    const route = roleModelRoutes[key];
+    return route.workflow === workflow && route.roles.includes(role);
+  });
+  return config.roleModels?.[key];
+}
+
 function resolveRoleModel(config, workflow, role, panelIndex, taskSignals = []) {
   checkSignals(taskSignals);
   const indexed = panelIndex !== undefined;
   if (indexed && (!Number.isSafeInteger(panelIndex) || panelIndex < 0)) {
     throw new Error('panelIndex must be a nonnegative integer.');
   }
-  const key = Object.keys(roleModelRoutes).find((key) => {
-    const route = roleModelRoutes[key];
-    return route.workflow === workflow && route.roles.includes(role);
-  });
-  const value = config.roleModels?.[key];
+  const value = configuredRole(config, workflow, role);
   const entry = Array.isArray(value) ? value[panelIndex] : indexed ? undefined : value;
   if (indexed && !entry) throw new Error('No configured panelIndex ' + panelIndex + ' for ' + workflow + '/' + role);
   return entry && { provider: 'codex', ...roleModelSelection(entry, config.roleModels, taskSignals) };

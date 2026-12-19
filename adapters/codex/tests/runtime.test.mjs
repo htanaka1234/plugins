@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readCodexEvents } from '../runtime/codex-session.mjs';
+import { codexTurnModel, readCodexEvents } from '../runtime/codex-session.mjs';
 import { resolveAgent, validateAgentConfig } from '../runtime/agent-config.mjs';
 import { copyFixtureTree } from './fixture-files.mjs';
 
@@ -98,12 +98,12 @@ if (args[0] === '--version') {
   }
   if (prompt.includes('BAD_RESULT')) {
     console.log(JSON.stringify({ type: 'thread.started', thread_id: 'fixture-session' }));
-    console.log(JSON.stringify({ type: 'turn.completed' }));
+    console.log(JSON.stringify({ type: 'turn.completed', model: args.includes('--model') ? arg('--model') : undefined }));
   } else {
     const status = prompt.includes('BLOCKED_RESULT') ? 'blocked' : 'complete';
     console.log(JSON.stringify({ type: 'thread.started', thread_id: 'fixture-session' }));
     console.log(JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'node --version' } }));
-    console.log(JSON.stringify({ type: 'turn.completed' }));
+    console.log(JSON.stringify({ type: 'turn.completed', model: args.includes('--model') ? arg('--model') : undefined }));
     writeFileSync(arg('--output-last-message'), JSON.stringify({ status, summary: 'Fixture response', verification: [], findings: [] }));
   }
 }
@@ -322,6 +322,34 @@ test('review snapshots the index, Windows-style working text, binary changes and
   assert.ok(worktrees.some(({ worktree, detached }) => worktree.includes('作業 ログ') && detached));
 });
 
+test('Codex model evidence belongs to exactly one completed turn in the requested workspace', async t => {
+  const { gitRoot, env } = fixture(t);
+  const id = '01a28f32-35c2-7f63-97a7-11453e58acab';
+  const date = new Date(0x01a28f3235c2);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  const dir = join(env.CODEX_HOME, 'sessions', ...local.slice(0, 10).split('-'));
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'rollout-' + local.replaceAll(':', '-') + '-' + id + '.jsonl');
+  const events = [
+    { type: 'session_meta', payload: { id, cwd: gitRoot } },
+    { type: 'event_msg', payload: { type: 'task_started', turn_id: 'a' } },
+    { type: 'turn_context', payload: { cwd: gitRoot, turn_id: 'a', model: 'gpt-example' } },
+    { type: 'event_msg', payload: { type: 'task_complete', turn_id: 'a' } },
+  ];
+  const observe = () => codexTurnModel(id, gitRoot, env.CODEX_HOME);
+  const save = () => writeFileSync(file, events.map(e => JSON.stringify(e)).join('\n'));
+  assert.equal(await observe(), null);
+  save();
+  assert.equal(await observe(), 'gpt-example');
+  assert.equal(await codexTurnModel(id, dir, env.CODEX_HOME), null);
+  events[3].payload.turn_id = 'b';
+  save();
+  assert.equal(await observe(), null);
+  events.pop();
+  save();
+  assert.equal(await observe(), null);
+});
+
 test('role models keep panel selection, workflow overrides and provider defaults separate', () => {
   const config = {
     roleModels: {
@@ -382,6 +410,18 @@ test('role-models merges by key and routes global and local choices through run 
   const batch = await cli('batch', '--cwd', gitRoot, '--plan', 'plan.json', '--state-dir', state);
   assert.deepEqual(batch.tasks.map((task) => [task.requestedModel, task.requestedReasoningEffort]),
     [['second', 'low'], ['first', 'medium']]);
+  const template = { id: 'panel', kind: 'review', role: 'adversary', skill: 'interrogate', taskFile: 'brief.md' };
+  async function panel(tasks) {
+    writeFileSync(join(home, 'plan.json'), JSON.stringify({ workflow: 'interrogate', tasks }));
+    return cli('batch', '--cwd', gitRoot, '--plan', 'plan.json', '--state-dir', state);
+  }
+  const expanded = await panel([template]);
+  assert.deepEqual(expanded.tasks.map(t => [t.taskId, t.panelIndex, t.actualModel, t.modelSource]),
+    [['panel-0', 0, 'first', 'exec-event'], ['panel-1', 1, 'second', 'exec-event']]);
+  assert.deepEqual(expanded.missingPanelTasks, []);
+  const first = { ...template, panelIndex: 0 };
+  await assert.rejects(panel([first]), /Missing panelIndex/);
+  await assert.rejects(panel([first, { ...first, id: 'other' }]), /Duplicate/);
 });
 
 test('two concurrent workers each start from HEAD and keep changes in their own worktree', async (t) => {

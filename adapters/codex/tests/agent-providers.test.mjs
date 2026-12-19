@@ -309,12 +309,13 @@ test('container checks guest init, isolates worker edits and issues no resume ti
     assert.deepEqual(settings.permissions.allow, worker ? ['read_file(' + cwd + ')', 'write_file(' + cwd + ')'] : []);
     if (worker) assert(settings.permissions.deny.includes('write_file(' + cwd + '/.agents)'));
     console.log(JSON.stringify({event:'init',conversation_id,init:{
+      model:mode==='unknown'?undefined:args.find(s=>s.startsWith('--model='))?.slice(8),
       agent:'pstack-terminal',permission_mode:'request-review',tools:tools.reverse(),cwd:mode==='cwd'?cwd+'/..':cwd
     }}));
     for await (const line of createInterface({input:process.stdin})) {
       if (worker) assert(JSON.parse(line).message.content.includes(cwd));
       record(JSON.parse(line).event);
-      console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok'}}));
+      console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok',model:mode==='switch'?'claude-other':undefined}}));
     }
   `);
   file('配布 plugin/runtime/agy-engine.mjs', `
@@ -389,6 +390,18 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   assert.equal(assertComplete(await dispatchBatch(plan, inherited)).tasks[0].permission, 'agy-container');
   assertFailure(await run('agy', { ...inherited, options: ['--agy-container', 'other'] }), 'external-consent-required');
   assertFailure(await run('agy', { ...inherited, options: ['--role', 'judge'] }), 'permission-unsupported');
+  const judge = ['--role', 'judge', '--model', 'gemini-4-neon-xhigh', '--exclude-provider', 'claude', '--exclude-vendor', 'anthropic'];
+  assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: 'unknown' } }), 'model-unverified', true);
+  assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: 'switch' } }), 'vendor-unverified', true);
+  writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({ providers: { agy }, roleModels: {
+    'arena-cross-judge-pool': [{ model: 'gpt-author' }, { provider: 'agy', model: 'gemini-4-neon', effort: 'xhigh' },
+      { provider: 'claude', model: 'claude-author' }],
+  } }));
+  const judges = batchPlan('arena', [{ id: 'judge', role: 'judge',
+    excludeProviders: ['claude', 'codex'], excludeVendors: ['anthropic', 'openai'] }]);
+  const verdict = assertComplete(await dispatchBatch(judges, inherited));
+  assert.deepEqual(verdict.tasks.map(t => [t.panelIndex, t.permission, t.actualModel, t.modelSource, t.actualVendor]),
+    [[1, 'agy-container', 'gemini-4-neon-xhigh', 'container-init', 'google']]);
   assert.deepEqual(receipts(), []);
 });
 
@@ -831,6 +844,20 @@ test('role panels dispatch through Claude and agy using model defaults, signals 
   const gemini = calls.filter((call) => call.program === 'agy');
   assert.deepEqual(gemini.map((call) => call.model).sort(), ['gemini-4-neon-medium', 'gemini-4-neon-xhigh']);
   assert.ok(gemini.every((call) => !call.args.some((arg) => arg.startsWith('--effort'))));
+});
+
+test('automatic panels report a model substitution as a missing seat even if the CLI succeeds', async t => {
+  const { batch } = fixture(t, {
+    config: { roleModels: { 'arena-runners': [
+      { provider: 'claude', model: 'claude-test' }, { provider: 'agy', model: 'gemini-test' },
+    ] } },
+    scenario: { agy: { reportedModel: 'gemini-other' } },
+  });
+  const { result } = await batch('arena', [{ id: 'design', role: 'architect' }]);
+  assert.equal(result.status, 'blocked');
+  assert.deepEqual(result.missingPanelTasks, ['design-1']);
+  assert.equal(result.tasks[1].errorCategory, 'model-unverified');
+  assert.equal(result.tasks[1].actualModel, 'gemini-other');
 });
 
 test('parallel companion joins a matched pair once with no tools or persistent session', async (t) => {

@@ -1,6 +1,7 @@
 import { closeSync, createReadStream, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
-import { join } from 'node:path';
-import { codexCommand, runCommand, validateSelection, verifyExec } from './common.mjs';
+import { createInterface } from 'node:readline';
+import { join, relative } from 'node:path';
+import { codexHome, codexCommand, runCommand, validateSelection, verifyExec } from './common.mjs';
 import { runManagedProcess } from './process.mjs';
 import { gitEnvironment } from './worktree.mjs';
 
@@ -167,6 +168,50 @@ export function startupDiagnostic(path) {
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
+}
+
+// exec --json can omit the model. Address only this new thread's rollout by UUIDv7.
+export async function codexTurnModel(id, cwd, home = codexHome()) {
+  if (!/^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/i.test(id)) return null;
+  const timestamp = parseInt(id.slice(0, 13).replace('-', ''), 16);
+  for (const offset of [0, -1000, 1000]) {
+    const date = new Date(timestamp + offset);
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    const path = join(home, 'sessions', ...local.slice(0, 10).split('-'),
+      'rollout-' + local.replaceAll(':', '-') + '-' + id + '.jsonl');
+    try {
+      const input = createReadStream(path, { encoding: 'utf8' });
+      let matched = false;
+      let turn;
+      let model;
+      let complete = false;
+      try {
+        for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+          const { type, payload } = JSON.parse(line);
+          if (type === 'session_meta') {
+            if (matched || payload.id !== id || relative(cwd, payload.cwd)) return null;
+            matched = true;
+          } else if (type === 'event_msg' && payload.type === 'task_started') {
+            if (!matched || turn || !payload.turn_id) return null;
+            turn = payload.turn_id;
+          } else if (type === 'turn_context') {
+            if (!turn || complete || payload.turn_id !== turn || relative(cwd, payload.cwd)
+                || (model && model !== payload.model)) return null;
+            model = payload.model;
+          } else if (type === 'event_msg' && payload.type === 'task_complete') {
+            if (!turn || turn !== payload.turn_id || !model || complete) return null;
+            complete = true;
+          }
+        }
+      } finally {
+        input.destroy();
+      }
+      return complete && typeof model === 'string' && /^[\w][\w ./:+-]{0,127}$/.test(model) ? model : null;
+    } catch (error) {
+      if (error.code !== 'ENOENT') return null;
+    }
+  }
+  return null;
 }
 
 export async function readCodexEvents(path, { allowPartial = false } = {}) {

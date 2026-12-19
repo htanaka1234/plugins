@@ -3,7 +3,7 @@ import { lstatSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
+import { codexTurnModel, executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
   readPromptInstructions, startupDiagnostic, verifyCodexSession } from './codex-session.mjs';
 import { readConfig, readGlobalConfig, runCommand, stateDirectory } from './common.mjs';
 import { addWorktree, commitAt, git, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, removeRunWorktree,
@@ -156,7 +156,8 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     if (!result.process.stopped) {
       const { sessionId, turn, model } = await readCodexEvents(result.artifacts.events);
       result.sessionId = sessionId ?? null;
-      result.actualModel = model ?? null;
+      result.actualModel = model ?? await codexTurnModel(sessionId, result.worktree);
+      result.modelSource = model ? 'exec-event' : result.actualModel ? 'turn_context' : null;
       if (result.process.code !== 0 || turn?.type !== 'turn.completed' || !sessionId) {
         const startup = !sessionId && result.process.code !== 0 && startupDiagnostic(result.artifacts.stderr);
         throw new Error(turn?.error?.message || startup || 'Codex did not complete a session. See the event and stderr logs.');

@@ -51,7 +51,7 @@ export function verifyExec(codex, cwd) {
   }
 }
 
-function codexHome() {
+export function codexHome() {
   return resolve(process.env.CODEX_HOME || join(homedir(), '.codex'));
 }
 

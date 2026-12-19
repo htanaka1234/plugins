@@ -381,7 +381,8 @@ function normalize(raw, result, failure, id, metadata = {}) {
   const denied = permissionFailure(raw.stderr) || (Array.isArray(result?.permission_denials) && result.permission_denials.length > 0);
   return {
     process: raw.process, response: typeof metadata.response === 'string' ? redactSecrets(metadata.response) : null,
-    sessionId: metadata.sessionId ?? null, actualModel: metadata.model ?? null, usage: usageNumbers(result?.usage),
+    sessionId: metadata.sessionId ?? null, actualModel: metadata.model ?? null,
+    modelSource: metadata.model ? metadata.source ?? 'result' : null, usage: usageNumbers(result?.usage),
     errorCategory: problem?.category ?? (denied ? 'permission-denied' : null),
     error: problem?.message ?? (denied ? 'The provider denied at least one tool operation.' : null),
     mayHaveRun: raw.sent || Boolean(problem?.mayHaveRun), dispatchPhase: raw.sent ? 'sent' : 'before-send',
@@ -417,6 +418,7 @@ async function claudeTurn(context) {
   }
   return normalize(raw, result, failure, 'claude', {
     response: failure ? null : result.result, sessionId: !failure && !context.companion ? result.session_id : null,
+    source: result?.model ? 'result' : 'modelUsage',
     model: actualModel(result?.model ?? (models.length === 1 ? models[0] : null)),
   });
 }
@@ -541,10 +543,17 @@ async function agyTurn(context) {
     const category = categorize(`${raw.stderr}\n${result.error ?? ''}`);
     failure = new AgentError(category, `Antigravity returned a result error (${category}).`, raw.sent);
   }
+  const initialized = actualModel(init?.init?.model);
+  const reported = actualModel(result?.model);
+  const confirmed = container && !failure && !raw.fault && sent && initialized && initialized === selection.model;
+  if (container && !failure && result?.model != null && initialized && reported !== initialized) {
+    failure = new AgentError('vendor-unverified', 'Antigravity changed model after initialization.', sent);
+  }
   return normalize(raw, result, failure, 'agy', {
     response: !failure && !raw.fault ? result.response : null,
     sessionId: !failure && !raw.fault ? init.conversation_id : null,
-    model: actualModel(result?.model),
+    model: result?.model == null && confirmed ? initialized : reported,
+    source: reported ? 'result' : 'container-init',
   });
 }
 

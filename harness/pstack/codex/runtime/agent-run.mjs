@@ -22,12 +22,14 @@ function workspaceIdentity(path) {
 
 export function runMetadata(request, selection) {
   return {
-    taskId: request.id ?? null, parentRunId: request.parentRunId ?? null,
+    taskId: request.id ?? null, panelIndex: request.panelIndex, parentRunId: request.parentRunId ?? null,
     requestedProvider: request.requestedProvider ?? selection.provider, actualProvider: null,
     requestedModel: request.originalSelection ? request.originalSelection.model : selection.model ?? null,
     requestedReasoningEffort: request.originalSelection ? request.originalSelection.effort : selection.effort ?? null,
     ...(request.originalSelection && { selectedModel: selection.model ?? null }),
-    actualModel: null, cliVersion: null, role: selection.role, workflow: selection.workflow,
+    ...(request.excludeProviders && { excludeProviders: request.excludeProviders }),
+    ...(request.excludeVendors && { excludeVendors: request.excludeVendors }),
+    actualModel: null, modelSource: null, cliVersion: null, role: selection.role, workflow: selection.workflow,
     sessionId: null, response: null, changedFiles: [], verification: [],
     error: null, errorCategory: null, exitCode: null,
   };
@@ -96,9 +98,10 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     assertExternalAuthorization(repo, request, providerSettings);
     if (container) {
       result.permission = 'agy-container';
-      if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume || selection.role === 'judge'
-          || request.excludeProviders?.length || request.excludeVendors?.length) {
-        throw new AgentError('permission-unsupported', 'The agy container supports fresh non-judging reviews and workers only.');
+      if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume
+          || (selection.role === 'judge' && (!request.excludeProviders?.length || !request.excludeVendors?.length))
+          || (request.kind !== 'review' && (selection.role === 'judge' || request.excludeProviders?.length || request.excludeVendors?.length))) {
+        throw new AgentError('permission-unsupported', 'The agy container supports fresh reviews and workers. Judges require a review with author provider and vendor exclusions.');
       }
     }
     if (!externalProviders.includes(selection.provider)) throw new AgentError('incompatible-provider', 'Unsupported external provider.');
