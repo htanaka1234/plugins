@@ -770,9 +770,11 @@
         "adapters/codex/runtime/agy-guest/Dockerfile",
         "adapters/codex/runtime/agy-guest/guard.pl",
         "adapters/codex/runtime/agy-guest/guest",
+        "adapters/codex/runtime/agy-guest/install-agy.py",
         "adapters/codex/runtime/agy-guest/pstack-terminal.md",
         "adapters/codex/runtime/agy-guest/pstack-worker.md",
         "adapters/codex/runtime/agy-guest/work-copy.py",
+        "adapters/codex/runtime/agy-release.mjs",
         "adapters/codex/runtime/agy-vault.mjs"
       ]
     },
