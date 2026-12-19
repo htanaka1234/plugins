@@ -220,15 +220,16 @@ test('Windows App Server launcher stops an inherited stdout holder and preserves
     const result = await runManagedProcess({
       command: 'pwsh.exe', args: ['-NoProfile', '-NonInteractive', '-File', launcher, encoded],
     }, [], {
-      detached: false, stdio: ['ignore', 'pipe', 'pipe'], timeoutMs: 8000,
+      detached: false, stdio: ['ignore', 'pipe', 'pipe'], timeoutMs: 30_000,
       onSpawn(_pid, child) {
         child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
         child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
       },
     });
-    assert.equal(result.code, 9, stderr);
     assert.equal(result.stopped, undefined);
     assert.equal(result.stopError, undefined);
+    assert.equal(result.code, 9, stderr);
     assert.match(output, /stdout inherited/);
+    assert.ok(Date.now() - statSync(files.ready).mtimeMs < 8_000, 'launcher waited too long for inherited stdout');
     await checkStopped(files);
   });
