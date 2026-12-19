@@ -38,6 +38,13 @@ Run options:
   --keep-worktree         Retain the linked worktree of a native Codex review
   --allow-external        Authorize sending the task and approved context to external CLI vendors
   --external-access scoped  Acknowledge vendor tool-level isolation
+  --agy-container <profile>  Opt in to Linux container reviews (run/batch only).
+                             Shares a login, permits guest networking, no resume or writes.
+  --agy-engine <engine>      auto, docker or podman (default auto)
+
+Manage a trusted local image and login outside the repository
+  node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image>
+  node pstack.mjs agy-container login|status|start|stop --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
   --exclude-provider <id>  Exclude an author CLI and vendor from judging (repeatable)
   --exclude-vendor <id>    Observed author model vendor: openai, anthropic, or google (repeatable)
@@ -49,7 +56,8 @@ const sharedOptions = {
   ...optionsFor('cwd', 'state-dir', 'external-access'),
   'allow-external': { type: 'boolean' },
 };
-const runOptions = { ...sharedOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
+const dispatchOptions = { ...sharedOptions, ...optionsFor('agy-container', 'agy-engine') };
+const runOptions = { ...dispatchOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
   'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file'),
   'allow-network': { type: 'boolean' }, 'keep-worktree': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
   'exclude-vendor': { type: 'string', multiple: true } };
@@ -58,7 +66,11 @@ function requestOptions(values) {
   const names = { 'task-file': 'taskFile', 'state-dir': 'stateDir', 'scope-file': 'scopeFile',
     'allow-network': 'allowNetwork', 'keep-worktree': 'keepWorktree', 'allow-external': 'allowExternal', 'external-access': 'externalAccess',
     'timeout-seconds': 'timeoutSeconds', 'exclude-provider': 'excludeProviders', 'exclude-vendor': 'excludeVendors',
+    'agy-container': 'agyContainer', 'agy-engine': 'agyEngine',
     run: 'runDirectory', 'resume-batch': 'resumeBatch' };
+  if (values['agy-engine'] !== undefined && values['agy-container'] === undefined) {
+    throw new Error('--agy-engine requires --agy-container.');
+  }
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [names[key] ?? key, value]));
 }
 
@@ -219,6 +231,14 @@ async function main() {
     console.log(usage);
     return 0;
   }
+  if (command === 'agy-container') {
+    assertOrchestrator();
+    const [action, ...rest] = args;
+    const { values } = parseArgs({ args: rest, options: optionsFor('profile', 'engine', 'image') });
+    const { manageContainer } = await import('./agy-container.mjs');
+    console.log(JSON.stringify(await manageContainer(action, values), null, 2));
+    return 0;
+  }
   if (command === 'worktrees') {
     const { values } = parseArgs({ args, options: { cwd: { type: 'string' } } });
     console.log(JSON.stringify(listWorktrees(resolve(values.cwd || '.')), null, 2));
@@ -248,7 +268,7 @@ async function main() {
     if (request.kind === 'review' && request.allowNetwork) throw new Error('--allow-network is only available for worker runs.');
     result = await dispatchRun(request, { plugin, runCodex, assertSelection: assertJudgeSelection, inspectResult: enforceJudgeResult });
   } else if (command === 'batch') {
-    const request = requestOptions(parseArgs({ args, options: { ...sharedOptions, ...optionsFor('plan', 'resume-batch') } }).values);
+    const request = requestOptions(parseArgs({ args, options: { ...dispatchOptions, ...optionsFor('plan', 'resume-batch') } }).values);
     if (!request.plan) throw new Error('batch requires --plan <json>.');
     result = await runBatch(request, { plugin, runCodex, inspectResult: enforceJudgeResult });
   } else {

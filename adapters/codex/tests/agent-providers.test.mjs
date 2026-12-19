@@ -272,6 +272,70 @@ function runDirectory(result) {
   return dirname(result.artifacts.result);
 }
 
+test('container reviews require explicit authorization and never fall back to a host CLI', async t => {
+  const { run, receipts } = fixture(t, { config: { fallback: 'codex', roles: { reviewer: { provider: 'agy' } } } });
+  const options = ['--agy-container', 'missing'];
+  assertFailure(await run('agy', { options, consent: false }), 'external-consent-required', false);
+  assertFailure(await run('agy', { options, kind: 'worker' }), 'permission-unsupported', false);
+  assertFailure(await run('agy', { options: [...options, '--role', 'judge'] }), 'permission-unsupported', false);
+  assertFailure(await run('claude', { options }), 'incompatible-provider');
+  assertFailure(await run('agy', { options: ['--agy-container', '../escape'] }), 'permission-unsupported', false);
+  assertFailure(await run(undefined, { options }), 'transport-unavailable', false);
+  assert.deepEqual(receipts(), []);
+});
+
+test('container review checks the guest init before sending and issues no resume ticket', async t => {
+  const { run, file, receipts } = fixture(t);
+  const options = ['--agy-container', 'test', '--agy-engine', 'docker'];
+  const log = file('guest.log', '');
+  const helper = file('guest.mjs', `
+    import { appendFileSync } from 'node:fs';
+    import { createInterface } from 'node:readline';
+    import assert from 'node:assert/strict';
+    const record = x => appendFileSync(${JSON.stringify(log)}, x + '\\n');
+    const args = process.argv.slice(2);
+    const job = args[args.indexOf('run') + 1];
+    const settings = JSON.parse(args.find(s => s.startsWith('--settings=')).slice(11));
+    assert(settings.permissions.deny.includes('command(*)'));
+    assert(settings.permissions.deny.includes('run_command(*)'));
+    const tools = 'ask_custom_permission ask_permission ask_question browser_click_element browser_drag_pixel_to_pixel browser_get_dom browser_get_network_request browser_input browser_list_network_requests browser_mouse_down browser_mouse_up browser_move_mouse browser_press_key browser_refresh_page browser_resize_window browser_scroll browser_scroll_dom browser_select_option browser_subagent call_mcp_tool capture_browser_console_logs capture_browser_screenshot click_browser_pixel command_status define_subagent delete_knowledge execute_browser_javascript find_by_name finish generate_image grep_search invoke_subagent list_browser_pages list_dir list_permissions list_plugin_accounts list_resources manage_inbox manage_subagents manage_task multi_replace_file_content notebook_edit notebook_execution open_browser_url read_browser_page read_resource read_url_content replace_file_content run_command run_workflow schedule search_marketplace search_web sed_file send_command_input send_message view_file wait wait_5_seconds write_to_file'.split(' ');
+    const mode = process.env.GUEST_TEST;
+    if (mode === 'tools') tools[0] = 'new_tool';
+    const conversation_id = '${sessionId}';
+    const cwd = '/home/tester/jobs/' + job + '/work';
+    console.log(JSON.stringify({event:'init',conversation_id,init:{
+      agent:'pstack-terminal',permission_mode:'request-review',tools:tools.reverse(),cwd:mode==='cwd'?cwd+'/..':cwd
+    }}));
+    for await (const line of createInterface({input:process.stdin})) {
+      record(JSON.parse(line).event);
+      console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok'}}));
+    }
+  `);
+  file('配布 plugin/runtime/agy-engine.mjs', `
+    import { appendFileSync } from 'node:fs';
+    export function stateDir() {}
+    export function setupEngine() {}
+    export async function withEngine(profile, engine, fn) {
+      return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, id:'a'.repeat(64),
+        async run(args) {
+          if(args.includes('ready')) return 'ready';
+          if(args.includes('--version')) return '1.6.1';
+          if(args.includes('clean')) appendFileSync(${JSON.stringify(log)}, 'clean\\n');
+        } });
+    }
+  `);
+  for (const mode of ['tools', 'cwd']) {
+    assertFailure(await run('agy', { options, env: { GUEST_TEST: mode } }), 'permission-unsupported', false);
+  }
+  const result = assertComplete(await run('agy', { options }));
+  assert.equal(result.permission, 'agy-container');
+  assert.equal(result.capabilities.toolsSha256, '87c25834bedc27f810079b457e6425c7b4c54e3fc0bacd74ccead610fd82c997');
+  assert.equal(result.capabilities.resume, false);
+  assert.equal(existsSync(join(runDirectory(result), 'session.json')), false);
+  assert.equal(readFileSync(log, 'utf8'), 'clean\nclean\nuser\nclean\n');
+  assert.deepEqual(receipts(), []);
+});
+
 function fakeClaudeTransport(file, mode) {
   return file(`https-${mode}.mjs`, `
     import { EventEmitter } from 'node:events';

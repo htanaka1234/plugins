@@ -1,0 +1,80 @@
+#!/bin/sh
+set -eu
+umask 077
+seed=$HOME/seed/auth
+token=antigravity-oauth-token-unified
+test "$(id -u)" = 10001
+test "$(stat -f -c %T /home)" = tmpfs
+test "$(stat -f -c %T /tmp)" = tmpfs
+grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status
+grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
+
+save_seed() {
+    tmp=$(mktemp "$HOME/seed/incoming.XXXXXXXX")
+    trap 'unlink "$tmp"' EXIT
+    head -c 65537 > "$tmp"
+    test -s "$tmp" && test "$(stat -c %s "$tmp")" -le 65536 || exit 1
+    chmod 400 "$tmp"
+    mv -T "$tmp" "$seed"
+    trap - EXIT
+}
+
+case "$1" in
+boot)
+    mkdir -p "$HOME/seed" "$HOME/jobs" "$XDG_RUNTIME_DIR" "$HOME/.local/share/keyrings"
+    chmod 700 "$HOME"
+    dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
+    head -c 48 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+    printf ready | secret-tool store --label=probe test pstack
+    test "$(secret-tool lookup test pstack)" = ready
+    touch "$HOME/seed/boot"
+    exec sleep infinity
+    ;;
+esac
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    test ! -e "$HOME/seed/boot" || break
+    sleep .2
+done
+test -e "$HOME/seed/boot"
+
+case "$1" in
+ready)
+    if test -s "$seed"; then echo ready; else echo empty; fi
+    ;;
+login)
+    agy login --no-browser
+    save_seed < "$HOME/.gemini/antigravity-cli/$token"
+    ;;
+export)
+    test -s "$seed"
+    exec cat "$seed"
+    ;;
+restore)
+    test ! -e "$seed"
+    save_seed
+    ;;
+clean|run)
+    case "$2" in *[!0-9a-f]*) exit 2;; esac
+    test "${#2}" = 32
+    job=$2
+    dir=$HOME/jobs/$job
+    if test "$1" = clean; then
+        exec rm -rf -- "$dir"
+    fi
+    test -s "$seed"
+    case "$3" in *[!0-9]*) exit 2;; esac
+    test "$3" -gt 0
+    seconds=$3
+    shift 3
+    if mkdir "$dir" 2>/dev/null; then
+        config=$dir/.gemini/antigravity-cli
+        mkdir -p "$config" "$dir/work/.agents/agents" "$dir/tmp"
+        ln -s "$seed" "$config/$token"
+        touch "$config/$token-session"
+        cp /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/"
+    fi
+    cmp /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/pstack-terminal.md"
+    exec timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" "$@"
+    ;;
+*) exit 2;;
+esac

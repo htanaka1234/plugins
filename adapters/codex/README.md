@@ -179,7 +179,38 @@ Both keys are optional and continue to configure Codex. Setting a Codex effort r
 
 ## External agents
 
-Codex owns task selection, verification, and integration. The runner can dispatch approved tasks to the official Claude Code CLI (`claude`). Antigravity (`agy`) is experimental. The tested CLI advertised tools outside the adapter's allowlist during initialization, so the adapter stopped before sending the task. Live task execution and session resume remain unverified. [Compatibility report](https://github.com/htanaka1234/plugins/blob/4b0a343424d564a8cdc946293f179653e74085b8/adapters/codex/docs/desktop-compatibility-report.md) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
+Codex owns task selection, verification, and integration. The runner can dispatch approved tasks to the official Claude Code CLI (`claude`). Direct Antigravity (`agy`) runs still reject unexpected tools before dispatch. [Compatibility report](https://github.com/htanaka1234/plugins/blob/4b0a343424d564a8cdc946293f179653e74085b8/adapters/codex/docs/desktop-compatibility-report.md) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
+
+### Antigravity container reviews (opt-in preview)
+
+Use this route for independent, one-turn reviews of material approved for sharing with Google. It runs Linux agy 1.6.1 under Landlock in a reusable container. Each review has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
+
+**Trust boundary.** Use a trusted local engine, trusted image and a dedicated account. All jobs for a profile on one engine share a readable login seed. The guest has outbound network access. The CLI still advertises 60 tools, including browser, command and delegation tools. The adapter checks the exact inventory and asks the CLI to deny those operations. It cannot guarantee tool denial or destination filtering. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Editing, session resume, judge exclusions and strict cross-vendor votes are unavailable. A failed container review never retries on the host.
+
+Use a Linux amd64 engine with Landlock ABI 6 or later. Windows was tested with Docker Desktop (desktop-linux) and the default Podman machine. Other hosts are experimental. On Linux or WSL2, start the local engine first and provide an unlocked Secret Service and /usr/bin/secret-tool. macOS requires an unlocked Keychain. Apple Silicon emulation is unverified. Windows uses DPAPI CurrentUser. Keep the profile directory private and outside repositories.
+
+From the installed plugin root, build the bundled image and register its local image ID. Run login in your terminal. Enter the Google authorization code there only.
+
+```sh
+docker build -t localhost/pstack-agy:1.6.1 runtime/agy-guest
+node runtime/pstack.mjs agy-container setup --profile personal --engine docker --image localhost/pstack-agy:1.6.1
+node runtime/pstack.mjs agy-container login --profile personal --engine docker
+node runtime/pstack.mjs agy-container status --profile personal --engine docker
+```
+
+For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. Use a new profile when changing the image. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
+
+Enable `providers.agy.enabled` in the target repository as described below. Supply a task and a JSON scope file containing approved relative paths (or `[]` for a prompt-only review). Run from the target checkout with the absolute path to the installed runner.
+
+```sh
+node /path/to/runtime/pstack.mjs run --kind review --skill poteto-mode --provider agy --agy-container personal --task-file review.md --scope-file scope.json --allow-external --external-access scoped
+```
+
+The same flags `--agy-container personal --allow-external --external-access scoped` apply to agy entries in a batch. They must come from the caller. Use `--agy-engine docker` or `--agy-engine podman` to pin the choice. Auto prefers a running registered Podman, then a running registered Docker. With both stopped, it tries the first registered engine in that order on Windows and macOS. A missing container is recreated from the pinned image. After a restart the first task restores the encrypted login from `~/.pstack-agy/<profile>/<engine>/auth.enc`. No host watcher is required.
+
+Use `agy-container stop` or `agy-container start` with the same profile and engine for maintenance. Stop interrupts active jobs and clears guest tmpfs. Stop after a hard interruption if cleanup could not be confirmed. If the login expires, run login again.
+
+If a creation crashes before its ID is available, the adapter keeps that generation unresolved and can create a new one. Subsequent tasks, start and login automatically remove a superseded container only after the old cidfile supplies a full ID and the engine confirms its generation, image, isolation settings and never-started state. The adapter records the ID before removal. After interruption it checks that same ID again and completes the record if the container is gone. An incomplete or conflicting record stays pending for inspection. Keep the state directory private and avoid concurrent manual engine changes. Never remove a container based on its name alone.
 
 The [worked examples](examples/multi-provider.md) cover direct review, investigation, parallel review, Arena, implementation, and resume.
 

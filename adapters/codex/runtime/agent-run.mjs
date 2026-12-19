@@ -89,9 +89,18 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     },
   };
   let baseline = resume?.baseline;
+  const container = request.agyContainer !== undefined;
+  let release;
   const cwd = worktree;
   try {
     assertExternalAuthorization(repo, request);
+    if (container) {
+      result.permission = 'agy-container';
+      if (selection.provider !== 'agy' || request.kind !== 'review' || resume || selection.role === 'judge'
+          || request.excludeProviders?.length || request.excludeVendors?.length) {
+        throw new AgentError('permission-unsupported', 'The agy container supports fresh non-judging reviews only.');
+      }
+    }
     if (!externalProviders.includes(selection.provider)) throw new AgentError('incompatible-provider', 'Unsupported external provider.');
     const sourceHead = resume?.sourceHead ??
       (request.kind === 'review' ? approvedScope?.sourceHead : undefined) ?? commitAt(repo, 'HEAD');
@@ -115,7 +124,10 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     result.baseline = baseline;
     const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, !resume);
     if (baseline && resume) scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'before.diff'), controls);
-    const probe = await probeExternal(selection.provider, { cwd, selection, deadline, abortSignal });
+    const probe = container
+      ? await (await import('./agy-container.mjs')).prepareContainer(request, { selection, deadline, abortSignal })
+      : await probeExternal(selection.provider, { cwd, selection, deadline, abortSignal });
+    release = probe.release;
     result.cliVersion = probe.version;
     result.authentication = probe.authentication;
     result.capabilities = probe.capabilities;
@@ -138,11 +150,18 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
       }));
       result.exitCode = result.process.code;
       result.attempts.push({ errorCategory: result.errorCategory, dispatchPhase: result.dispatchPhase, exitCode: result.exitCode });
-      if (result.errorCategory !== 'transient' || result.mayHaveRun) break;
+      if (container || result.errorCategory !== 'transient' || result.mayHaveRun) break;
     }
     result.status = result.errorCategory ? blockedStatus(result.errorCategory) : 'complete';
   } catch (error) {
     recordFailure(result, error);
+  } finally {
+    if (release) {
+      try { await release(); } catch {
+        result.unverified.push('Guest workspace cleanup was not confirmed. Stop the container after active reviews finish.');
+        if (result.status === 'complete') recordFailure(result, new AgentError('transport-unavailable', 'Guest cleanup failed.', true));
+      }
+    }
   }
   if (baseline && result.mayHaveRun) {
     try {
@@ -163,7 +182,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     dispatchPhase: result.dispatchPhase, mayHaveRun: result.mayHaveRun,
   });
   writeState(result.artifacts.result, result);
-  if (!resume && result.status === 'complete' && sessionIdPattern.test(result.sessionId)) {
+  if (!container && !resume && result.status === 'complete' && sessionIdPattern.test(result.sessionId)) {
     writeState(join(runDirectory, 'session.json'), {
       runId: result.id, repo, worktree, host, selection, kind: request.kind, skill: request.skill,
       excludeProviders: request.excludeProviders ?? [], excludeVendors: request.excludeVendors ?? [],
@@ -180,6 +199,9 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
   assertSelection, inspectResult } = {}) {
   const budget = executionBudget(config);
   const selected = selection ?? resolveAgent(config, request);
+  if (request.agyContainer !== undefined && selected.provider !== 'agy') {
+    throw new AgentError('incompatible-provider', '--agy-container requires the agy provider.');
+  }
   assertSelection?.(request, selected);
   const standaloneCodex = selected.provider === 'codex' && !config.budget && !request.parentRunId;
   const limits = standaloneCodex ? { workerTimeoutSeconds: 86400, timeoutSeconds: 86400 } : budget;
@@ -191,7 +213,7 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
   }
   const result = await runExternal(request, { repo, selection: selected, plugin, budget,
     deadline: workerDeadline, abortSignal, callBudget: calls, approvedScope, inspectResult });
-  if (config.fallback !== 'codex' || request.provider || request.parentRunId
+  if (request.agyContainer !== undefined || config.fallback !== 'codex' || request.provider || request.parentRunId
       || request.excludeProviders?.length || request.excludeVendors?.length
       || !fallbackErrors.has(result.errorCategory) || result.mayHaveRun || config.providers?.codex?.enabled === false) return result;
   const codex = resolveAgent(config, { ...request, provider: 'codex', model: undefined, effort: undefined });

@@ -1,0 +1,368 @@
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const windows = process.platform === 'win32';
+const linux = process.platform === 'linux';
+const root = join(homedir(), '.pstack-agy');
+const engines = ['podman', 'docker'];
+const fullID = /^[a-f0-9]{64}$/;
+const self = fileURLToPath(import.meta.url);
+
+export function stateDir(profile, engine) {
+  if (!engines.includes(engine) || typeof profile !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(profile) ||
+      /^(con|prn|aux|nul|com\d|lpt\d)$/.test(profile)) throw Error('Invalid agy container profile or engine');
+  return join(root, profile, engine);
+}
+
+function directory(profile, engine, create) {
+  const dir = stateDir(profile, engine);
+  for (const path of [root, join(root, profile), dir]) {
+    if (!existsSync(path) && !create) return;
+    if (!existsSync(path)) {
+      mkdirSync(path, { mode: 0o700 });
+      if (windows && path === root) {
+        const system = join(process.env.SystemRoot, 'System32');
+        const sid = execFileSync(join(system, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }).match(/S-1-[\d-]+/)[0];
+        execFileSync(join(system, 'icacls.exe'), [path, '/inheritance:r', '/grant:r', '*' + sid + ':(OI)(CI)F'], { windowsHide: true });
+      }
+    }
+    const stat = lstatSync(path);
+    if (!stat.isDirectory() || !windows && (stat.uid !== process.getuid() || stat.mode & 0o077)) throw Error('Unsafe agy profile directory');
+  }
+  if (windows) {
+    // Node's mode bits do not describe NTFS permissions. Check inherited grants too.
+    const script = [
+      "$ErrorActionPreference='Stop'",
+      '$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User',
+      '$p=$env:PSTACK_PROFILE_DIR',
+      'foreach($i in 1..3){',
+      ' $acl=[IO.Directory]::GetAccessControl($p)',
+      ' if($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid){exit 1}',
+      ' foreach($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){',
+      "  if($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference -ne $sid){exit 1}",
+      ' }',
+      ' $p=[IO.Path]::GetDirectoryName($p)',
+      '}',
+    ].join('\n');
+    try {
+      execFileSync(join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+        ['-NoProfile', '-NonInteractive', '-Command', script],
+        { env: { ...process.env, PSTACK_PROFILE_DIR: dir }, timeout: 10000, windowsHide: true, stdio: 'ignore' });
+    } catch { throw Error('Unsafe agy profile ACL or unable to verify it'); }
+  }
+  return dir;
+}
+
+// An exclusive loopback bind is released by the OS even on a hard kill. No listener survives the operation.
+async function locked(key, fn, check = () => {}) {
+  const port = 31000 + createHash('sha256').update(root).digest().readUInt16BE() % 7500 + (key === 'create' ? 7500 : 0);
+  const limit = Date.now() + 150000;
+  for (;;) {
+    check();
+    const server = createServer(socket => socket.destroy());
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen({ host: '127.0.0.1', port, exclusive: true }, resolve);
+      });
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE' || Date.now() > limit) throw Error('Cannot acquire agy engine lock');
+      await sleep(100 + Math.random() * 150);
+      continue;
+    }
+    try { return await fn(); } finally { server.close(); }
+  }
+}
+
+function client(engine) {
+  const docker = engine === 'docker';
+  const command = windows
+    ? [join(process.env.LOCALAPPDATA, 'Programs', docker ? 'DockerDesktop/resources/bin/docker.exe' : 'Podman/podman.exe'),
+       join(process.env.ProgramFiles, docker ? 'Docker/Docker/resources/bin/docker.exe' : 'RedHat/Podman/podman.exe')]
+    : ['/usr/bin', '/usr/local/bin', '/opt/homebrew/bin', '/opt/podman/bin', '/Applications/Docker.app/Contents/Resources/bin'].map(dir => join(dir, engine));
+  const exe = command.find(path => existsSync(path));
+  if (!exe) throw Error('Missing local ' + engine + ' executable');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(DOCKER|CONTAINER|PODMAN|CONTAINERS|NODE_OPTIONS|NODE_PATH|SSH_AUTH_SOCK)/i.test(k)));
+  const args = docker ? ['--context', linux ? 'default' : 'desktop-linux'] : linux ? ['--remote=false'] : [];
+  const invoke = (argv, input, timeout = 20000) => new Promise((resolve, reject) => {
+    const p = execFile(exe, argv, { env, cwd: homedir(), windowsHide: true, timeout, maxBuffer: 2 ** 20 },
+      (err, stdout) => err ? reject(Error(engine + ' ' + argv[args.length] + ' failed')) : resolve(stdout.trim()));
+    p.stdin.on('error', () => {});
+    p.stdin.end(input);
+  });
+  const run = (argv, input, timeout) => invoke([...args, ...argv], input, timeout);
+  return { engine, command: exe, env, args, run, invoke };
+}
+
+async function local(engine, connection) {
+  const cli = client(engine);
+  if (engine === 'docker') {
+    const host = await cli.run(['context', 'inspect', cli.args[1], '--format', '{{.Endpoints.docker.Host}}']);
+    if (windows ? host !== 'npipe:////./pipe/dockerDesktopLinuxEngine' : !host.startsWith('unix:///')) throw Error('Local Docker required');
+  } else if (!linux) {
+    const rows = JSON.parse(await cli.invoke(['system', 'connection', 'list', '--format', 'json']));
+    const row = rows.find(r => connection ? r.Name === connection : r.Default);
+    if (!row?.IsMachine || !/^podman-machine-default(-root)?$/.test(row.Name) ||
+        !/^ssh:\/\/(user|root)@127\.0\.0\.1:\d+\//.test(row.URI)) throw Error('Local default Podman machine required');
+    cli.args.push('--connection', row.Name);
+  }
+  return cli;
+}
+
+async function online(cli) {
+  try { await cli.run(['ps', '-q', '--last', '1'], undefined, 5000); return true; } catch { return false; }
+}
+
+async function start(cli) {
+  if (linux) throw Error('Start the local engine or enable WSL integration first');
+  await cli.invoke(cli.engine === 'docker' ? ['desktop', 'start'] : ['machine', 'start', 'podman-machine-default'], undefined, 90000);
+  for (let n = 0; n < 30; n++) {
+    if (await online(cli)) return;
+    await sleep(500);
+  }
+  throw Error('Engine did not become ready');
+}
+
+function read(dir) {
+  const path = join(dir, 'engine.json');
+  if (!existsSync(path)) return;
+  if (!lstatSync(path).isFile()) throw Error('Unsafe engine registration');
+  const record = JSON.parse(readFileSync(path, 'utf8'));
+  if (!/^(sha256:)?[a-f0-9]{64}$/.test(record.image) || (record.id && !fullID.test(record.id)) ||
+      (record.gen && !/^[a-f0-9]{32}$/.test(record.gen))) throw Error('Invalid engine registration');
+  return record;
+}
+
+function write(dir, record) {
+  const tmp = join(dir, randomUUID());
+  writeFileSync(tmp, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
+  renameSync(tmp, join(dir, 'engine.json'));
+}
+
+export async function setupEngine(profile, engine, image) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(image) || typeof image !== 'string') throw Error('Specify a local agy image');
+  return locked('engine', async () => {
+    const dir = directory(profile, engine, true);
+    const existing = read(dir);
+    const cli = await local(engine, existing?.connection);
+    if (!await online(cli)) await start(cli);
+    const [info] = JSON.parse(await cli.run(['image', 'inspect', image]));
+    if (info.Os !== 'linux' || !/^(sha256:)?[a-f0-9]{64}$/.test(info.Id) ||
+        JSON.stringify(info.Config.Entrypoint) !== '["/opt/pstack/guest","boot"]') throw Error('Invalid Linux agy image');
+    if (existing && existing.image !== info.Id) throw Error('Image already pinned. Use a new profile');
+    if (!existing) write(dir, { image: info.Id, connection: cli.args[0] === '--connection' ? cli.args[1] : undefined });
+    return { engine, image: info.Id };
+  });
+}
+
+const name = gen => 'pstack-agy-' + gen;
+const cidPath = (dir, gen) => join(dir, gen + '.cid');
+
+export function verifyContainer(c, { id, image, gen }) {
+  const h = c.HostConfig;
+  const config = c.Config;
+  const empty = obj => !Object.keys(obj ?? {}).length;
+  // Podman expands ALL to the default capability set in inspect.
+  const dropped = image.startsWith('sha256:') ? ['ALL'] : ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER',
+    'CAP_FSETID', 'CAP_KILL', 'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
+  if (!fullID.test(id) || c.Id !== id || c.Image !== image || c.Name.replace(/^\//, '') !== name(gen) ||
+      config.Labels?.['pstack.agy'] !== gen || config.User !== '10001:10001' || config.WorkingDir !== '/tmp' ||
+      JSON.stringify(config.Entrypoint) !== '["/opt/pstack/guest","boot"]' || !empty(config.Cmd) ||
+      !h.ReadonlyRootfs || h.Privileged !== false || h.PublishAllPorts || h.NetworkMode !== 'bridge' ||
+      !['', 'private'].includes(h.PidMode) || h.IpcMode !== 'private' || !['', 'private'].includes(h.UTSMode) ||
+      ![h.PortBindings, h.Binds, h.Devices, h.CapAdd, h.VolumesFrom, c.Mounts, c.EffectiveCaps].every(empty) ||
+      !dropped.every(cap => h.CapDrop?.includes(cap)) || JSON.stringify(h.SecurityOpt) !== '["no-new-privileges"]' ||
+      Object.keys(h.Tmpfs ?? {}).sort().join() !== '/home,/tmp' || h.Memory !== 4294967296 || h.PidsLimit !== 512)
+    throw Error('Unsafe agy container configuration');
+}
+
+async function present(cli, id) {
+  const found = await cli.run(['ps', '-a', '--no-trunc', '--filter', 'id=' + id, '--format', '{{.ID}}']);
+  if (found && found !== id) throw Error('Ambiguous container identity');
+  return found === id;
+}
+
+async function inspect(cli, record) {
+  if (!await present(cli, record.id)) return;
+  const [c] = JSON.parse(await cli.run(['container', 'inspect', record.id]));
+  verifyContainer(c, record);
+  if (!c.State || typeof c.State.Status !== 'string') throw Error('Missing container state');
+  return c.State;
+}
+
+function smallFile(path, limit) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat?.isFile() && stat.nlink === 1 && stat.size <= limit) return readFileSync(path, 'utf8');
+}
+
+function savedId(dir, gen) {
+  return smallFile(cidPath(dir, gen), 66)?.match(/^([a-f0-9]{64})(?:\r?\n)?$/)?.[1];
+}
+
+const unresolved = /^([a-f0-9]{32})\.unresolved$/;
+const removing = /^([a-f0-9]{32})\.([a-f0-9]{64})\.reaping$/;
+
+// Called under the engine lock, after confirming the current container. Only an
+// existing removal intent allows absence to count as completed recovery.
+export async function reapUnregistered(cli, dir, current, check = () => {}) {
+  const files = readdirSync(dir);
+  for (const file of files) {
+    const intent = removing.exec(file);
+    const gen = (intent ?? unresolved.exec(file))?.[1];
+    if (!gen || gen === current.gen || !current.id || !current.gen) continue;
+    check();
+    try {
+      const id = savedId(dir, gen);
+      if (!id || id === current.id || (intent && id !== intent[2])) continue;
+      const marker = join(dir, file);
+      const pending = join(dir, gen + '.' + id + '.reaping');
+      const done = join(dir, gen + '.' + id + '.reaped');
+      const unchanged = path => {
+        const registered = read(dir);
+        return registered?.id === current.id && registered.gen === current.gen &&
+          registered.image === current.image && registered.connection === current.connection &&
+          smallFile(path, 32) === gen && savedId(dir, gen) === id && !existsSync(done);
+      };
+      if (!unchanged(marker) || (!intent && existsSync(pending))) continue;
+      const state = await inspect(cli, { id, gen, image: current.image });
+      if (state) {
+        if (state.Running !== false || !['created', 'configured'].includes(state.Status) ||
+            (state.StartedAt && !state.StartedAt.startsWith('0001-01-01'))) continue;
+        check();
+        if (!unchanged(marker)) continue;
+        // Atomic rename binds this generation to the verified full ID before rm.
+        if (!intent) renameSync(marker, pending);
+        if (!unchanged(pending)) continue;
+        await cli.run(['rm', id]);
+        if (await present(cli, id)) continue;
+      } else if (!intent) continue;
+      if (unchanged(pending)) renameSync(pending, done);
+    } catch {
+      // Keep ambiguous generations visible in status. Never retry by name or force.
+      check();
+    }
+  }
+}
+
+async function prepare(cli, dir, create) {
+  let record = read(dir);
+  if (record.id) {
+    if (await inspect(cli, record) || !create) return;
+  } else if (record.gen) {
+    const path = cidPath(dir, record.gen);
+    if (existsSync(path)) {
+      if (!lstatSync(path).isFile()) throw Error('Unsafe cidfile');
+      const id = readFileSync(path, 'utf8').trim();
+      if (fullID.test(id)) {
+        const state = await inspect(cli, { ...record, id });
+        if (state) {
+          if (!['created', 'configured'].includes(state.Status)) throw Error('Unexpected unregistered container state');
+          write(dir, { ...record, id });
+          return;
+        }
+      }
+    }
+  }
+  if (!create) return;
+  // A surviving CLI can still finish writing the old generation's cidfile.
+  if (record.gen && !record.id) {
+    const marker = join(dir, record.gen + '.unresolved');
+    if (!existsSync(marker)) writeFileSync(marker, record.gen, { flag: 'wx', mode: 0o600 });
+  }
+  const gen = randomUUID().replaceAll('-', '');
+  record = { ...record, gen, id: null };
+  write(dir, record);
+  const cid = cidPath(dir, gen);
+  const id = await cli.run(['create', '--pull=never', '--name', name(gen), '--label', 'pstack.agy=' + gen,
+    '--cidfile', cid, '--network=bridge', '--ipc=private', '--user', '10001:10001', '--read-only',
+    ...(cli.engine === 'podman' ? ['--read-only-tmpfs=false'] : []),
+    '--cap-drop', 'ALL', '--security-opt=no-new-privileges', '--pids-limit=512', '--memory=4g',
+    '--tmpfs=/home:rw,mode=1777,size=512m', '--tmpfs=/tmp:rw,mode=1777,size=256m', '-w', '/tmp', record.image]);
+  if (!fullID.test(id) || readFileSync(cid, 'utf8').trim() !== id) throw Error('Engine cidfile mismatch');
+  const state = await inspect(cli, { ...record, id });
+  if (!['created', 'configured'].includes(state?.Status)) throw Error('Unexpected new container state');
+  write(dir, { ...record, id });
+}
+
+async function delegate(profile, engine) {
+  await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [self, '--prepare', profile, engine], {
+      cwd: homedir(), detached: true, windowsHide: true, stdio: 'ignore',
+    });
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(Error('agy container creation or validation failed')));
+  });
+}
+
+if (process.argv[1] === self && process.argv[2] === '--prepare') {
+  const [, , , profile, engine] = process.argv;
+  await locked('create', async () => {
+    const dir = directory(profile, engine, false);
+    await prepare(await local(engine, read(dir).connection), dir, true);
+  });
+}
+
+async function choose(profile, engine, mayStart, check) {
+  let stopped;
+  for (const candidate of engine === 'auto' ? engines : [engine]) {
+    const dir = directory(profile, candidate, false);
+    const record = dir && read(dir);
+    if (!record) continue;
+    const cli = await local(candidate, record.connection);
+    check();
+    if (await online(cli)) return { cli, dir };
+    stopped ??= { cli, dir };
+  }
+  if (!stopped) throw Error('Run agy-container setup for this profile first');
+  if (!mayStart) throw Error('agy container engine offline');
+  check();
+  await start(stopped.cli);
+  return stopped;
+}
+
+export async function withEngine(profile, engine, callback, options = {}) {
+  const { action = 'start', deadline = Infinity, abortSignal } = options;
+  const check = () => {
+    abortSignal?.throwIfAborted();
+    if (performance.now() >= deadline) throw Error('agy container startup timeout');
+  };
+  const create = action !== 'status' && action !== 'stop';
+  return locked('engine', async () => {
+    const { cli, dir } = await choose(profile, engine, create, check);
+    check();
+    const current = read(dir);
+    let state = current.id && await inspect(cli, current);
+    if (!state && create) {
+      check();
+      await delegate(profile, cli.engine);
+    }
+    check();
+    const record = read(dir);
+    if (!state && record.id) state = await inspect(cli, record);
+    if (!state && create) throw Error('Missing agy container');
+    const id = state ? record.id : null;
+    if (create) await reapUnregistered(cli, dir, record, check);
+    if (state && (create && !state.Running || action === 'stop' && state.Running)) {
+      check();
+      await cli.run([create ? 'start' : 'stop', id]);
+      state = await inspect(cli, record);
+      if (state?.Running !== create) throw Error('Unexpected agy container state');
+    }
+    check();
+    const files = action === 'status' ? readdirSync(dir) : [];
+    const recovery = action === 'status' ? {
+      pending: !record.id && record.gen ? name(record.gen) : null,
+      registeredMissing: Boolean(record.id && !state),
+      unresolved: files.filter(file => unresolved.test(file)).map(file => name(file.slice(0, 32))).sort(),
+      reaping: files.filter(file => removing.test(file)).map(file => name(file.slice(0, 32))).sort(),
+    } : undefined;
+    return callback({ ...cli, image: record.image, id, running: !!state?.Running, recovery });
+  }, check);
+}
+

@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { reapUnregistered, setupEngine, stateDir, verifyContainer, withEngine } from '../runtime/agy-engine.mjs';
+
+const record = { id: 'a'.repeat(64), image: 'sha256:' + 'b'.repeat(64), gen: '1'.repeat(32) };
+function fixture() {
+  return {
+    Id: record.id, Image: record.image, Name: '/pstack-agy-' + record.gen, Mounts: [],
+    Config: {
+      Labels: { 'pstack.agy': record.gen }, User: '10001:10001', WorkingDir: '/tmp',
+      Entrypoint: ['/opt/pstack/guest', 'boot'], Cmd: null,
+    },
+    HostConfig: {
+      ReadonlyRootfs: true, Privileged: false, NetworkMode: 'bridge', IpcMode: 'private',
+      PidMode: '', UTSMode: '', CapDrop: ['ALL'], SecurityOpt: ['no-new-privileges'],
+      Tmpfs: { '/home': 'rw,mode=1777,size=512m', '/tmp': 'rw,mode=1777,size=256m' },
+      Memory: 4294967296, PidsLimit: 512,
+    },
+  };
+}
+
+test('same-name and same-label substitutes cannot receive credentials', () => {
+  verifyContainer(fixture(), record);
+  for (const field of ['Id', 'Name', 'Image']) {
+    assert.throws(() => verifyContainer({ ...fixture(), [field]: 'a'.repeat(63) }, record));
+  }
+  const c = fixture();
+  c.Config.Labels['pstack.agy'] = '0'.repeat(32);
+  assert.throws(() => verifyContainer(c, record));
+});
+
+test('unsafe effective settings are rejected before container start', () => {
+  const c = fixture();
+  for (const [field, value] of Object.entries({
+    Privileged: true, ReadonlyRootfs: false, NetworkMode: 'host', PidMode: 'host', IpcMode: 'host',
+    CapDrop: ['CAP_SETUID'], CapAdd: ['SYS_ADMIN'], Devices: [{}], SecurityOpt: ['no-new-privileges', 'seccomp=unconfined'],
+    Binds: ['/etc:/mnt'], PortBindings: { '22/tcp': [{}] }, Tmpfs: { ...c.HostConfig.Tmpfs, '/opt': 'rw' },
+    PidsLimit: 0, Memory: 0,
+  })) {
+    assert.throws(() => verifyContainer({ ...c, HostConfig: { ...c.HostConfig, [field]: value } }, record), /Unsafe/, field);
+  }
+  assert.throws(() => verifyContainer({ ...c, Mounts: [{}] }, record));
+  for (const [field, value] of Object.entries({ User: '0', Entrypoint: ['sh'], Cmd: ['other'], WorkingDir: '/' })) {
+    assert.throws(() => verifyContainer({ ...c, Config: { ...c.Config, [field]: value } }, record));
+  }
+});
+
+test('profile paths and setup arguments cannot select arbitrary directories or CLI flags', async () => {
+  for (const name of ['.', '..', '../bad', 'person/other', 'con', 'a:b', 'a\\b', '', 'a'.repeat(33)]) {
+    assert.throws(() => stateDir(name, 'docker'));
+  }
+  assert.throws(() => stateDir('personal', '../outside'));
+  await assert.rejects(setupEngine('personal', 'podman', '--format'), /local agy image/);
+});
+
+test('cancelled startup never reaches the engine callback', async () => {
+  for (const options of [{ deadline: 0 }, { abortSignal: AbortSignal.abort() }]) {
+    await assert.rejects(withEngine('personal', 'auto', () => assert.fail(), options), /timeout|abort/i);
+  }
+});
+
+function recoveryFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-recovery-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const active = { ...record, gen: '2'.repeat(32), id: 'c'.repeat(64) };
+  const file = suffix => join(dir, record.gen + '.' + suffix);
+  const marker = file('unresolved');
+  const pending = file(record.id + '.reaping');
+  const done = file(record.id + '.reaped');
+  const cid = file('cid');
+  const registration = join(dir, 'engine.json');
+  writeFileSync(registration, JSON.stringify(active));
+  writeFileSync(marker, record.gen);
+  writeFileSync(cid, record.id);
+  const engine = {
+    target: { ...fixture(), State: { Running: false, Status: 'created' } },
+    calls: [],
+    async run(args) {
+      this.calls.push(args);
+      if (args[0] === 'ps') {
+        if (this.offline) throw Error('offline');
+        return this.target?.Id === record.id ? record.id : '';
+      }
+      if (args[0] === 'container') {
+        this.onInspect?.();
+        return JSON.stringify([this.target]);
+      }
+      if (args[0] !== 'rm') throw Error('unexpected command');
+      this.intentAtRemoval = readFileSync(pending, 'utf8');
+      if (this.failBefore) throw Error('removal failed');
+      this.target = null;
+      if (this.failAfter) throw Error('lost response');
+      return record.id;
+    },
+  };
+  return { active, engine, marker, pending, done, cid, registration,
+    run: () => reapUnregistered(engine, dir, active), removals: () => engine.calls.filter(a => a[0] === 'rm') };
+}
+
+test('delayed full cidfile enables one removal and a lost response resumes without a second rm', async t => {
+  const f = recoveryFixture(t);
+  for (const value of ['', record.id.slice(0, 32), f.active.id, record.id + 'x']) {
+    writeFileSync(f.cid, value);
+    await f.run();
+  }
+  assert.deepEqual(f.engine.calls, []);
+  writeFileSync(f.cid, record.id + '\n');
+  f.engine.failAfter = true;
+  await f.run();
+  assert.equal(f.engine.intentAtRemoval, record.gen);
+  assert.ok(existsSync(f.pending) && !existsSync(f.done));
+  f.engine.offline = true;
+  await f.run();
+  assert.ok(existsSync(f.pending));
+  f.engine.offline = false;
+  await f.run();
+  await f.run();
+  assert.ok(existsSync(f.done) && !existsSync(f.pending));
+  assert.deepEqual(f.removals(), [['rm', record.id]]);
+});
+
+test('failed removal retries only the recorded full ID after revalidation', async t => {
+  const f = recoveryFixture(t);
+  f.engine.failBefore = true;
+  await f.run();
+  f.engine.failBefore = false;
+  writeFileSync(f.cid, 'd'.repeat(64));
+  await f.run();
+  writeFileSync(f.cid, record.id);
+  f.engine.target.State.Status = 'exited';
+  await f.run();
+  assert.equal(f.removals().length, 1);
+  assert.ok(existsSync(f.pending));
+  f.engine.target.State.Status = 'created';
+  await f.run();
+  assert.equal(f.removals().length, 2);
+  assert.ok(existsSync(f.done));
+});
+
+test('absence alone cannot finalize a generation, and identity or state changes block removal', async t => {
+  const f = recoveryFixture(t);
+  const target = f.engine.target;
+  for (const candidate of [null, { ...target, Id: 'd'.repeat(64) }, { ...target, Image: 'other' },
+    { ...target, State: { Running: true, Status: 'running' } },
+    { ...target, State: { ...target.State, StartedAt: '2026-01-01T00:00:00Z' } }]) {
+    f.engine.target = candidate;
+    await f.run();
+  }
+  f.engine.target = target;
+  f.engine.onInspect = () => writeFileSync(f.registration, JSON.stringify(record));
+  await f.run();
+  assert.deepEqual(f.removals(), []);
+  assert.ok(existsSync(f.marker) && !existsSync(f.done) && !existsSync(f.pending));
+});
+

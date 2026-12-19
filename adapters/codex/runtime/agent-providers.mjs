@@ -1,4 +1,5 @@
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import https from 'node:https';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, relative } from 'node:path';
@@ -117,7 +118,7 @@ async function exchange(command, args, { cwd, timeoutMs, abortSignal, onStart, i
   let processResult;
   try {
     processResult = await runManagedProcess(command, args, {
-      cwd, timeoutMs, abortSignal, env: environment(), stdio: ['pipe', 'pipe', 'pipe'],
+      cwd, timeoutMs, abortSignal, env: command.env ?? environment(), stdio: ['pipe', 'pipe', 'pipe'],
       onSpawn(pid, child, stop) {
         const fail = (error) => {
           fault ??= error;
@@ -420,11 +421,34 @@ function modelArgs({ model, effort }) {
   return [...(model ? [`--model=${model}`] : []), ...(effort ? [`--effort=${effort}`] : [])];
 }
 
+// Observed Linux 1.6.1 inventory. Never learn the policy from the guest at dispatch.
+const guestTools = [
+  'ask_custom_permission', 'ask_permission', 'ask_question', 'browser_click_element',
+  'browser_drag_pixel_to_pixel', 'browser_get_dom', 'browser_get_network_request', 'browser_input',
+  'browser_list_network_requests', 'browser_mouse_down', 'browser_mouse_up', 'browser_move_mouse',
+  'browser_press_key', 'browser_refresh_page', 'browser_resize_window', 'browser_scroll',
+  'browser_scroll_dom', 'browser_select_option', 'browser_subagent', 'call_mcp_tool',
+  'capture_browser_console_logs', 'capture_browser_screenshot', 'click_browser_pixel', 'command_status',
+  'define_subagent', 'delete_knowledge', 'execute_browser_javascript', 'find_by_name', 'finish',
+  'generate_image', 'grep_search', 'invoke_subagent', 'list_browser_pages', 'list_dir',
+  'list_permissions', 'list_plugin_accounts', 'list_resources', 'manage_inbox', 'manage_subagents',
+  'manage_task', 'multi_replace_file_content', 'notebook_edit', 'notebook_execution', 'open_browser_url',
+  'read_browser_page', 'read_resource', 'read_url_content', 'replace_file_content', 'run_command',
+  'run_workflow', 'schedule', 'search_marketplace', 'search_web', 'sed_file', 'send_command_input',
+  'send_message', 'view_file', 'wait', 'wait_5_seconds', 'write_to_file',
+];
+const reviewToolsHash = createHash('sha256').update(JSON.stringify(guestTools)).digest('hex');
+
 async function agyTurn(context) {
   const { probe, kind, cwd, selection, prompt, sessionId } = context;
   const review = kind === 'review';
+  const container = probe.guestCwd !== undefined;
+  if (container && (!review || sessionId || probe.version !== '1.6.1')) {
+    throw new AgentError('permission-unsupported', 'Unexpected guest review policy.');
+  }
   const denied = ['command', 'unsandboxed', 'mcp', 'read_url', 'execute_url', 'download_url'];
   if (review) denied.push('read_file', 'write_file');
+  if (container) denied.push(...guestTools);
   const rules = {
     deny: [...denied.map((action) => `${action}(*)`), ...(!review ? ['write_file(.agents/)'] : [])],
     allow: [],
@@ -434,7 +458,7 @@ async function agyTurn(context) {
     useG1Credits: false, modelProvider: '' };
   const args = ['--print=', '--output-format=stream-json', '--input-format=stream-json', '--disable-slash-commands',
     `--agent=${agyTerminalAgent}`,
-    '--sandbox', `--mode=${review ? 'plan' : 'accept-edits'}`, `--settings=${JSON.stringify(settings)}`,
+    ...(container ? [] : ['--sandbox']), `--mode=${review ? 'plan' : 'accept-edits'}`, `--settings=${JSON.stringify(settings)}`,
     ...modelArgs(selection), ...(sessionId ? [`--conversation=${sessionId}`] : [])];
   let partial = '';
   let init;
@@ -455,7 +479,7 @@ async function agyTurn(context) {
       if (agent !== agyTerminalAgent) {
         throw new AgentError('permission-unsupported', 'Antigravity did not confirm the requested agent.');
       }
-      if (typeof location !== 'string' || !isAbsolute(location) || relative(cwd, location) !== '') {
+      if (container ? location !== probe.guestCwd : typeof location !== 'string' || !isAbsolute(location) || relative(cwd, location) !== '') {
         throw new AgentError('permission-unsupported', 'Antigravity did not confirm the expected workspace.');
       }
       if (!['request-review', 'strict', review ? 'plan' : 'accept-edits'].includes(mode)) {
@@ -464,7 +488,13 @@ async function agyTurn(context) {
       if (!Array.isArray(tools)) {
         throw new AgentError('permission-unsupported', 'Antigravity did not report an initialization tool list.');
       }
-      if (tools.some((tool) => !agyTools[kind].includes(tool))) {
+      if (container) {
+        if (mode !== 'request-review' || tools.length !== guestTools.length || tools.some(tool => typeof tool !== 'string')
+            || createHash('sha256').update(JSON.stringify([...tools].sort())).digest('hex') !== reviewToolsHash) {
+          throw new AgentError('permission-unsupported', 'Unexpected Antigravity guest policy or tool inventory. No task was sent.');
+        }
+        probe.capabilities.toolsSha256 = reviewToolsHash;
+      } else if (tools.some((tool) => !agyTools[kind].includes(tool))) {
         throw new AgentError('permission-unsupported',
           `Antigravity advertised tools outside the ${kind} allowlist. No task was sent.`);
       }

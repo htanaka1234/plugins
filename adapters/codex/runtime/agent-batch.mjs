@@ -120,7 +120,9 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
   const host = [hostname(), process.platform, process.env.WSL_DISTRO_NAME ?? null];
   const briefs = new Map(plan.tasks.map(({ id, taskFile }) => [id, markdown(taskFile)]));
   const scopePaths = new Map(plan.tasks.filter(({ scopeFile }) => scopeFile).map(({ id, scopeFile }) => [id, readScope(scopeFile)]));
-  const signature = createHash('sha256').update(JSON.stringify([plan, config, [...briefs], [...scopePaths]])).digest('hex');
+  const identity = [plan, config, [...briefs], [...scopePaths]];
+  if (options.agyContainer !== undefined) identity.push(['agy-container-v1', options.agyContainer, options.agyEngine ?? 'auto']);
+  const signature = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   const recovered = options.resumeBatch ? readState(file) : null;
   if (recovered && (recovered.id !== parentRunId || recovered.repo !== repo || recovered.sourceHead !== batchHead ||
       recovered.signature !== signature || JSON.stringify(recovered.host) !== JSON.stringify(host) ||
@@ -175,6 +177,12 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
       const previous = outcomes.get(task.id);
       try {
         const selection = resolveAgent(config, request);
+        if (selection.provider !== 'agy') {
+          delete request.agyContainer;
+          delete request.agyEngine;
+        } else if (request.agyContainer !== undefined && plan.requireDistinctProviders) {
+          throw new AgentError('incompatible-provider', 'Container reviews cannot certify an independent vendor vote.');
+        }
         assertJudgeSelection(request, selection);
         const paths = scopePaths.get(task.id) ?? null;
         if (selection.provider !== 'codex' && !paths) throw new AgentError('scope-rejected', 'Specify an approved scope for this external task.');
