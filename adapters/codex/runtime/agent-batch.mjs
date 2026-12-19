@@ -181,7 +181,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           delete request.agyContainer;
           delete request.agyEngine;
         } else if (request.agyContainer !== undefined && plan.requireDistinctProviders) {
-          throw new AgentError('incompatible-provider', 'Container reviews cannot certify an independent vendor vote.');
+          throw new AgentError('incompatible-provider', 'Container tasks cannot certify an independent vendor vote.');
         }
         assertJudgeSelection(request, selection);
         const paths = scopePaths.get(task.id) ?? null;

@@ -181,11 +181,11 @@ Both keys are optional and continue to configure Codex. Setting a Codex effort r
 
 Codex owns task selection, verification, and integration. The runner can dispatch approved tasks to the official Claude Code CLI (`claude`). Direct Antigravity (`agy`) runs still reject unexpected tools before dispatch. [Compatibility report](https://github.com/htanaka1234/plugins/blob/4b0a343424d564a8cdc946293f179653e74085b8/adapters/codex/docs/desktop-compatibility-report.md) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
 
-### Antigravity container reviews (opt-in preview)
+### Antigravity container reviews and workers (opt-in preview)
 
-Use this route for independent, one-turn reviews of material approved for sharing with Google. It runs Linux agy 1.6.1 under Landlock in a reusable container. Each review has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
+Use this route for one-turn reviews and edits of material approved for sharing with Google. It runs Linux agy 1.6.1 under Landlock in a reusable container. Each task has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
 
-**Trust boundary.** Use a trusted local engine, trusted image and a dedicated account. All jobs for a profile on one engine share a readable login seed. The guest has outbound network access. The CLI still advertises 60 tools, including browser, command and delegation tools. The adapter checks the exact inventory and asks the CLI to deny those operations. It cannot guarantee tool denial or destination filtering. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Editing, session resume, judge exclusions and strict cross-vendor votes are unavailable. A failed container review never retries on the host.
+**Trust boundary.** Use a trusted local engine, trusted image and a dedicated account. All jobs for a profile on one engine share a readable login seed. The guest has outbound network access. The CLI still advertises 60 tools, including browser, command and delegation tools. The adapter checks the exact inventory and asks the CLI to deny those operations. It cannot guarantee tool denial or destination filtering. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Session resume, judge exclusions and strict cross-vendor votes are unavailable. A failed container task never retries on the host.
 
 Use a Linux amd64 engine with Landlock ABI 6 or later. Windows was tested with Docker Desktop (desktop-linux) and the default Podman machine. Other hosts are experimental. On Linux or WSL2, start the local engine first and provide an unlocked Secret Service and /usr/bin/secret-tool. macOS requires an unlocked Keychain. Apple Silicon emulation is unverified. Windows uses DPAPI CurrentUser. Keep the profile directory private and outside repositories.
 
@@ -204,7 +204,12 @@ Enable `providers.agy.enabled` in the target repository as described below. Supp
 
 ```sh
 node /path/to/runtime/pstack.mjs run --kind review --skill poteto-mode --provider agy --agy-container personal --task-file review.md --scope-file scope.json --allow-external --external-access scoped
+node /path/to/runtime/pstack.mjs run --kind worker --skill poteto-mode --provider agy --agy-container personal --task-file edit.md --scope-file scope.json --allow-external --external-access scoped
 ```
+
+For workers, rebuild the image from this version and register a new profile if you have a review-only image. List every approved file in a nonempty scope, including paths the worker may create. The host copies UTF-8 files from the selected commit (`--base`, default `HEAD`) into the guest before CLI initialization. Local uncommitted changes stay private. The receipt's `guestWorkspace` field tracks the copy separately from prompt dispatch.
+
+Workers can read and edit files. Run commands and tests on the host after reviewing the patch. On success, the host validates the returned files and writes `changes.diff` in the run directory if anything changed. Check `artifacts.diff` and `changedFiles` before applying it. Unexpected paths, links, executable-bit changes and oversized files fail collection. The limits are 128 KiB per file and 512 KiB total.
 
 The same flags `--agy-container personal --allow-external --external-access scoped` apply to agy entries in a batch. They must come from the caller. Use `--agy-engine docker` or `--agy-engine podman` to pin the choice. Auto prefers a running registered Podman, then a running registered Docker. With both stopped, it tries the first registered engine in that order on Windows and macOS. A missing container is recreated from the pinned image. After a restart the first task restores the encrypted login from `<profile>/<engine>/auth.enc` under the private state directory. No host watcher is required.
 

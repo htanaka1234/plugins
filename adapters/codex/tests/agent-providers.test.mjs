@@ -276,7 +276,7 @@ test('container reviews require explicit authorization and never fall back to a 
   const { run, receipts } = fixture(t, { config: { fallback: 'codex', roles: { reviewer: { provider: 'agy' } } } });
   const options = ['--agy-container', 'missing'];
   assertFailure(await run('agy', { options, consent: false }), 'external-consent-required', false);
-  assertFailure(await run('agy', { options, kind: 'worker' }), 'permission-unsupported', false);
+  assertFailure(await run('agy', { options, kind: 'worker' }), 'transport-unavailable', false);
   assertFailure(await run('agy', { options: [...options, '--role', 'judge'] }), 'permission-unsupported', false);
   assertFailure(await run('claude', { options }), 'incompatible-provider');
   assertFailure(await run('agy', { options: ['--agy-container', '../escape'] }), 'permission-unsupported', false);
@@ -284,8 +284,8 @@ test('container reviews require explicit authorization and never fall back to a 
   assert.deepEqual(receipts(), []);
 });
 
-test('container review checks the guest init before sending and issues no resume ticket', async t => {
-  const { run, file, receipts } = fixture(t);
+test('container checks guest init, isolates worker edits and issues no resume ticket', async t => {
+  const { run, file, receipts, repo, git } = fixture(t, { allowed: [tracked, secondTracked, untracked] });
   const options = ['--agy-container', 'test', '--agy-engine', 'docker'];
   const log = file('guest.log', '');
   const helper = file('guest.mjs', `
@@ -298,26 +298,48 @@ test('container review checks the guest init before sending and issues no resume
     const settings = JSON.parse(args.find(s => s.startsWith('--settings=')).slice(11));
     assert(settings.permissions.deny.includes('command(*)'));
     assert(settings.permissions.deny.includes('run_command(*)'));
+    const worker = args.includes('--mode=accept-edits');
+    assert.equal(settings.permissions.deny.includes('write_to_file(*)'), !worker);
+    assert.equal(settings.permissions.deny.includes('view_file(*)'), !worker);
     const tools = 'ask_custom_permission ask_permission ask_question browser_click_element browser_drag_pixel_to_pixel browser_get_dom browser_get_network_request browser_input browser_list_network_requests browser_mouse_down browser_mouse_up browser_move_mouse browser_press_key browser_refresh_page browser_resize_window browser_scroll browser_scroll_dom browser_select_option browser_subagent call_mcp_tool capture_browser_console_logs capture_browser_screenshot click_browser_pixel command_status define_subagent delete_knowledge execute_browser_javascript find_by_name finish generate_image grep_search invoke_subagent list_browser_pages list_dir list_permissions list_plugin_accounts list_resources manage_inbox manage_subagents manage_task multi_replace_file_content notebook_edit notebook_execution open_browser_url read_browser_page read_resource read_url_content replace_file_content run_command run_workflow schedule search_marketplace search_web sed_file send_command_input send_message view_file wait wait_5_seconds write_to_file'.split(' ');
     const mode = process.env.GUEST_TEST;
     if (mode === 'tools') tools[0] = 'new_tool';
     const conversation_id = '${sessionId}';
     const cwd = '/home/tester/jobs/' + job + '/work';
+    assert.deepEqual(settings.permissions.allow, worker ? ['read_file(' + cwd + ')', 'write_file(' + cwd + ')'] : []);
+    if (worker) assert(settings.permissions.deny.includes('write_file(' + cwd + '/.agents)'));
     console.log(JSON.stringify({event:'init',conversation_id,init:{
       agent:'pstack-terminal',permission_mode:'request-review',tools:tools.reverse(),cwd:mode==='cwd'?cwd+'/..':cwd
     }}));
     for await (const line of createInterface({input:process.stdin})) {
+      if (worker) assert(JSON.parse(line).message.content.includes(cwd));
       record(JSON.parse(line).event);
       console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok'}}));
     }
   `);
   file('配布 plugin/runtime/agy-engine.mjs', `
     import { appendFileSync } from 'node:fs';
+    import assert from 'node:assert/strict';
     export function stateDir() {}
     export function setupEngine() {}
     export async function withEngine(profile, engine, fn) {
       return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, id:'a'.repeat(64),
-        async run(args) {
+        async run(args, input) {
+          const encode = text => Buffer.from(text).toString('base64');
+          if(args.includes('seed-work')) {
+            assert.deepEqual(JSON.parse(input), [
+              ['${secondTracked}', encode('initial second file\\n'), false],
+              ['${tracked}', encode('initial selected content\\n'), false],
+              ['${untracked}', null, false],
+            ]);
+            appendFileSync(${JSON.stringify(log)}, 'seed\\n');
+          }
+          if(args.includes('collect-work')) {
+            appendFileSync(${JSON.stringify(log)}, 'collect\\n');
+            if(process.env.GUEST_TEST === 'partial') return '[null]';
+            if(process.env.GUEST_TEST === 'bad') return '[null,"YQ==","!"]';
+            return JSON.stringify([null, encode('編集済み\\n'), encode('new\\n')]);
+          }
           if(args.includes('ready')) return 'ready';
           if(args.includes('--version')) return '1.6.1';
           if(args.includes('clean')) appendFileSync(${JSON.stringify(log)}, 'clean\\n');
@@ -333,6 +355,29 @@ test('container review checks the guest init before sending and issues no resume
   assert.equal(result.capabilities.resume, false);
   assert.equal(existsSync(join(runDirectory(result), 'session.json')), false);
   assert.equal(readFileSync(log, 'utf8'), 'clean\nclean\nuser\nclean\n');
+  const worker = { options, kind: 'worker' };
+  const edited = assertComplete(await run('agy', worker));
+  assert.equal(edited.capabilities.policy, 'worker-v1');
+  assert.equal(edited.guestWorkspace, 'collected');
+  assert.deepEqual(edited.changedFiles, [secondTracked, tracked, untracked]);
+  assert.equal(existsSync(join(runDirectory(edited), 'session.json')), false);
+  assert.equal(readFileSync(join(repo, tracked), 'utf8'), 'unstaged selected content\n');
+  assert.equal(readFileSync(join(repo, untracked), 'utf8'), 'untracked selected content\n');
+  const integration = join(runDirectory(edited), 'integration');
+  git('worktree', 'add', '--detach', integration, edited.base);
+  git('-C', integration, 'apply', '--check', edited.artifacts.diff);
+  git('-C', integration, 'apply', edited.artifacts.diff);
+  assert.equal(readFileSync(join(integration, tracked), 'utf8'), '編集済み\n');
+  assert.equal(readFileSync(join(integration, untracked), 'utf8'), 'new\n');
+  assert.equal(existsSync(join(integration, secondTracked)), false);
+  assert.ok(readFileSync(log, 'utf8').endsWith('seed\nuser\ncollect\nclean\n'));
+  for (const mode of ['partial', 'bad']) {
+    const failed = assertFailure(await run('agy', { ...worker, env: { GUEST_TEST: mode } }), 'scope-rejected', true);
+    assert.equal(failed.artifacts.diff, null);
+    assert.equal(readFileSync(join(failed.worktree, secondTracked), 'utf8'), 'initial second file\n');
+  }
+  assertFailure(await run('agy', { ...worker, env: { GUEST_TEST: 'tools' } }), 'permission-unsupported', false);
+  assert.ok(readFileSync(log, 'utf8').endsWith('seed\nclean\n'));
   assert.deepEqual(receipts(), []);
 });
 

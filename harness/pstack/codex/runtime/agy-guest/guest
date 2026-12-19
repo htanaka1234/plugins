@@ -53,7 +53,7 @@ restore)
     test ! -e "$seed"
     save_seed
     ;;
-clean|run)
+clean|run|seed-work|collect-work)
     case "$2" in *[!0-9a-f]*) exit 2;; esac
     test "${#2}" = 32
     job=$2
@@ -65,15 +65,23 @@ clean|run)
     case "$3" in *[!0-9]*) exit 2;; esac
     test "$3" -gt 0
     seconds=$3
+    if test "$1" != run; then
+        test "$#" = 3
+        exec timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" "--$1"
+    fi
     shift 3
     if mkdir "$dir" 2>/dev/null; then
         config=$dir/.gemini/antigravity-cli
         mkdir -p "$config" "$dir/work/.agents/agents" "$dir/tmp"
         ln -s "$seed" "$config/$token"
         touch "$config/$token-session"
-        cp /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/"
+        install -m 600 /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/"
     fi
-    cmp /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/pstack-terminal.md"
+    if test -e "$dir/worker-scope" || test -L "$dir/worker-scope"; then
+        timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" --check-work
+    else
+        cmp /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/pstack-terminal.md"
+    fi
     exec timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" "$@"
     ;;
 *) exit 2;;

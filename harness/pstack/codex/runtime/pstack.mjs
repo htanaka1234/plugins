@@ -38,7 +38,7 @@ Run options:
   --keep-worktree         Retain the linked worktree of a native Codex review
   --allow-external        Authorize sending the task and approved context to external CLI vendors
   --external-access scoped  Acknowledge vendor tool-level isolation
-  --agy-container <profile>  Opt in to Linux container reviews (run/batch only).
+  --agy-container <profile>  Opt in to Linux container reviews or workers (run/batch only).
                              Shares a login, permits guest networking, no resume or writes.
   --agy-engine <engine>      auto, docker or podman (default auto)
 

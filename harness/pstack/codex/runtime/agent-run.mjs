@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent } from './agent-config.mjs';
 import { checkExternalTransport, executeExternalTurn, externalProviders, prepareProviderWorkspace, probeExternal } from './agent-providers.mjs';
-import { captureScope, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
+import { captureScope, importWorkerFiles, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
 import { markdown, readPromptInstructions } from './codex-session.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
 import { readState, withRunLock, writeState } from './continuation-state.mjs';
@@ -96,9 +96,9 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     assertExternalAuthorization(repo, request);
     if (container) {
       result.permission = 'agy-container';
-      if (selection.provider !== 'agy' || request.kind !== 'review' || resume || selection.role === 'judge'
+      if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume || selection.role === 'judge'
           || request.excludeProviders?.length || request.excludeVendors?.length) {
-        throw new AgentError('permission-unsupported', 'The agy container supports fresh non-judging reviews only.');
+        throw new AgentError('permission-unsupported', 'The agy container supports fresh non-judging reviews and workers only.');
       }
     }
     if (!externalProviders.includes(selection.provider)) throw new AgentError('incompatible-provider', 'Unsupported external provider.');
@@ -137,9 +137,15 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
       if (abortSignal?.aborted) throw new AgentError('interrupted', 'The owning run was interrupted.');
       if (timeLeft <= 0) throw new AgentError('timeout', 'The agent deadline expired before dispatch.');
       callBudget.reserve();
+      if (probe.transfer) {
+        result.guestWorkspace = 'seeding';
+        writeState(result.artifacts.result, { ...result, status: 'running' });
+        await probe.transfer('seed-work', scope.entries);
+        result.guestWorkspace = 'seeded';
+      }
       Object.assign(result, await executeExternalTurn({
         probe, cwd, kind: request.kind, selection, prompt, sessionId: resume?.sessionId,
-        timeoutMs: timeLeft, abortSignal,
+        timeoutMs: deadline - performance.now(), abortSignal,
         onStart() { result.actualProvider = selection.provider; },
         onDispatch() {
           beforeDispatch?.();
@@ -150,6 +156,10 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
       }));
       result.exitCode = result.process.code;
       result.attempts.push({ errorCategory: result.errorCategory, dispatchPhase: result.dispatchPhase, exitCode: result.exitCode });
+      if (probe.transfer && !result.errorCategory) {
+        importWorkerFiles(cwd, scope.entries, await probe.transfer('collect-work', scope.entries));
+        result.guestWorkspace = 'collected';
+      }
       if (container || result.errorCategory !== 'transient' || result.mayHaveRun) break;
     }
     result.status = result.errorCategory ? blockedStatus(result.errorCategory) : 'complete';
@@ -158,12 +168,12 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   } finally {
     if (release) {
       try { await release(); } catch {
-        result.unverified.push('Guest workspace cleanup was not confirmed. Stop the container after active reviews finish.');
+        result.unverified.push('Guest workspace cleanup was not confirmed. Stop the container after active tasks finish.');
         if (result.status === 'complete') recordFailure(result, new AgentError('transport-unavailable', 'Guest cleanup failed.', true));
       }
     }
   }
-  if (baseline && result.mayHaveRun) {
+  if (baseline && result.mayHaveRun && (!container || result.guestWorkspace === 'collected')) {
     try {
       const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, false);
       const evidence = scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'changes.diff'), controls);

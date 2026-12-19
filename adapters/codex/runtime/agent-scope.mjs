@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { AgentError } from './agent-config.mjs';
 import { findCredential, redactSecrets } from './agent-providers.mjs';
@@ -171,6 +171,29 @@ export function seedScopeWorkspace(cwd, scope, kind) {
   isolatedGit(cwd, ['-c', 'user.name=Pstack', '-c', 'user.email=pstack@localhost',
     'commit', '--quiet', '--no-gpg-sign', '--allow-empty', '-m', 'Scoped agent baseline']);
   return isolatedGit(cwd, ['rev-parse', 'HEAD']).trim();
+}
+
+export function importWorkerFiles(cwd, entries, files) {
+  if (!Array.isArray(files) || files.length !== entries.length) throw reject('Incomplete guest workspace.');
+  let total = 0;
+  const contents = files.map((value, index) => {
+    if (value === null) return null;
+    if (typeof value !== 'string') throw reject('Invalid guest file.');
+    const bytes = Buffer.from(value, 'base64');
+    total += bytes.length;
+    if (bytes.toString('base64') !== value || total > maxScopeBytes) throw reject('Invalid or oversized guest workspace.');
+    return checkedText(bytes, entries[index].path);
+  });
+  for (const [index, { path, head }] of entries.entries()) {
+    const content = contents[index];
+    if (content === (head?.content ?? null)) continue;
+    const target = join(cwd, path);
+    if (content === null) unlinkSync(target);
+    else {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content, { flag: head ? 'w' : 'wx', mode: 0o600 });
+    }
+  }
 }
 
 export function scopedDiff(cwd, baseline, names, output, controls = []) {

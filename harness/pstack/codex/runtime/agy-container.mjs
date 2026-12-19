@@ -89,14 +89,14 @@ export async function manageContainer(action, { profile, engine, image }) {
   });
 }
 
-export async function prepareContainer({ agyContainer: profile, agyEngine: engine = 'auto' },
+export async function prepareContainer({ agyContainer: profile, agyEngine: engine = 'auto', kind },
   { selection, deadline, abortSignal }) {
   checkTarget(profile, engine, true);
   if (selection.effort) throw new AgentError('unsupported-version', 'The pinned container CLI does not support effort.');
   const remaining = () => {
-    if (abortSignal?.aborted) throw new AgentError('interrupted', 'Container review interrupted.');
+    if (abortSignal?.aborted) throw new AgentError('interrupted', 'Container task interrupted.');
     const ms = Math.ceil(deadline - performance.now());
-    if (ms <= 0) throw new AgentError('timeout', 'Container review deadline expired.');
+    if (ms <= 0) throw new AgentError('timeout', 'Container task deadline expired.');
     return ms;
   };
   remaining();
@@ -113,6 +113,20 @@ export async function prepareContainer({ agyContainer: profile, agyEngine: engin
   const prefix = ['exec', '-i', target.id, guest, 'run', job];
   const release = () => target.run(['exec', target.id, guest, 'clean', job], undefined, 10000);
   const probe = (...args) => target.run([...prefix, '15', ...args], undefined, Math.min(remaining(), 15000));
+  async function transfer(action, entries) {
+    const timeout = Math.min(remaining(), 15000);
+    const manifest = entries.map(({ path, head }) => [path,
+      action === 'seed-work' && head ? Buffer.from(head.content).toString('base64') : null, head?.mode === '100755']);
+    try {
+      const output = await target.run(['exec', '-i', target.id, guest, action, job, String(Math.ceil(timeout / 1000))],
+        JSON.stringify(manifest), timeout);
+      remaining();
+      if (action === 'collect-work') return JSON.parse(output);
+    } catch {
+      remaining();
+      throw new AgentError('transport-unavailable', `Guest ${action} failed. Check the worker image and approved file scope.`);
+    }
+  }
   try {
     if ((await probe('--version')).trim() !== version) {
       throw new AgentError('unsupported-version', 'Unexpected Antigravity guest version.');
@@ -123,7 +137,8 @@ export async function prepareContainer({ agyContainer: profile, agyEngine: engin
       command: { command: target.command, args: [...target.args, ...prefix, seconds], env: target.env },
       guestCwd: '/home/tester/jobs/' + job + '/work', release,
       version, authentication: 'authenticated',
-      capabilities: { permission: 'agy-container', engine: target.engine, policy: 'review-v1',
+      ...(kind === 'worker' && { transfer }),
+      capabilities: { permission: 'agy-container', engine: target.engine, policy: kind === 'worker' ? 'worker-v1' : 'review-v1',
         model: true, effort: false, resume: false, osReadOnly: false },
     };
   } catch (error) {

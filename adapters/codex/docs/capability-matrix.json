@@ -762,7 +762,7 @@
     {
       "kind": "runtime",
       "classification": "Conditional",
-      "reason": "Opt-in Antigravity reviews require a trusted local image, Linux amd64 with Landlock ABI 6+, an unlocked OS credential store and an authorized account.",
+      "reason": "Opt-in Antigravity reviews and workers require a trusted local image, Linux amd64 with Landlock ABI 6+, an unlocked OS credential store and an authorized account.",
       "acceptance": "Check consent, tool inventory and workspace before sending. Exercise concurrent reviews after restart and recreation on Docker and Podman. Confirm no automatic host fallback or resume ticket.",
       "paths": [
         "adapters/codex/runtime/agy-container.mjs",
@@ -771,6 +771,8 @@
         "adapters/codex/runtime/agy-guest/guard.pl",
         "adapters/codex/runtime/agy-guest/guest",
         "adapters/codex/runtime/agy-guest/pstack-terminal.md",
+        "adapters/codex/runtime/agy-guest/pstack-worker.md",
+        "adapters/codex/runtime/agy-guest/work-copy.py",
         "adapters/codex/runtime/agy-vault.mjs"
       ]
     },

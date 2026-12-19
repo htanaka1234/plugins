@@ -437,21 +437,26 @@ const guestTools = [
   'run_workflow', 'schedule', 'search_marketplace', 'search_web', 'sed_file', 'send_command_input',
   'send_message', 'view_file', 'wait', 'wait_5_seconds', 'write_to_file',
 ];
-const reviewToolsHash = createHash('sha256').update(JSON.stringify(guestTools)).digest('hex');
+const guestToolsHash = createHash('sha256').update(JSON.stringify(guestTools)).digest('hex');
+const guestFileTools = new Set(['view_file', 'list_dir', 'find_by_name', 'grep_search',
+  'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 
 async function agyTurn(context) {
   const { probe, kind, cwd, selection, prompt, sessionId } = context;
   const review = kind === 'review';
   const container = probe.guestCwd !== undefined;
-  if (container && (!review || sessionId || probe.version !== '1.6.1')) {
-    throw new AgentError('permission-unsupported', 'Unexpected guest review policy.');
+  if (container && (sessionId || probe.version !== '1.6.1' || probe.capabilities.policy !== `${kind}-v1`)) {
+    throw new AgentError('permission-unsupported', 'Unexpected guest policy.');
   }
   const denied = ['command', 'unsandboxed', 'mcp', 'read_url', 'execute_url', 'download_url'];
   if (review) denied.push('read_file', 'write_file');
-  if (container) denied.push(...guestTools);
+  if (container) denied.push(...guestTools.filter(tool => review || !guestFileTools.has(tool)));
+  const workerRoot = container && !review ? probe.guestCwd : null;
+  const deny = denied.map(action => `${action}(*)`);
+  if (!review) deny.push(workerRoot ? `write_file(${workerRoot}/.agents)` : 'write_file(.agents/)');
   const rules = {
-    deny: [...denied.map((action) => `${action}(*)`), ...(!review ? ['write_file(.agents/)'] : [])],
-    allow: [],
+    deny,
+    allow: workerRoot ? [`read_file(${workerRoot})`, `write_file(${workerRoot})`] : [],
     ask: [],
   };
   const settings = { permissions: rules, toolPermission: 'request-review', allowNonWorkspaceAccess: false,
@@ -490,16 +495,17 @@ async function agyTurn(context) {
       }
       if (container) {
         if (mode !== 'request-review' || tools.length !== guestTools.length || tools.some(tool => typeof tool !== 'string')
-            || createHash('sha256').update(JSON.stringify([...tools].sort())).digest('hex') !== reviewToolsHash) {
+            || createHash('sha256').update(JSON.stringify([...tools].sort())).digest('hex') !== guestToolsHash) {
           throw new AgentError('permission-unsupported', 'Unexpected Antigravity guest policy or tool inventory. No task was sent.');
         }
-        probe.capabilities.toolsSha256 = reviewToolsHash;
+        probe.capabilities.toolsSha256 = guestToolsHash;
       } else if (tools.some((tool) => !agyTools[kind].includes(tool))) {
         throw new AgentError('permission-unsupported',
           `Antigravity advertised tools outside the ${kind} allowlist. No task was sent.`);
       }
       init = record;
-      send(`${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`, true);
+      const content = workerRoot ? `Workspace root: ${workerRoot}. Resolve all listed paths under this directory.\n${prompt}` : prompt;
+      send(`${JSON.stringify({ event: 'user', message: { content } })}\n`, true);
       sent = true;
     } else if (record?.event === 'result' && !result) {
       result = record.result;
