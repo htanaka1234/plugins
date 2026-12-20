@@ -11,7 +11,8 @@ import { pathToFileURL } from 'node:url';
 const archive = resolve(process.argv[2]);
 const hash = createHash('sha256').update(readFileSync(archive)).digest('hex');
 assert.equal(hash, process.argv[3], 'Expected trusted release SHA-256');
-const home = mkdtempSync(join(tmpdir(), 'pstack release '));
+// Codex refuses to create helper binaries when CODEX_HOME is below TEMP.
+const home = mkdtempSync(join(process.env.LOCALAPPDATA || tmpdir(), 'pstack release '));
 const src = join(home, 'archive');
 const prefix = join(home, 'profile');
 const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: join(home,'.codex'),

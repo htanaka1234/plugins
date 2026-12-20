@@ -2,8 +2,6 @@
 
 Both hosts use the same pstack runtime and require approval for the task brief and an explicit file scope. The parent session verifies the response or patch and retains the receipt.
 
-The shared [repair loop](../../scripts/pstack-eval/runtime/README.md) defaults to conditional section selection. Short first replies pass through in full. Long replies and follow-up investigations select the requested sections. Pass approved invariants through `verify().publicRequirements` to retain them across revisions. The default budget remains one repair round. A standalone `pstack run` never starts extra reviews automatically.
-
 ## Install a release without a checkout
 
 Use Node.js 22 or later. Install the CLI for each host you want to use. The installer calls `codex`, `claude` and `agy` by name on PATH. Windows requires their `.exe` files. Close existing sessions before changing versions.
