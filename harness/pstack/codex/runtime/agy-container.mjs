@@ -68,21 +68,33 @@ async function restore(profile, target) {
   }
 }
 
-export async function manageContainer(action, { profile, engine, image }) {
+function requireOnline(target) {
+  if (target.egress === 'none') {
+    throw new AgentError('permission-unsupported', 'Egress none supports offline checks only. Login and tasks require a networked profile.');
+  }
+}
+
+export async function manageContainer(action, { profile, engine, image, egress }) {
   checkTarget(profile, engine);
+  if (egress !== undefined && (action !== 'setup' || !['bridge', 'allowlist', 'none'].includes(egress))) {
+    throw new AgentError('permission-unsupported', 'Use --egress bridge|allowlist|none only with agy-container setup.');
+  }
   if (!['setup', 'status', 'start', 'stop', 'login', 'rebuild'].includes(action)
       || (action === 'setup' ? !image : image !== undefined)) {
     throw new AgentError('permission-unsupported', 'Use setup --image <local-image>, status, login, start, rebuild or stop.');
   }
   return guarded(async () => {
     if (action === 'setup') {
-      const pinned = await setupEngine(profile, engine, image);
-      return { profile, engine, image: pinned.image };
+      const pinned = await setupEngine(profile, engine, image, egress ?? 'bridge');
+      return { profile, engine, image: pinned.image, egress: pinned.egress };
     }
     return withEngine(profile, engine, async target => {
-      if (action === 'login') await login(profile, target);
-      if (action === 'start' || action === 'rebuild') await restore(profile, target);
-      return { profile, engine, image: target.image, version: target.version, running: target.running, recovery: target.recovery,
+      if (action === 'login') {
+        requireOnline(target);
+        await login(profile, target);
+      }
+      if ((action === 'start' || action === 'rebuild') && target.egress !== 'none') await restore(profile, target);
+      return { profile, engine, image: target.image, egress: target.egress, version: target.version, running: target.running, recovery: target.recovery,
         seed: target.running ? await seedState(target) : null };
     }, { action });
   });
@@ -101,6 +113,7 @@ export async function prepareContainer({ agyContainer: profile, agyEngine: engin
   remaining();
   const target = await guarded(() => withEngine(profile, engine, async current => {
     remaining();
+    requireOnline(current);
     await restore(profile, current);
     return current;
   }, { deadline, abortSignal })).catch(error => {

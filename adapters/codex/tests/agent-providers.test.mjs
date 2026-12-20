@@ -252,7 +252,7 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
     return readdirSync(directory).filter((name) => name.startsWith('receipt-'))
       .map((name) => JSON.parse(readFileSync(join(directory, name), 'utf8')));
   }
-  return { batch, batchPlan, dispatchBatch, doctor, env, file, git, modelProbe, receipts, repo, resume, run, scope, state };
+  return { batch, batchPlan, dispatchBatch, doctor, env, file, git, modelProbe, receipts, repo, resume, run, runner, scope, state };
 }
 
 function assertComplete(execution) {
@@ -282,6 +282,33 @@ test('container reviews require explicit authorization and never fall back to a 
   assertFailure(await run('agy', { options: ['--agy-container', '../escape'] }), 'permission-unsupported', false);
   assertFailure(await run(undefined, { options }), 'transport-unavailable', false);
   assert.deepEqual(receipts(), []);
+});
+
+test('container pins egress at setup and keeps offline checks separate from login and tasks', async t => {
+  const { env, file, repo, run, runner } = fixture(t);
+  file('配布 plugin/runtime/agy-engine.mjs', `
+    export function stateDir() {}
+    export function setupEngine(profile, engine, image, egress) { return { image, egress }; }
+    export function withEngine(profile, engine, fn) {
+      return fn({ egress: 'none', running: true, run: async () => 'empty' });
+    }
+  `);
+  const manage = async (action, ...args) => {
+    const { stdout } = await exec(process.execPath, [runner, 'agy-container', action,
+      '--profile', 'test', '--engine', 'docker', ...args], { cwd: repo, env, windowsHide: true });
+    return JSON.parse(stdout);
+  };
+  const setup = (...args) => manage('setup', '--image', 'local', ...args);
+  assert.equal((await setup()).egress, 'bridge');
+  assert.equal((await setup('--egress', 'allowlist')).egress, 'allowlist');
+  assert.equal((await setup('--egress=none')).egress, 'none');
+  await assert.rejects(setup('--egress'), /--egress/);
+  await assert.rejects(setup('--egress=invalid'), /bridge\|allowlist\|none/);
+  await assert.rejects(setup('--egress=none', '--egress', 'bridge'), /only once/);
+  await assert.rejects(manage('start', '--egress=bridge'), /only with agy-container setup/);
+  for (const action of ['status', 'start', 'rebuild']) assert.equal((await manage(action)).egress, 'none');
+  await assert.rejects(manage('login'), /offline checks only/);
+  assertFailure(await run('agy', { options: ['--agy-container', 'test'] }), 'permission-unsupported', false);
 });
 
 test('container checks guest init, isolates worker edits and issues no resume ticket', async t => {

@@ -288,7 +288,19 @@ The default applies to agy reviews and workers in both standalone runs and batch
 
 Use this route for one-turn reviews and edits of material approved for sharing with Google. It runs the Linux amd64 or arm64 release of agy under Landlock in a reusable container. Each task has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
 
-**Trust boundary.** Use a trusted local engine, trusted image and a dedicated account. All jobs for a profile on one engine share a readable login seed. The guest has outbound network access. The CLI still advertises 60 tools, including browser, command and delegation tools. The adapter checks the exact inventory and asks the CLI to deny those operations. It cannot guarantee tool denial or destination filtering. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Fresh review judges require both author CLI and vendor exclusions. Session resume remains unavailable. A failed container task never retries on the host.
+**Trust boundary.** Use a trusted local engine, image, DNS resolver and dedicated account. All jobs for a profile on one engine share a readable login seed. The CLI advertises 60 tools, including browser, command and delegation tools. The adapter checks the inventory and requests tool denials but cannot guarantee them. By default the guest has unrestricted outbound access. Even with filtering, allowed Google services can receive code and credentials. The proxy checks the CONNECT destination and TLS server name. It cannot inspect encrypted HTTP authorities, paths or content. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Fresh review judges require both author CLI and vendor exclusions. Session resume remains unavailable. A failed container task never retries on the host.
+
+Choose guest egress once with `agy-container setup --egress <mode>`. Use a new profile to change it. The host still checks release manifests and the engine may download image dependencies during builds in all modes.
+
+| Mode | Guest access |
+| --- | --- |
+| `bridge` | Default for new and existing registrations. No destination filter. |
+| `allowlist` | Loopback only. The local HTTPS relay reaches a separate bridge proxy through a read-only volume containing a Unix socket. Only exact listed hosts on TCP 443 pass. A failed proxy check blocks login and tasks. There is no direct fallback. |
+| `none` | Loopback only, without a proxy. Use start, status and stop to check isolation without credentials. Login and tasks are disabled. |
+
+The [proxy policy](runtime/agy-guest/egress.py) covers a subset of [Google's Antigravity endpoints](https://antigravity.google/docs/business/networking/) for global sign-in and inference. It includes `www.googleapis.com` for the CLI's eligibility check at `/oauth2/v2/userinfo`. All paths on that host are reachable. The policy excludes the update and storage hosts, regional endpoints and wildcard hosts.
+
+Filtered guests set `GODEBUG=tlsechgrease=0` so agy 1.6.1 can authenticate without sending a dummy encrypted ClientHello extension. The proxy still rejects that extension and fragmented ClientHello messages. Clients that ignore HTTPS proxy settings may fail. Use `status` to check the pinned mode and guest state. A running guest does not establish proxy or service availability. If the same profile has different modes across engines, select `--agy-engine` explicitly.
 
 Use a Linux amd64 or arm64 engine with Landlock ABI 6 or later. Windows was tested with Docker Desktop (desktop-linux) and the default Podman machine. Other hosts are experimental. On Linux or WSL2, start the local engine first and provide an unlocked Secret Service and /usr/bin/secret-tool. macOS requires an unlocked Keychain. Windows uses DPAPI CurrentUser. Keep the profile directory private and outside repositories.
 
@@ -301,7 +313,16 @@ node runtime/pstack.mjs agy-container login --profile personal --engine docker
 node runtime/pstack.mjs agy-container status --profile personal --engine docker
 ```
 
-For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. A manually supplied replacement image needs a new profile and login. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
+For filtered access, build the current image above and use a separate profile for setup, login and tasks. For an offline check, skip login.
+
+```sh
+node runtime/pstack.mjs agy-container setup --profile filtered --engine docker --image localhost/pstack-agy:latest --egress allowlist
+node runtime/pstack.mjs agy-container setup --profile offline --engine docker --image localhost/pstack-agy:latest --egress none
+node runtime/pstack.mjs agy-container start --profile offline --engine docker
+node runtime/pstack.mjs agy-container stop --profile offline --engine docker
+```
+
+For Podman, replace `docker` with `podman` in the examples. Register each profile once per engine and log in for networked use. A manually supplied replacement image needs a new profile. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop reaps old guests. Stopping a filtered guest stops its proxy and retains the socket volume for restart.
 
 To check a registered profile, run `node runtime/doctor.mjs --agy-container personal --agy-engine docker`. Before registration, use `--agy-image localhost/pstack-agy:latest` instead of `--agy-container personal`. Omit `--agy-engine` to check both Docker and Podman. Use only trusted local images.
 

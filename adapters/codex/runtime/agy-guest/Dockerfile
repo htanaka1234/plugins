@@ -6,8 +6,9 @@ RUN test "$(dpkg --print-architecture)" = "$TARGETARCH" \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       perl-base python3 ca-certificates dbus gnome-keyring libsecret-tools curl \
  && dbus-uuidgen --ensure && useradd -m -u 10001 tester
-COPY guest guard.pl pstack-terminal.md pstack-worker.md work-copy.py /opt/pstack/
-RUN sed -i 's/\r$//' /opt/pstack/* && chmod 0555 /opt/pstack/guest
+COPY guest guard.pl pstack-terminal.md pstack-worker.md work-copy.py egress.py /opt/pstack/
+RUN sed -i 's/\r$//' /opt/pstack/* && chmod 0555 /opt/pstack/guest \
+ && install -d -m 0700 -o 10001 -g 10001 /opt/pstack/socket
 ENV HOME=/home/tester XDG_RUNTIME_DIR=/home/tester/run DBUS_SESSION_BUS_ADDRESS=unix:path=/home/tester/run/bus
 USER 10001:10001
 WORKDIR /tmp
