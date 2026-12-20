@@ -4,6 +4,7 @@ import { hosts } from "../session.mjs";
 import { sha } from "../variants.mjs";
 import { decide, success } from "./decision.mjs";
 import { read } from "./evidence.mjs";
+import { payloadHash } from "../../package-pstack.mjs";
 
 const report = read("adapters/cli/results/decision.json");
 const manifest = JSON.parse(execFileSync("tar", ["-xOf", process.argv[2], "manifest.json"],
@@ -12,8 +13,13 @@ assert.equal(manifest.preview, false);
 assert.equal(manifest.commit, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 assert.equal(manifest.variants, undefined);
 assert.equal(report.release.sha256, report.packages.full);
-// Keep PR6's full-text decision intact. Only the three reviewed runtime
-// changes from the conditional P0 candidate may differ from that inventory.
+// Pin the full generated inventory, independently of the historical PR6 study.
+const release = read("adapters/cli/release.json");
+assert.equal(release.upstream, read("adapters/codex/upstream.lock.json").commit);
+assert.equal(release.version, manifest.versions.codex);
+assert.equal(payloadHash(manifest.files), release.payloadHash, "Package contents changed since generation");
+if (release.aligned) for (const version of Object.values(manifest.versions)) assert.equal(version, release.version);
+assert.equal(manifest.files["install.mjs"],"21d44a768bdc2e438afe95cda24988c153920454e03ba484f0d2cfc3edd2d5ea");
 const files = { ...manifest.files };
 const runtime = "harness/pstack/codex/runtime/";
 const reviewed = {
@@ -27,9 +33,10 @@ for (const [name, hash] of Object.entries(reviewed)) {
   assert.equal(sha(execFileSync("tar", ["-xOf", process.argv[2], path])), hash);
   delete files[path];
 }
-files[runtime + "pstack.mjs"] = read("adapters/cli/results/runtime.json").versions.old;
-const entries = Object.entries(files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-assert.equal(sha(JSON.stringify(entries)), report.payloadHash, "Package contents changed since evaluation");
+if (!release.aligned) {
+  files[runtime + "pstack.mjs"] = read("adapters/cli/results/runtime.json").versions.old;
+  assert.equal(payloadHash(files), report.payloadHash, "Initial full-text release differs from PR6");
+}
 for (const [host, [tree]] of hosts) {
   const { runs, judge, judgeVersion, ...summary } = report.reports[host];
   const proposal = read("adapters/cli/variants/" + tree + ".proposal.json");

@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { file, relativePath, textFile, walk } from "./lib/pstack-harness-files.mjs";
+import { file, relativePath, releaseVersion, textFile, walk } from "./lib/pstack-harness-files.mjs";
 import { syncHarnessTree } from "./lib/pstack-harness-output.mjs";
 import { cursorTerms } from "./lib/pstack-harness-terms.mjs";
 
@@ -105,7 +105,11 @@ function renderClaudeCode() {
   files.set("skills/delegate/SKILL.md", file(join(CLI_ADAPTER, "skills", "delegate", "SKILL.md")));
   files.set("docs/harness/cli-delegation.md", file(join(CLI_ADAPTER, "README.md")));
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
-  for (const manifest of MANIFESTS) files.set(manifest, file(join(PSTACK, "plugin.json")));
+  const descriptor = file(join(PSTACK, "plugin.json"));
+  const plugin = JSON.parse(descriptor.bytes);
+  const version = releaseVersion(ROOT, "claude-code", plugin.version);
+  if (version !== plugin.version) descriptor.bytes = Buffer.from(JSON.stringify({ ...plugin, version }, null, 2) + "\n");
+  for (const manifest of MANIFESTS) files.set(manifest, descriptor);
   for (const [path, entry] of files) {
     if (!path.endsWith(".md")) continue;
     const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { file, relativePath, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
+import { file, relativePath, releaseVersion, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
 import { cursorTerms } from "../../scripts/lib/pstack-harness-terms.mjs";
 import { checkCodexWorkflowSources, codexWorkflow } from "./workflow-overrides.mjs";
 
@@ -206,7 +206,7 @@ export function renderCodex(root) {
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
   // Codex releases are versioned independently of the pinned upstream sources.
-  manifest.version = "0.15.52";
+  manifest.version = releaseVersion(root, "codex", manifest.version);
   manifest.homepage = `${GITHUB}/tree/${lock.commit}/pstack`;
   manifest.description = "Pstack workflows for Codex with optional Claude Code, Antigravity, and Gemini Web delegation.";
   files.set("plugin.json", { bytes: Buffer.from(JSON_TEXT(manifest)), executable: false });

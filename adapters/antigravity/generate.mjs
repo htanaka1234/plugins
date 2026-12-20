@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { file, relativePath, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
+import { file, relativePath, releaseVersion, textFile, walk } from "../../scripts/lib/pstack-harness-files.mjs";
 
 const guide = "docs/harness/antigravity.md";
 const mode = "skills/poteto-mode/SKILL.md";
@@ -39,7 +39,7 @@ export function renderAntigravity(root) {
   const { name, version, description } = JSON.parse(textFile(join(source, "plugin.json")));
   const manifest = {
     $schema: "https://antigravity.google/schemas/v1/plugin.json",
-    name, displayName: name, version, description,
+    name, displayName: name, version: releaseVersion(root, "antigravity", version), description,
     logo: "assets/logo.png",
     suggestedPrompts: ["/poteto-mode", "/poteto-help", "/setup-pstack"],
   };

@@ -33,7 +33,7 @@ export function packageEntry(line) {
 }
 
 // Read only committed blobs, including dotfiles, regardless of checkout settings.
-function readFiles(commit) {
+export function readFiles(commit) {
   const lines = git(['ls-tree', '-rz', commit, '--', ...paths]).toString().split('\0');
   const entries = lines.filter(Boolean).map(packageEntry);
   const batch = git(['cat-file', '--batch'], entries.map(({ id }) => id + '\n').join(''));
@@ -47,6 +47,10 @@ function readFiles(commit) {
     offset = end + 2 + Number(size);
   }
   return files;
+}
+
+export function payloadHash(hashes) {
+  return sha256(JSON.stringify(Object.entries(hashes).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
 }
 
 export function manifestFor(commit, files, preview = false) {
@@ -79,7 +83,7 @@ export function manifestFor(commit, files, preview = false) {
     if (descriptor.logo) required(root + descriptor.logo);
   }
   const hashes = Object.fromEntries(Array.from(files, ([path, bytes]) => [path, sha256(bytes)]));
-  const previewHash = sha256(JSON.stringify(Object.entries(hashes).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
+  const previewHash = payloadHash(hashes);
   return {
     version: versions.codex + '+' + commit.slice(0, 12) + (preview ? '.preview.' + previewHash.slice(0, 12) : ''),
     commit, versions, preview,

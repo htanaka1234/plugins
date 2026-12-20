@@ -33,3 +33,9 @@ export function file(path) {
 export function textFile(path) {
   return file(path).bytes.toString("utf8");
 }
+
+export function releaseVersion(root, host, upstreamVersion) {
+  const { version, aligned } = JSON.parse(textFile(join(root, "adapters/cli/release.json")));
+  // The first standalone release retained the two original host versions.
+  return aligned || host === "codex" ? version : upstreamVersion;
+}

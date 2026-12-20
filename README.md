@@ -4,20 +4,20 @@ Official Cursor plugins for popular developer tools, frameworks, and SaaS produc
 
 ## pstack for Codex, Claude Code and Antigravity
 
-**No repository clone required.** This fork ships all three plugins and the shared runtime in one [standalone release](https://github.com/htanaka1234/plugins/releases/tag/pstack-v0.15.52). You can install just the CLI you use.
+**No repository clone required.** This fork ships all three plugins and the shared runtime in one [standalone release](https://github.com/htanaka1234/plugins/releases/latest). You can install just the CLI you use.
 
 ### Download and install
 
 Install Node.js 22 or later and put your chosen CLI on `PATH` (`codex`, `claude` or `agy`, with native `.exe` files on Windows). Close running CLI sessions before installing or updating.
 
-1. Download **[pstack.tar.gz](https://github.com/htanaka1234/plugins/releases/download/pstack-v0.15.52/pstack.tar.gz)** and [pstack.tar.gz.sha256](https://github.com/htanaka1234/plugins/releases/download/pstack-v0.15.52/pstack.tar.gz.sha256) into the same directory. GitHub's automatic **Source code** downloads contain the entire monorepo.
-2. In that directory, compare the SHA-256 with the value in the [release notes](https://github.com/htanaka1234/plugins/releases/tag/pstack-v0.15.52). Use `Get-FileHash .\pstack.tar.gz -Algorithm SHA256` in PowerShell, `shasum -a 256 pstack.tar.gz` on macOS or `sha256sum -c pstack.tar.gz.sha256` on Linux. Stop if the hashes differ.
+1. Download **[pstack.tar.gz](https://github.com/htanaka1234/plugins/releases/latest/download/pstack.tar.gz)** and [pstack.tar.gz.sha256](https://github.com/htanaka1234/plugins/releases/latest/download/pstack.tar.gz.sha256) into the same directory. GitHub's automatic **Source code** downloads contain the entire monorepo.
+2. In that directory, compare the SHA-256 with the value in the [release notes](https://github.com/htanaka1234/plugins/releases/latest). Use `Get-FileHash .\pstack.tar.gz -Algorithm SHA256` in PowerShell, `shasum -a 256 pstack.tar.gz` on macOS or `sha256sum -c pstack.tar.gz.sha256` on Linux. Stop if the hashes differ.
 3. Extract into a new directory and enter it.
 
 ```sh
-mkdir pstack-0.15.52
-tar -xzf pstack.tar.gz -C pstack-0.15.52
-cd pstack-0.15.52
+mkdir pstack-release
+tar -xzf pstack.tar.gz -C pstack-release
+cd pstack-release
 ```
 
 Run the install command for your CLI, or run `node install.mjs --host codex,claude-code,antigravity` once for all three.
@@ -43,6 +43,8 @@ Keep `~/.pstack-cli` intact. If you used `--prefix`, use that same path for inst
 See the [installer and optional container guide](adapters/cli/README.md) for details. For [Codex desktop](harness/pstack/codex/README.md), open a new chat, type `$`, and select `pstack:poteto-mode` from the suggestions.
 
 The [Windows Desktop compatibility report](adapters/codex/docs/desktop-compatibility-report.md) records which workflows passed on the installed plugin and which required host approval. The [acceptance procedure](adapters/codex/docs/desktop-acceptance-test.md) includes an independent bug-fix fixture and a cache integrity check.
+
+Maintainers can [check upstream changes and rehearse a release](scripts/pstack-eval/release/README.md). The [release workflow](https://github.com/htanaka1234/plugins/actions/workflows/pstack-sync.yml) checks for updates every six hours.
 
 ## Plugins
 

@@ -4,19 +4,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { relativePath, walk } from "../../../scripts/lib/pstack-harness-files.mjs";
+import { inventoryFile } from "../../../scripts/lib/pstack-inventory.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const matrix = JSON.parse(readFileSync(join(root, "adapters/codex/docs/capability-matrix.json"), "utf8"));
 const dependencies = JSON.parse(readFileSync(join(root, "adapters/codex/dependencies.json"), "utf8"));
 const classifications = new Set(["Native", "Adapted", "Conditional", "Degraded", "Unsupported"]);
-
-function inventoryFile(path) {
-  if (path.includes("/scripts/")) {
-    return /\.(?:mjs|[cm]?js|[cm]?ts|py|ps1|cmd|bat|sh|lean|java|tla)$/.test(path) || !path.split("/").at(-1).includes(".");
-  }
-  return path.endsWith("/SKILL.md") || path.includes("/playbooks/") || path.startsWith("pstack/agents/")
-    || path.startsWith("adapters/codex/runtime/") || path === "pstack/automations/benny/README.md";
-}
 
 test("capability inventory covers upstream features, bundled dependencies and actual package paths", () => {
   const roots = ["pstack", "adapters/codex/runtime", "adapters/codex/skills", ...Object.values(dependencies.bundledSkills)];

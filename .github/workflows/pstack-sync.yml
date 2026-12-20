@@ -1,0 +1,133 @@
+name: Sync and release pstack
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check upstream, rehearse a synthetic change, or publish real updates
+        type: choice
+        required: true
+        default: check
+        options: [check, rehearse, publish]
+
+permissions:
+  contents: read
+concurrency:
+  group: pstack-upstream-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'htanaka1234/plugins' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      head: ${{ steps.sync.outputs.head }}
+      upstream: ${{ steps.sync.outputs.upstream }}
+      version: ${{ steps.sync.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - id: sync
+        env:
+          MODE: ${{ inputs.mode || 'publish' }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/cursor/plugins.git refs/heads/main:refs/remotes/upstream/main
+          node scripts/pstack-eval/release/sync.mjs "$MODE"
+      - if: steps.sync.outputs.head != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pstack-sync-${{ github.run_id }}
+          path: dist/sync/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  validate:
+    needs: prepare
+    if: needs.prepare.outputs.head != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: pstack-sync-${{ github.run_id }}
+          path: dist/sync
+      - name: Check the candidate against the trusted base
+        shell: bash
+        env:
+          HEAD_SHA: ${{ needs.prepare.outputs.head }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+          VERIFY_MODE: ${{ inputs.mode == 'rehearse' && 'rehearse' || 'check' }}
+        run: |
+          node scripts/pstack-eval/release/publish.mjs "$VERIFY_MODE"
+          git checkout --detach "$HEAD_SHA"
+      - name: Verify generation and the standalone archive
+        shell: bash
+        run: |
+          node scripts/generate-pstack-harness-trees.mjs --check
+          node scripts/generate-pstack-antigravity.mjs --check
+          node scripts/generate-pstack-codex.mjs --check
+          node scripts/pstack-eval/release/verify.mjs dist/sync/pstack.tar.gz
+          node --test scripts/test/pstack-*.test.mjs
+          node --experimental-strip-types --test "adapters/codex/tests/*.test.mjs"
+      - name: Rebuild and verify the release bytes
+        if: runner.os == 'Linux'
+        run: |
+          node scripts/package-pstack.mjs dist/repeat
+          cmp dist/sync/pstack.tar.gz dist/repeat/pstack.tar.gz
+          (cd dist/sync && sha256sum -c pstack.tar.gz.sha256)
+          git diff --exit-code HEAD
+      - name: Validate the repository and upstream skill tests
+        if: runner.os == 'Linux'
+        run: |
+          npm install --ignore-scripts --no-save ajv ajv-formats fast-check@4.5.3
+          node scripts/validate-plugins.mjs
+          node --disable-warning=ExperimentalWarning --test pstack/skills/*/scripts/test/*.test.ts
+
+  publish:
+    needs: [prepare, validate]
+    if: github.event_name == 'schedule' || inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: pstack-sync-${{ github.run_id }}
+          path: dist/sync
+      - name: Push main and tag atomically, then publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+        run: node scripts/pstack-eval/release/publish.mjs publish
