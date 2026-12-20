@@ -747,6 +747,16 @@
     },
     {
       "kind": "runtime",
+      "classification": "Adapted",
+      "reason": "The shared runtime verifies handoff integrity and selects advice for bounded repairs while preserving public requirements.",
+      "acceptance": "Run the handoff and repair tests. Verify lossless transfer, rejection of damaged chunks, conditional selection on long replies and failed revisions, and bounded retries.",
+      "paths": [
+        "adapters/codex/runtime/handoff.mjs",
+        "adapters/codex/runtime/repair.mjs"
+      ]
+    },
+    {
+      "kind": "runtime",
       "classification": "Conditional",
       "reason": "Provider selection and scoped external sessions require a supported official CLI, repository settings, and trusted host authorization. Scoped permissions depend on provider capabilities.",
       "acceptance": "Exercise isolated workers, snapshot consistency, provider selection and exclusions, process budgets, resume identity, and partial failure with fixtures. Run opt-in live acceptance separately.",
