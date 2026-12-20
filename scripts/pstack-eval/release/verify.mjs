@@ -23,7 +23,7 @@ assert.equal(manifest.files["install.mjs"],"21d44a768bdc2e438afe95cda24988c15392
 const files = { ...manifest.files };
 const runtime = "harness/pstack/codex/runtime/";
 const reviewed = {
-  "pstack.mjs": "0a7455906585b427f227bcf5ccf8310175b595077d6fa90313f4b4ebce380608",
+  "pstack.mjs": "a93757a58adb20eca034bfc891f072c928c13e9bf57ea6ab96a8936747ed866d",
   "handoff.mjs": "0fce1d6d5a2145cc78cb0360f2213f804aee50c76acf255cbd27b3ae1ca086a6",
   "repair.mjs": "8a2f42f7813ee6ce9cb26aee0b4886efeeee32362384fd92460f9c78bcd37e51"
 };
