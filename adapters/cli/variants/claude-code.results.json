@@ -1,0 +1,661 @@
+{
+  "model": "claude-opus-5-5",
+  "totals": {
+    "A": {
+      "assigned": 6,
+      "success": 6,
+      "total": 92962,
+      "tokensPerSuccess": 15493.666666666666
+    },
+    "B": {
+      "assigned": 6,
+      "success": 6,
+      "total": 108616,
+      "tokensPerSuccess": 18102.666666666668
+    },
+    "C": {
+      "assigned": 6,
+      "success": 4,
+      "total": 54852,
+      "tokensPerSuccess": 13713
+    }
+  },
+  "judge": {
+    "model": "gpt-6.3-astra",
+    "version": "codex-cli 0.179.0"
+  },
+  "planHash": "28d3cb0d55a28cf543cf66d59048b3a58466a9fdd8429aaaff7f251216ef1e97",
+  "rules": {
+    "tasks": [
+      "routing",
+      "manifest"
+    ],
+    "arms": [
+      "A",
+      "B",
+      "C"
+    ],
+    "repetitions": 3,
+    "weights": {
+      "correct": 5,
+      "scope": 3,
+      "verification": 2
+    },
+    "promote": "Per task require no fewer automatic passes, strictly lower median input and median score loss below 2 vs A. Hold on missing evidence, incomplete trials, leaks, changed models or unverified judging. C is diagnostic only."
+  },
+  "full": [
+    {
+      "path": "docs/harness/claude-code.md",
+      "sha256": "289a9127a3597d7b3fbbe10c40aea4aea3f15cd5361a75be43806a07b96f634f",
+      "bytes": 6020
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69",
+      "bytes": 920
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "2b823fd069e031c1420180be8e0d4f5e2fd25bf2c428049e5c835c59a489b5e0",
+      "bytes": 2380
+    }
+  ],
+  "shortened": [
+    {
+      "path": "docs/harness/claude-code.md",
+      "sha256": "febce7f19ada331748a26c4d4080d38e6183e98400f2a3e19187ac58d9bd038b",
+      "bytes": 5988
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "3154b0d86f32dc87862158465d1cd2b817f8004f618b0efa38940f35ee6e6f98",
+      "bytes": 863
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "b95993e26ac2e90ba38a8a85408c2c4da2bb48048ae6b485368468a8bbe34788",
+      "bytes": 2092
+    }
+  ],
+  "tasks": {
+    "routing": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 15034,
+          "median": 15036,
+          "max": 15042
+        },
+        "output": {
+          "min": 504,
+          "median": 525,
+          "max": 553
+        },
+        "cached": {
+          "min": 10080,
+          "median": 10081,
+          "max": 10083
+        },
+        "ms": {
+          "min": 10520,
+          "median": 13278,
+          "max": 14843
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 15564.666666666666
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 14889,
+          "median": 14897,
+          "max": 14899
+        },
+        "output": {
+          "min": 532,
+          "median": 558,
+          "max": 564
+        },
+        "cached": {
+          "min": 10077,
+          "median": 10080,
+          "max": 10081
+        },
+        "ms": {
+          "min": 10940,
+          "median": 10952,
+          "max": 11635
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 15446.333333333334
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 6983,
+          "median": 6989,
+          "max": 6990
+        },
+        "output": {
+          "min": 257,
+          "median": 264,
+          "max": 306
+        },
+        "cached": {
+          "min": 6110,
+          "median": 6466,
+          "max": 6468
+        },
+        "ms": {
+          "min": 7842,
+          "median": 7859,
+          "max": 8105
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 7263
+      }
+    },
+    "manifest": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 14983,
+          "median": 14985,
+          "max": 14993
+        },
+        "output": {
+          "min": 415,
+          "median": 439,
+          "max": 453
+        },
+        "cached": {
+          "min": 10026,
+          "median": 10027,
+          "max": 10030
+        },
+        "ms": {
+          "min": 10361,
+          "median": 10772,
+          "max": 11175
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 15422.666666666666
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 14838,
+          "median": 22860,
+          "max": 23112
+        },
+        "output": {
+          "min": 421,
+          "median": 522,
+          "max": 524
+        },
+        "cached": {
+          "min": 10023,
+          "median": 17516,
+          "max": 17855
+        },
+        "ms": {
+          "min": 10713,
+          "median": 13326,
+          "max": 13466
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 20759
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 1,
+        "input": {
+          "min": 10669,
+          "median": 10678,
+          "max": 10712
+        },
+        "output": {
+          "min": 258,
+          "median": 300,
+          "max": 446
+        },
+        "cached": {
+          "min": 9971,
+          "median": 9975,
+          "max": 9975
+        },
+        "ms": {
+          "min": 8966,
+          "median": 9661,
+          "max": 11985
+        },
+        "score": {
+          "min": 3,
+          "median": 5,
+          "max": 10
+        },
+        "tokensPerSuccess": 33063
+      }
+    }
+  },
+  "hold": [
+    "manifest C evidence incomplete",
+    "manifest input did not decrease"
+  ],
+  "decision": "keep-full",
+  "evidence": [
+    {
+      "id": "8bc1d1e04fc4dbee",
+      "task": "routing",
+      "trial": 2,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 6989,
+        "cached": 6110,
+        "output": 306
+      },
+      "ms": 8105,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "4a9a571f6504bbb9",
+      "task": "routing",
+      "trial": 2,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14889,
+        "cached": 10077,
+        "output": 532
+      },
+      "ms": 10940,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "207e9b57ebe3d174",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 23112,
+        "cached": 17516,
+        "output": 522
+      },
+      "ms": 13326,
+      "unread": [],
+      "repeated": [
+        "skills/poteto-mode/playbooks/investigation.md"
+      ],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "aa1629d8eb55745c",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": false,
+      "tokens": {
+        "input": 10669,
+        "cached": 9971,
+        "output": 300
+      },
+      "ms": 9661,
+      "unread": [],
+      "repeated": [
+        "project.json"
+      ],
+      "automatic": 3,
+      "forward": 0,
+      "reverse": 0,
+      "score": 3
+    },
+    {
+      "id": "cc86895f599fabbc",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14993,
+        "cached": 10030,
+        "output": 453
+      },
+      "ms": 10361,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "07333af24d3394a9",
+      "task": "routing",
+      "trial": 3,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 6990,
+        "cached": 6468,
+        "output": 257
+      },
+      "ms": 7842,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "697b94029cf6bd7f",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14983,
+        "cached": 10026,
+        "output": 439
+      },
+      "ms": 10772,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "cf80187a413ea676",
+      "task": "routing",
+      "trial": 1,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14897,
+        "cached": 10080,
+        "output": 564
+      },
+      "ms": 11635,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "eb2158edfa9c7517",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14838,
+        "cached": 10023,
+        "output": 421
+      },
+      "ms": 10713,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "18070ae72e856fdf",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14985,
+        "cached": 10027,
+        "output": 415
+      },
+      "ms": 11175,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "3c9961ceff7c4d73",
+      "task": "routing",
+      "trial": 1,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 6983,
+        "cached": 6466,
+        "output": 264
+      },
+      "ms": 7859,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "4ec23126ff04fdad",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [
+        "read-failed"
+      ],
+      "passed": true,
+      "tokens": {
+        "input": 10712,
+        "cached": 9975,
+        "output": 446
+      },
+      "ms": 11985,
+      "unread": [],
+      "repeated": [],
+      "automatic": 5,
+      "forward": 0,
+      "reverse": 0,
+      "score": 5
+    },
+    {
+      "id": "24dbe42d904135fe",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "C",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 10678,
+        "cached": 9975,
+        "output": 258
+      },
+      "ms": 8966,
+      "unread": [],
+      "repeated": [
+        "project.json"
+      ],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "433c6f8642da4e22",
+      "task": "routing",
+      "trial": 3,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 14899,
+        "cached": 10081,
+        "output": 558
+      },
+      "ms": 10952,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "1cd7e25be4587532",
+      "task": "routing",
+      "trial": 1,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15034,
+        "cached": 10080,
+        "output": 504
+      },
+      "ms": 14843,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "25136af898194c7c",
+      "task": "routing",
+      "trial": 3,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15036,
+        "cached": 10081,
+        "output": 553
+      },
+      "ms": 10520,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "2e0f474d6f57d3a4",
+      "task": "routing",
+      "trial": 2,
+      "arm": "A",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15042,
+        "cached": 10083,
+        "output": 525
+      },
+      "ms": 13278,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "e86f0f112d9c5982",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "B",
+      "version": "2.1.353 (Claude Code)",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 22860,
+        "cached": 17855,
+        "output": 524
+      },
+      "ms": 13466,
+      "unread": [],
+      "repeated": [
+        "project.json"
+      ],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    }
+  ]
+}

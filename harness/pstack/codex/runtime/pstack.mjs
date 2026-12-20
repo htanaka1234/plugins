@@ -14,6 +14,7 @@ import { AgentError, assertOrchestrator, resolveRoleModels } from './agent-confi
 import { assertJudgeSelection, enforceJudgeResult, runBatch } from './agent-batch.mjs';
 import { dispatchRun, exitStatus, resumeExternal, runMetadata } from './agent-run.mjs';
 import { captureScope, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
+import { makeHandoff, validateMaxBytes } from './handoff.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
@@ -27,6 +28,8 @@ const usage = `Usage:
   node pstack.mjs cleanup [--cwd <path>] [--state-dir <path>] [--older-than <days>] [--dry-run]
 
 Run options:
+  --handoff                Emit the completed response in an integrity-checked envelope
+  --handoff-max-bytes <n>  Split only as needed to fit n bytes per compact JSON chunk (minimum 128)
   --cwd <path>             Target Git checkout (default: current directory)
   --base <ref>             Worker starting ref or review comparison ref (default: HEAD)
   --state-dir <path>       Run data outside the target worktree (default: CODEX_HOME/pstack/runs)
@@ -63,11 +66,17 @@ const sharedOptions = {
 };
 const dispatchOptions = { ...sharedOptions, ...optionsFor('agy-container', 'agy-engine') };
 const runOptions = { ...dispatchOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
-  'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file', 'panel-index'), signal,
+  'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file', 'panel-index', 'handoff-max-bytes'), signal,
   'allow-network': { type: 'boolean' }, 'keep-worktree': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
-  'exclude-vendor': { type: 'string', multiple: true } };
+  'exclude-vendor': { type: 'string', multiple: true }, handoff: { type: 'boolean' } };
 
 function requestOptions(values) {
+  if (values['handoff-max-bytes'] !== undefined) {
+    if (!values.handoff) throw new Error('--handoff-max-bytes requires --handoff.');
+    if (!/^\d+$/.test(values['handoff-max-bytes'])) throw new Error('Invalid --handoff-max-bytes.');
+    values.handoffMaxBytes = validateMaxBytes(Number(values['handoff-max-bytes']));
+    delete values['handoff-max-bytes'];
+  }
   if (values['panel-index'] !== undefined) {
     if (!/^\d+$/.test(values['panel-index'])) throw new Error('Invalid --panel-index.');
     values.panelIndex = Number(values['panel-index']);
@@ -309,6 +318,15 @@ async function main() {
     }
     if (request.kind === 'review' && request.allowNetwork) throw new Error('--allow-network is only available for worker runs.');
     result = await dispatchRun(request, { plugin, runCodex, assertSelection: assertJudgeSelection, inspectResult: enforceJudgeResult });
+    if (request.handoff && result.status === 'complete' && typeof result.response === 'string') {
+      // Keep the existing on-disk receipt and legacy stdout contract unchanged by default.
+      result = { ...result, handoff: makeHandoff(result.response, { maxBytes: request.handoffMaxBytes }) };
+      delete result.response;
+      if (result.report) {
+        result.report = { ...result.report };
+        delete result.report.summary;
+      }
+    }
   } else if (command === 'batch') {
     const request = requestOptions(parseArgs({ args, options: { ...dispatchOptions, ...optionsFor('plan', 'resume-batch') } }).values);
     if (!request.plan) throw new Error('batch requires --plan <json>.');

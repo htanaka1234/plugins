@@ -37,14 +37,26 @@ jobs:
         timeout-minutes: 10
         run: node --test adapters/codex/tests/agy-guest-integration.mjs
 
-      - name: Test repository scripts
-        run: node --test scripts/test/*.test.mjs
-
       - name: Check generated Claude Code harness
         run: node scripts/generate-pstack-harness-trees.mjs --check
 
       - name: Check generated Antigravity harness
         run: node scripts/generate-pstack-antigravity.mjs --check
+
+      - name: Check generated Codex harness before packaging
+        run: node scripts/generate-pstack-codex.mjs --check
+
+      - name: Test repository scripts
+        run: node --test scripts/test/*.test.mjs
+
+      - name: Package pstack from the checked commit
+        run: node scripts/package-pstack.mjs dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pstack
+          path: dist/pstack.tar.gz*
+          if-no-files-found: error
 
       - name: Test pstack skill scripts
         run: node --disable-warning=ExperimentalWarning --test pstack/skills/*/scripts/test/*.test.ts
@@ -64,6 +76,10 @@ jobs:
 
       - name: Check generated Codex harness
         run: node scripts/generate-pstack-codex.mjs --check
+
+      - name: Check package extraction on Windows
+        if: runner.os == 'Windows' && matrix.codex == '0.173.0'
+        run: node --test scripts/test/pstack-package.test.mjs
 
       - name: Test the Codex adapter
         env:

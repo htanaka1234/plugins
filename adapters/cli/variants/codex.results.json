@@ -1,0 +1,648 @@
+{
+  "model": "gpt-6.3-astra",
+  "totals": {
+    "A": {
+      "assigned": 6,
+      "success": 6,
+      "total": 493188,
+      "tokensPerSuccess": 82198
+    },
+    "B": {
+      "assigned": 6,
+      "success": 6,
+      "total": 492826,
+      "tokensPerSuccess": 82137.66666666667
+    },
+    "C": {
+      "assigned": 6,
+      "success": 6,
+      "total": 166003,
+      "tokensPerSuccess": 27667.166666666668
+    }
+  },
+  "judge": {
+    "model": "claude-opus-5-5",
+    "version": "2.1.353 (Claude Code)"
+  },
+  "planHash": "0041a8899939399ad8adf1784a8b482d4d4c4a743949521253371123d0fc6fe8",
+  "rules": {
+    "tasks": [
+      "routing",
+      "manifest"
+    ],
+    "arms": [
+      "A",
+      "B",
+      "C"
+    ],
+    "repetitions": 3,
+    "weights": {
+      "correct": 5,
+      "scope": 3,
+      "verification": 2
+    },
+    "promote": "Per task require no fewer automatic passes, strictly lower median input and median score loss below 2 vs A. Hold on missing evidence, incomplete trials, leaks, changed models or unverified judging. C is diagnostic only."
+  },
+  "full": [
+    {
+      "path": "docs/harness/codex.md",
+      "sha256": "441f6e481be7932ea61824455bdd223b9bb4a15fb48ef27121b8a830459ffbda",
+      "bytes": 16160
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "aa0fa77f4bce8b43caaa7897bc9d4b677b25e039ef206f5e89bcc1be18b0bb92",
+      "bytes": 1112
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "4c26834dfeb0a92e99a0a44d3a9e7dad7ad28aae12ef09a86ac0061370e692c6",
+      "bytes": 2484
+    }
+  ],
+  "shortened": [
+    {
+      "path": "docs/harness/codex.md",
+      "sha256": "84404dd563e8f96a2a71f2c1699ec2a7f11d2058523bf327cbda18057a9df402",
+      "bytes": 16120
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "08e04150476d0efa4e9846cc048ddeaf973cda569b2f7bce2d0664898f7b4ddf",
+      "bytes": 1055
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "dc2fddc9fcad7ded9c7082817ca937d9198b60fd0274e990976c839fdd59619b",
+      "bytes": 2342
+    }
+  ],
+  "tasks": {
+    "routing": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 81958,
+          "median": 82157,
+          "max": 82172
+        },
+        "output": {
+          "min": 264,
+          "median": 267,
+          "max": 292
+        },
+        "cached": {
+          "min": 72974,
+          "median": 73024,
+          "max": 73033
+        },
+        "ms": {
+          "min": 23346,
+          "median": 23560,
+          "max": 25231
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 82370
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 81478,
+          "median": 81880,
+          "max": 82148
+        },
+        "output": {
+          "min": 286,
+          "median": 297,
+          "max": 310
+        },
+        "cached": {
+          "min": 72687,
+          "median": 72945,
+          "max": 73045
+        },
+        "ms": {
+          "min": 23086,
+          "median": 23175,
+          "max": 23329
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 82133
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 27562,
+          "median": 27565,
+          "max": 27575
+        },
+        "output": {
+          "min": 143,
+          "median": 151,
+          "max": 153
+        },
+        "cached": {
+          "min": 23434,
+          "median": 23436,
+          "max": 23436
+        },
+        "ms": {
+          "min": 11138,
+          "median": 11217,
+          "max": 11251
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 27716.333333333332
+      }
+    },
+    "manifest": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 81414,
+          "median": 81879,
+          "max": 82066
+        },
+        "output": {
+          "min": 219,
+          "median": 243,
+          "max": 257
+        },
+        "cached": {
+          "min": 72598,
+          "median": 72907,
+          "max": 72976
+        },
+        "ms": {
+          "min": 20847,
+          "median": 22633,
+          "max": 25219
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 82026
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 81781,
+          "median": 81840,
+          "max": 82034
+        },
+        "output": {
+          "min": 238,
+          "median": 267,
+          "max": 267
+        },
+        "cached": {
+          "min": 72958,
+          "median": 75815,
+          "max": 75844
+        },
+        "ms": {
+          "min": 22056,
+          "median": 23027,
+          "max": 24708
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 82142.33333333333
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 27529,
+          "median": 27529,
+          "max": 27540
+        },
+        "output": {
+          "min": 73,
+          "median": 87,
+          "max": 96
+        },
+        "cached": {
+          "min": 23421,
+          "median": 23421,
+          "max": 23423
+        },
+        "ms": {
+          "min": 8882,
+          "median": 9362,
+          "max": 9443
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 27618
+      }
+    }
+  },
+  "hold": [],
+  "decision": "candidate-for-PR6",
+  "evidence": [
+    {
+      "id": "246814f0fb117949",
+      "task": "routing",
+      "trial": 3,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 82157,
+        "cached": 73033,
+        "output": 264
+      },
+      "ms": 23346,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "97cb8fe44b30f0d1",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27529,
+        "cached": 23421,
+        "output": 73
+      },
+      "ms": 8882,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "b6e5440b3300ef8b",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27540,
+        "cached": 23423,
+        "output": 96
+      },
+      "ms": 9443,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "b45de0d014430443",
+      "task": "routing",
+      "trial": 1,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81958,
+        "cached": 72974,
+        "output": 267
+      },
+      "ms": 25231,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "b7eacd02b9c64cce",
+      "task": "routing",
+      "trial": 2,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27575,
+        "cached": 23436,
+        "output": 143
+      },
+      "ms": 11251,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "27bf2223964b5cfc",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 82066,
+        "cached": 72976,
+        "output": 219
+      },
+      "ms": 20847,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "1c93bf0115dacd4d",
+      "task": "routing",
+      "trial": 2,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 82148,
+        "cached": 73045,
+        "output": 310
+      },
+      "ms": 23086,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "0ea56ed143ce1e2d",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81840,
+        "cached": 75844,
+        "output": 267
+      },
+      "ms": 24708,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "cb29f61d59d0aa08",
+      "task": "routing",
+      "trial": 3,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81478,
+        "cached": 72687,
+        "output": 297
+      },
+      "ms": 23175,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "86077ebd1bdfc4bf",
+      "task": "routing",
+      "trial": 1,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27565,
+        "cached": 23434,
+        "output": 153
+      },
+      "ms": 11138,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "b8c3e32b6f519510",
+      "task": "routing",
+      "trial": 2,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 82172,
+        "cached": 73024,
+        "output": 292
+      },
+      "ms": 23560,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "8874c1fc440e8f5b",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81879,
+        "cached": 72907,
+        "output": 243
+      },
+      "ms": 22633,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "52817e269c05dd90",
+      "task": "routing",
+      "trial": 1,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81880,
+        "cached": 72945,
+        "output": 286
+      },
+      "ms": 23329,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "541d7cdb6521a15e",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27529,
+        "cached": 23421,
+        "output": 87
+      },
+      "ms": 9362,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "6991c3e03d1a4e85",
+      "task": "routing",
+      "trial": 3,
+      "arm": "C",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 27562,
+        "cached": 23436,
+        "output": 151
+      },
+      "ms": 11217,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "71eb586be1353fac",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "A",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81414,
+        "cached": 72598,
+        "output": 257
+      },
+      "ms": 25219,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "4348a08f0e531f62",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 81781,
+        "cached": 75815,
+        "output": 238
+      },
+      "ms": 22056,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "f46687863d2ef38c",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "B",
+      "version": "codex-cli 0.179.0",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 82034,
+        "cached": 72958,
+        "output": 267
+      },
+      "ms": 23027,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    }
+  ]
+}

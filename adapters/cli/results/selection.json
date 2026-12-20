@@ -1,0 +1,4517 @@
+{
+  "planHash": "26f3375727cf407c5714a1433bacbdfc6637e58d153de48169ed25d16ddb6ede",
+  "reports": {
+    "codex": {
+      "model": "gpt-6.3-astra",
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 499556,
+          "tokensPerSuccess": 83259.33333333333,
+          "selected": 0,
+          "calls": 18,
+          "input": 82855.5,
+          "output": 402.5,
+          "cached": 73196,
+          "ms": 31313.5
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 1477633,
+          "tokensPerSuccess": 246272.16666666666,
+          "selected": 0,
+          "calls": 18,
+          "input": 245430,
+          "output": 845,
+          "cached": 221599.5,
+          "ms": 73078
+        },
+        "select": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 1148081,
+          "tokensPerSuccess": 191346.83333333334,
+          "selected": 18,
+          "calls": 18,
+          "input": 190575.5,
+          "output": 763.5,
+          "cached": 167228,
+          "ms": 59268.5
+        }
+      },
+      "tasks": {
+        "release": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 249912,
+            "tokensPerSuccess": 83304,
+            "selected": 0,
+            "calls": 9,
+            "input": 82875,
+            "output": 428,
+            "cached": 73199,
+            "ms": 31838
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 739391,
+            "tokensPerSuccess": 246463.66666666666,
+            "selected": 0,
+            "calls": 9,
+            "input": 245531,
+            "output": 909,
+            "cached": 218847,
+            "ms": 73825
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 574400,
+            "tokensPerSuccess": 191466.66666666666,
+            "selected": 9,
+            "calls": 9,
+            "input": 190634,
+            "output": 822,
+            "cached": 165811,
+            "ms": 60142
+          }
+        },
+        "settlement": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 249644,
+            "tokensPerSuccess": 83214.66666666667,
+            "selected": 0,
+            "calls": 9,
+            "input": 82835,
+            "output": 377,
+            "cached": 73193,
+            "ms": 30757
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 738242,
+            "tokensPerSuccess": 246080.66666666666,
+            "selected": 0,
+            "calls": 9,
+            "input": 245269,
+            "output": 769,
+            "cached": 221601,
+            "ms": 69267
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 573681,
+            "tokensPerSuccess": 191227,
+            "selected": 9,
+            "calls": 9,
+            "input": 190527,
+            "output": 693,
+            "cached": 168645,
+            "ms": 57821
+          }
+        }
+      },
+      "reasons": [],
+      "eligible": true,
+      "trials": [
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 1,
+          "arm": "none",
+          "id": "4069a11f88d4e6af4cf2",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10738,
+              "tokens": {
+                "input": 27613,
+                "cached": 26359,
+                "output": 125
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "28cb8cbef085dd02504d53f3df94167bd8857c3ac773eac045293c7539678e97",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 11101,
+              "tokens": {
+                "input": 27590,
+                "cached": 23421,
+                "output": 162
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 9999,
+              "tokens": {
+                "input": 27672,
+                "cached": 23419,
+                "output": 127
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82875,
+          "output": 414,
+          "cached": 73199,
+          "ms": 31838,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 1,
+          "arm": "full",
+          "id": "d2fbf4040c5203c443ec",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 24095,
+              "tokens": {
+                "input": 81819,
+                "cached": 72931,
+                "output": 298
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f117231e52bd159063960c1348aa50b65cb38329f27f1af95583fbbafa09f4c2",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 23859,
+              "tokens": {
+                "input": 81647,
+                "cached": 72806,
+                "output": 317
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 24377,
+              "tokens": {
+                "input": 82009,
+                "cached": 73055,
+                "output": 294
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245475,
+          "output": 909,
+          "cached": 218792,
+          "ms": 72331,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 1,
+          "arm": "select",
+          "id": "b2d5d8afb0ce95de5ccf",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 19123,
+              "tokens": {
+                "input": 63525,
+                "cached": 55248,
+                "output": 271
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "f117231e52bd159063960c1348aa50b65cb38329f27f1af95583fbbafa09f4c2",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 19883,
+              "tokens": {
+                "input": 63456,
+                "cached": 55195,
+                "output": 314
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 20431,
+              "tokens": {
+                "input": 63640,
+                "cached": 58276,
+                "output": 237
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190621,
+          "output": 822,
+          "cached": 168719,
+          "ms": 59437,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 2,
+          "arm": "full",
+          "id": "a05097dc9aa794605475",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 25500,
+              "tokens": {
+                "input": 81879,
+                "cached": 72972,
+                "output": 325
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "28cb8cbef085dd02504d53f3df94167bd8857c3ac773eac045293c7539678e97",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 24963,
+              "tokens": {
+                "input": 81677,
+                "cached": 72824,
+                "output": 308
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 23362,
+              "tokens": {
+                "input": 81975,
+                "cached": 73051,
+                "output": 273
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245531,
+          "output": 906,
+          "cached": 218847,
+          "ms": 73825,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 2,
+          "arm": "select",
+          "id": "7ca6fd48c173b37a4185",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 20512,
+              "tokens": {
+                "input": 63551,
+                "cached": 55265,
+                "output": 272
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "28cb8cbef085dd02504d53f3df94167bd8857c3ac773eac045293c7539678e97",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 20875,
+              "tokens": {
+                "input": 63458,
+                "cached": 55197,
+                "output": 293
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 19752,
+              "tokens": {
+                "input": 63678,
+                "cached": 55349,
+                "output": 260
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190687,
+          "output": 825,
+          "cached": 165811,
+          "ms": 61139,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 2,
+          "arm": "none",
+          "id": "9412a3ebdfa331baf61b",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 11174,
+              "tokens": {
+                "input": 27619,
+                "cached": 23417,
+                "output": 140
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "d4e83e3d40714e80b247b8fa248902238125b2ef108f588971c2d209c3e3de9d",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 10393,
+              "tokens": {
+                "input": 27588,
+                "cached": 23417,
+                "output": 166
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "ead80d35f43230a6cb3ba149475e42382c1b900c92173de48a940b148a47ab14",
+              "ms": 10107,
+              "tokens": {
+                "input": 27668,
+                "cached": 23419,
+                "output": 122
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82875,
+          "output": 428,
+          "cached": 70253,
+          "ms": 31674,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 3,
+          "arm": "select",
+          "id": "0080d547b517fe973515",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 20628,
+              "tokens": {
+                "input": 63509,
+                "cached": 55237,
+                "output": 265
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "28cb8cbef085dd02504d53f3df94167bd8857c3ac773eac045293c7539678e97",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 20132,
+              "tokens": {
+                "input": 63456,
+                "cached": 55194,
+                "output": 291
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 19382,
+              "tokens": {
+                "input": 63669,
+                "cached": 55344,
+                "output": 255
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190634,
+          "output": 811,
+          "cached": 165775,
+          "ms": 60142,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 3,
+          "arm": "none",
+          "id": "444b4bcfd0e778fb28e3",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10180,
+              "tokens": {
+                "input": 27619,
+                "cached": 26361,
+                "output": 141
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "d4e83e3d40714e80b247b8fa248902238125b2ef108f588971c2d209c3e3de9d",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 10871,
+              "tokens": {
+                "input": 27586,
+                "cached": 26361,
+                "output": 174
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "ead80d35f43230a6cb3ba149475e42382c1b900c92173de48a940b148a47ab14",
+              "ms": 10882,
+              "tokens": {
+                "input": 27669,
+                "cached": 26361,
+                "output": 131
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82874,
+          "output": 446,
+          "cached": 79083,
+          "ms": 31933,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "release",
+          "trial": 3,
+          "arm": "full",
+          "id": "2672ebb84be0097178dd",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 22341,
+              "tokens": {
+                "input": 81795,
+                "cached": 72916,
+                "output": 293
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f117231e52bd159063960c1348aa50b65cb38329f27f1af95583fbbafa09f4c2",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 35985,
+              "tokens": {
+                "input": 81727,
+                "cached": 72858,
+                "output": 350
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 24778,
+              "tokens": {
+                "input": 82097,
+                "cached": 76077,
+                "output": 308
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245619,
+          "output": 951,
+          "cached": 221851,
+          "ms": 83104,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "none",
+          "id": "2eda0161be2b5c94b471",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 9699,
+              "tokens": {
+                "input": 27617,
+                "cached": 23417,
+                "output": 137
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 10883,
+              "tokens": {
+                "input": 27590,
+                "cached": 23415,
+                "output": 147
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 9860,
+              "tokens": {
+                "input": 27628,
+                "cached": 23415,
+                "output": 107
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82835,
+          "output": 391,
+          "cached": 70247,
+          "ms": 30442,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "full",
+          "id": "56ebfc21e146c6e583e5",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 23283,
+              "tokens": {
+                "input": 81799,
+                "cached": 72916,
+                "output": 251
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 22646,
+              "tokens": {
+                "input": 81663,
+                "cached": 72817,
+                "output": 258
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 23338,
+              "tokens": {
+                "input": 81807,
+                "cached": 75865,
+                "output": 260
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245269,
+          "output": 769,
+          "cached": 221598,
+          "ms": 69267,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "select",
+          "id": "0eb410eff33ef181cd42",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 18669,
+              "tokens": {
+                "input": 63519,
+                "cached": 58173,
+                "output": 217
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 19602,
+              "tokens": {
+                "input": 63434,
+                "cached": 58143,
+                "output": 239
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-model-the-domain/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-model-the-domain",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 19550,
+              "tokens": {
+                "input": 63571,
+                "cached": 55273,
+                "output": 235
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190524,
+          "output": 691,
+          "cached": 171589,
+          "ms": 57821,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "full",
+          "id": "ee1b4b5540b6ae97467f",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 21559,
+              "tokens": {
+                "input": 81795,
+                "cached": 75857,
+                "output": 250
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 22628,
+              "tokens": {
+                "input": 81661,
+                "cached": 72815,
+                "output": 260
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 21405,
+              "tokens": {
+                "input": 81811,
+                "cached": 72929,
+                "output": 258
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245267,
+          "output": 768,
+          "cached": 221601,
+          "ms": 65592,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "select",
+          "id": "ebd4a2901889bfcd1003",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 20073,
+              "tokens": {
+                "input": 63549,
+                "cached": 55247,
+                "output": 229
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 19702,
+              "tokens": {
+                "input": 63411,
+                "cached": 55187,
+                "output": 230
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-model-the-domain/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-model-the-domain",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 19325,
+              "tokens": {
+                "input": 63570,
+                "cached": 55272,
+                "output": 234
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190530,
+          "output": 693,
+          "cached": 165706,
+          "ms": 59100,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "none",
+          "id": "7ea29837516352ffd912",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 9344,
+              "tokens": {
+                "input": 27615,
+                "cached": 23415,
+                "output": 112
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 10350,
+              "tokens": {
+                "input": 27594,
+                "cached": 26363,
+                "output": 149
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 11063,
+              "tokens": {
+                "input": 27628,
+                "cached": 23415,
+                "output": 116
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82837,
+          "output": 377,
+          "cached": 73193,
+          "ms": 30757,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "select",
+          "id": "fa385c9a351b5aea9604",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 17952,
+              "tokens": {
+                "input": 63540,
+                "cached": 55242,
+                "output": 225
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 20045,
+              "tokens": {
+                "input": 63394,
+                "cached": 58118,
+                "output": 226
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/principle-model-the-domain/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-model-the-domain",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 18989,
+              "tokens": {
+                "input": 63593,
+                "cached": 55285,
+                "output": 265
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 190527,
+          "output": 716,
+          "cached": 168645,
+          "ms": 56986,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "none",
+          "id": "7e8cdf79565744c95b5d",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 10364,
+              "tokens": {
+                "input": 27613,
+                "cached": 23417,
+                "output": 107
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 10605,
+              "tokens": {
+                "input": 27590,
+                "cached": 26361,
+                "output": 155
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 9984,
+              "tokens": {
+                "input": 27630,
+                "cached": 26359,
+                "output": 109
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 82833,
+          "output": 371,
+          "cached": 76137,
+          "ms": 30953,
+          "success": true
+        },
+        {
+          "host": "codex",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "full",
+          "id": "1b0cd24b323fec0b1496",
+          "agents": {
+            "left": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 21604,
+              "tokens": {
+                "input": 81825,
+                "cached": 72936,
+                "output": 255
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 69928,
+              "tokens": {
+                "input": 81675,
+                "cached": 75770,
+                "output": 261
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "codex-cli 0.179.0",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/codex.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 25860,
+              "tokens": {
+                "input": 81885,
+                "cached": 72984,
+                "output": 268
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 245385,
+          "output": 784,
+          "cached": 221690,
+          "ms": 117392,
+          "success": true
+        }
+      ]
+    },
+    "claude": {
+      "model": "claude-opus-5-5",
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 134297,
+          "tokensPerSuccess": 22382.833333333332,
+          "selected": 0,
+          "calls": 18,
+          "input": 21388,
+          "output": 977.5,
+          "cached": 19257.5,
+          "ms": 25974.5
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 251264,
+          "tokensPerSuccess": 41877.333333333336,
+          "selected": 0,
+          "calls": 18,
+          "input": 40594.5,
+          "output": 1870.5,
+          "cached": 25121,
+          "ms": 34897.5
+        },
+        "select": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 352520,
+          "tokensPerSuccess": 58753.333333333336,
+          "selected": 18,
+          "calls": 18,
+          "input": 58238.5,
+          "output": 1708.5,
+          "cached": 46148,
+          "ms": 37035.5
+        }
+      },
+      "tasks": {
+        "release": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 68056,
+            "tokensPerSuccess": 22685.333333333332,
+            "selected": 0,
+            "calls": 9,
+            "input": 21430,
+            "output": 1257,
+            "cached": 19256,
+            "ms": 28941
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 122714,
+            "tokensPerSuccess": 40904.666666666664,
+            "selected": 0,
+            "calls": 9,
+            "input": 38711,
+            "output": 2120,
+            "cached": 23362,
+            "ms": 35247
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 179257,
+            "tokensPerSuccess": 59752.333333333336,
+            "selected": 9,
+            "calls": 9,
+            "input": 60332,
+            "output": 1976,
+            "cached": 47912,
+            "ms": 38108
+          }
+        },
+        "settlement": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 66241,
+            "tokensPerSuccess": 22080.333333333332,
+            "selected": 0,
+            "calls": 9,
+            "input": 21346,
+            "output": 732,
+            "cached": 19259,
+            "ms": 25117
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 128550,
+            "tokensPerSuccess": 42850,
+            "selected": 0,
+            "calls": 9,
+            "input": 42452,
+            "output": 1607,
+            "cached": 27176,
+            "ms": 33803
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 173263,
+            "tokensPerSuccess": 57754.333333333336,
+            "selected": 9,
+            "calls": 9,
+            "input": 56297,
+            "output": 1420,
+            "cached": 44384,
+            "ms": 36415
+          }
+        }
+      },
+      "reasons": [
+        "cost per success or zero successes",
+        "release below 10%",
+        "release unstable saving",
+        "settlement below 10%",
+        "settlement unstable saving"
+      ],
+      "eligible": false,
+      "trials": [
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 1,
+          "arm": "none",
+          "id": "2ad05dae21bf5c444a00",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "00f72bf3248f190da61ae308689d9a59f1228210c652a32952b2da2ba92b6aff",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10389,
+              "tokens": {
+                "input": 7130,
+                "cached": 6085,
+                "output": 490
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b3d4edf86b76315421e2958b428c188b36b7dca9bcf5684aaa9dbb7e51d2969a",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 8503,
+              "tokens": {
+                "input": 7091,
+                "cached": 6419,
+                "output": 369
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 10423,
+              "tokens": {
+                "input": 7209,
+                "cached": 6420,
+                "output": 454
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21430,
+          "output": 1313,
+          "cached": 18924,
+          "ms": 29315,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 1,
+          "arm": "full",
+          "id": "2a312c2e7e707a53397d",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10481,
+              "tokens": {
+                "input": 11639,
+                "cached": 6539,
+                "output": 629
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 11773,
+              "tokens": {
+                "input": 11606,
+                "cached": 6540,
+                "output": 656
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 12993,
+              "tokens": {
+                "input": 11715,
+                "cached": 6539,
+                "output": 886
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 34960,
+          "output": 2171,
+          "cached": 19618,
+          "ms": 35247,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 1,
+          "arm": "select",
+          "id": "dc72923d35547c695896",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10954,
+              "tokens": {
+                "input": 17480,
+                "cached": 13522,
+                "output": 562
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 12612,
+              "tokens": {
+                "input": 21219,
+                "cached": 17325,
+                "output": 604
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 14542,
+              "tokens": {
+                "input": 21633,
+                "cached": 17561,
+                "output": 794
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 60332,
+          "output": 1960,
+          "cached": 48408,
+          "ms": 38108,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 2,
+          "arm": "full",
+          "id": "b469e3e38f1ba48cfb82",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10932,
+              "tokens": {
+                "input": 11645,
+                "cached": 6146,
+                "output": 640
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 11657,
+              "tokens": {
+                "input": 15359,
+                "cached": 10286,
+                "output": 656
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 13149,
+              "tokens": {
+                "input": 15658,
+                "cached": 10404,
+                "output": 824
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 42662,
+          "output": 2120,
+          "cached": 26836,
+          "ms": 35738,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 2,
+          "arm": "select",
+          "id": "9d51a3ec5e689a04b172",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "00f72bf3248f190da61ae308689d9a59f1228210c652a32952b2da2ba92b6aff",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10827,
+              "tokens": {
+                "input": 17488,
+                "cached": 13526,
+                "output": 582
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 12503,
+              "tokens": {
+                "input": 17422,
+                "cached": 13483,
+                "output": 601
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 13666,
+              "tokens": {
+                "input": 17700,
+                "cached": 13602,
+                "output": 793
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 52610,
+          "output": 1976,
+          "cached": 40611,
+          "ms": 36996,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 2,
+          "arm": "none",
+          "id": "2e7df5f608b53c015a09",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 8357,
+              "tokens": {
+                "input": 7133,
+                "cached": 6420,
+                "output": 343
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 8522,
+              "tokens": {
+                "input": 7094,
+                "cached": 6420,
+                "output": 389
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 9533,
+              "tokens": {
+                "input": 7209,
+                "cached": 6420,
+                "output": 464
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21436,
+          "output": 1196,
+          "cached": 19260,
+          "ms": 26412,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 3,
+          "arm": "select",
+          "id": "631357568e7db7c04fb5",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 13378,
+              "tokens": {
+                "input": 21316,
+                "cached": 16870,
+                "output": 579
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 11725,
+              "tokens": {
+                "input": 17430,
+                "cached": 13487,
+                "output": 609
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 15766,
+              "tokens": {
+                "input": 21620,
+                "cached": 17555,
+                "output": 825
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 60366,
+          "output": 2013,
+          "cached": 47912,
+          "ms": 40869,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 3,
+          "arm": "none",
+          "id": "b7e9fcab06b1b9ce4fcd",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 9098,
+              "tokens": {
+                "input": 7133,
+                "cached": 6420,
+                "output": 428
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 8694,
+              "tokens": {
+                "input": 7091,
+                "cached": 6419,
+                "output": 388
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 11149,
+              "tokens": {
+                "input": 7200,
+                "cached": 6417,
+                "output": 441
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21424,
+          "output": 1257,
+          "cached": 19256,
+          "ms": 28941,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "release",
+          "trial": 3,
+          "arm": "full",
+          "id": "89a6e8b1a06aa472fa80",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f211782021f4181c012cebf3ac90cde0470e5298b18375065552de8d72372aed",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 10335,
+              "tokens": {
+                "input": 11645,
+                "cached": 6540,
+                "output": 635
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "970f8aab41edb6df16b020b3b0b25dc69a9eba67d0523641979da93dfb4496dc",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 12839,
+              "tokens": {
+                "input": 15351,
+                "cached": 10283,
+                "output": 675
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0acbd9a6deece58932ce716be9d660098e5f29e5fc55d809bec9948f6557710d",
+              "inputHash": "190749f1c5d7c3b1de1a46fb5a9b790f542035d75785aa36ae0201326b420ce5",
+              "ms": 11374,
+              "tokens": {
+                "input": 11715,
+                "cached": 6539,
+                "output": 780
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 38711,
+          "output": 2090,
+          "cached": 23362,
+          "ms": 34548,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "full",
+          "id": "cce4eb521c42158338c4",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 11577,
+              "tokens": {
+                "input": 15403,
+                "cached": 10308,
+                "output": 557
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 11134,
+              "tokens": {
+                "input": 11596,
+                "cached": 6538,
+                "output": 504
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 11092,
+              "tokens": {
+                "input": 15453,
+                "cached": 10332,
+                "output": 540
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 42452,
+          "output": 1601,
+          "cached": 27178,
+          "ms": 33803,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "select",
+          "id": "d3767b3e4b51f0d923ba",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 11148,
+              "tokens": {
+                "input": 17560,
+                "cached": 13509,
+                "output": 478
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 11093,
+              "tokens": {
+                "input": 17401,
+                "cached": 13493,
+                "output": 442
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 14174,
+              "tokens": {
+                "input": 17559,
+                "cached": 13530,
+                "output": 537
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 52520,
+          "output": 1457,
+          "cached": 40532,
+          "ms": 36415,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "none",
+          "id": "186abdfbcdf2c2037cb4",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 7920,
+              "tokens": {
+                "input": 7113,
+                "cached": 6419,
+                "output": 238
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 7537,
+              "tokens": {
+                "input": 7096,
+                "cached": 6420,
+                "output": 235
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 7703,
+              "tokens": {
+                "input": 7137,
+                "cached": 6420,
+                "output": 286
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21346,
+          "output": 759,
+          "cached": 19259,
+          "ms": 23160,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "select",
+          "id": "dc8d1e402805545d6bfe",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 12569,
+              "tokens": {
+                "input": 21414,
+                "cached": 17369,
+                "output": 511
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 11276,
+              "tokens": {
+                "input": 17385,
+                "cached": 13485,
+                "output": 389
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 11925,
+              "tokens": {
+                "input": 21381,
+                "cached": 17411,
+                "output": 520
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 60180,
+          "output": 1420,
+          "cached": 48265,
+          "ms": 35770,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "none",
+          "id": "55d1425dc74597949c7d",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 9602,
+              "tokens": {
+                "input": 7116,
+                "cached": 6420,
+                "output": 224
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 7742,
+              "tokens": {
+                "input": 7099,
+                "cached": 6421,
+                "output": 236
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 8193,
+              "tokens": {
+                "input": 7137,
+                "cached": 6420,
+                "output": 255
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21352,
+          "output": 715,
+          "cached": 19261,
+          "ms": 25537,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "full",
+          "id": "e8316c566124b2e57feb",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 13259,
+              "tokens": {
+                "input": 15405,
+                "cached": 10308,
+                "output": 528
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 9788,
+              "tokens": {
+                "input": 11602,
+                "cached": 6539,
+                "output": 484
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 13695,
+              "tokens": {
+                "input": 15495,
+                "cached": 10329,
+                "output": 595
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 42502,
+          "output": 1607,
+          "cached": 27176,
+          "ms": 36742,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "none",
+          "id": "78bf30f041ce5b88114c",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 7704,
+              "tokens": {
+                "input": 7110,
+                "cached": 6418,
+                "output": 220
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "0d2a77f3ac49619c2e464ba5346f4d3e566b150f9facec681f99ca9d015e763b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 7634,
+              "tokens": {
+                "input": 7093,
+                "cached": 6419,
+                "output": 250
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 9779,
+              "tokens": {
+                "input": 7134,
+                "cached": 6419,
+                "output": 262
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 21337,
+          "output": 732,
+          "cached": 19256,
+          "ms": 25117,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "full",
+          "id": "7467d454157fcc3828e3",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 8848,
+              "tokens": {
+                "input": 11622,
+                "cached": 6539,
+                "output": 511
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 9672,
+              "tokens": {
+                "input": 11614,
+                "cached": 6541,
+                "output": 538
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 13086,
+              "tokens": {
+                "input": 15501,
+                "cached": 10326,
+                "output": 602
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 38737,
+          "output": 1651,
+          "cached": 23406,
+          "ms": 31606,
+          "success": true
+        },
+        {
+          "host": "claude",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "select",
+          "id": "4eeb35182c7c3b373076",
+          "agents": {
+            "left": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "260446483df1255e2b3b84adf50378edf0d707a64efe9b5892a3e88373c036e6",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 13520,
+              "tokens": {
+                "input": 21359,
+                "cached": 17369,
+                "output": 484
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "b028d8178f61c29af9b93d72fd1364f4e7c85e04878b573938f1996f04528b36",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 10604,
+              "tokens": {
+                "input": 17385,
+                "cached": 13485,
+                "output": 397
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "2.1.353 (Claude Code)",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/claude-code.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "f7f0408c50c81612cf3017b735b48d60c0e606f629e2d30a2fc0b30d8db570c3",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 12951,
+              "tokens": {
+                "input": 17553,
+                "cached": 13530,
+                "output": 508
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 56297,
+          "output": 1389,
+          "cached": 44384,
+          "ms": 37075,
+          "success": true
+        }
+      ]
+    },
+    "agy": {
+      "model": "gemini-4-neon-high",
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 332483,
+          "tokensPerSuccess": 55413.833333333336,
+          "selected": 0,
+          "calls": 18,
+          "input": 48095,
+          "output": 6987.5,
+          "cached": 33475,
+          "ms": 74174.5
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 388954,
+          "tokensPerSuccess": 64825.666666666664,
+          "selected": 0,
+          "calls": 18,
+          "input": 55487.5,
+          "output": 9364.5,
+          "cached": 75390.5,
+          "ms": 99567
+        },
+        "select": {
+          "assigned": 6,
+          "passed": 6,
+          "verified": 6,
+          "total": 522558,
+          "tokensPerSuccess": 87093,
+          "selected": 18,
+          "calls": 18,
+          "input": 65626,
+          "output": 13893,
+          "cached": 113297.5,
+          "ms": 143702.5
+        }
+      },
+      "tasks": {
+        "release": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 172161,
+            "tokensPerSuccess": 57387,
+            "selected": 0,
+            "calls": 9,
+            "input": 48097,
+            "output": 9650,
+            "cached": 33478,
+            "ms": 86417
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 198900,
+            "tokensPerSuccess": 66300,
+            "selected": 0,
+            "calls": 9,
+            "input": 55407,
+            "output": 10956,
+            "cached": 75371,
+            "ms": 108093
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 236580,
+            "tokensPerSuccess": 78860,
+            "selected": 9,
+            "calls": 9,
+            "input": 65459,
+            "output": 13755,
+            "cached": 113861,
+            "ms": 136656
+          }
+        },
+        "settlement": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 160322,
+            "tokensPerSuccess": 53440.666666666664,
+            "selected": 0,
+            "calls": 9,
+            "input": 48082,
+            "output": 5407,
+            "cached": 33467,
+            "ms": 63124
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 190054,
+            "tokensPerSuccess": 63351.333333333336,
+            "selected": 0,
+            "calls": 9,
+            "input": 55568,
+            "output": 8114,
+            "cached": 75444,
+            "ms": 85995
+          },
+          "select": {
+            "assigned": 3,
+            "passed": 3,
+            "verified": 3,
+            "total": 285978,
+            "tokensPerSuccess": 95326,
+            "selected": 9,
+            "calls": 9,
+            "input": 84809,
+            "output": 15599,
+            "cached": 101582,
+            "ms": 156860
+          }
+        }
+      },
+      "reasons": [
+        "cost per success or zero successes",
+        "release below 10%",
+        "release unstable saving",
+        "settlement below 10%",
+        "settlement unstable saving"
+      ],
+      "eligible": false,
+      "trials": [
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 1,
+          "arm": "select",
+          "id": "69a19bf89de715f08404",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "be3e69072620a931a4b45259d718ec6874dd687e766648e709cd3427ae169d76",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 42860,
+              "tokens": {
+                "input": 22036,
+                "cached": 37580,
+                "output": 3715
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "78996e81620c60bc51a4b31e57b63b8b0df9c11961c0e2d5cd0d268d8e9de2f2",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 44667,
+              "tokens": {
+                "input": 21998,
+                "cached": 37568,
+                "output": 4149
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 49129,
+              "tokens": {
+                "input": 21759,
+                "cached": 37586,
+                "output": 5891
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 65793,
+          "output": 13755,
+          "cached": 112734,
+          "ms": 136656,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 1,
+          "arm": "none",
+          "id": "f98c8a087faa382b4fbf",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f8e875f05f0cc571aa9a27e7bf164318309dadbd6d944e73196f892126a30b40",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 25678,
+              "tokens": {
+                "input": 16001,
+                "cached": 11160,
+                "output": 2524
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 26541,
+              "tokens": {
+                "input": 16045,
+                "cached": 11152,
+                "output": 2834
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "c2f25d6a4e79640dd55e695dead90271276a06a648a5256a0e250b26abe89bb4",
+              "ms": 34198,
+              "tokens": {
+                "input": 16051,
+                "cached": 11160,
+                "output": 4292
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48097,
+          "output": 9650,
+          "cached": 33472,
+          "ms": 86417,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 1,
+          "arm": "full",
+          "id": "dd99b9434fd39f9ff951",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 31368,
+              "tokens": {
+                "input": 18390,
+                "cached": 25120,
+                "output": 2699
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 30530,
+              "tokens": {
+                "input": 18308,
+                "cached": 25011,
+                "output": 2717
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 45200,
+              "tokens": {
+                "input": 18886,
+                "cached": 25201,
+                "output": 5540
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55584,
+          "output": 10956,
+          "cached": 75332,
+          "ms": 107098,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 2,
+          "arm": "none",
+          "id": "4c2ad57e35165b187ff8",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 25390,
+              "tokens": {
+                "input": 15995,
+                "cached": 11157,
+                "output": 2290
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 23184,
+              "tokens": {
+                "input": 15976,
+                "cached": 11159,
+                "output": 2084
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 34293,
+              "tokens": {
+                "input": 16122,
+                "cached": 11162,
+                "output": 4067
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48093,
+          "output": 8441,
+          "cached": 33478,
+          "ms": 82867,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 2,
+          "arm": "full",
+          "id": "f028988d118e8206a234",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 29868,
+              "tokens": {
+                "input": 18516,
+                "cached": 25225,
+                "output": 2603
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 33069,
+              "tokens": {
+                "input": 18420,
+                "cached": 25060,
+                "output": 3233
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 45156,
+              "tokens": {
+                "input": 18471,
+                "cached": 25125,
+                "output": 5290
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55407,
+          "output": 11126,
+          "cached": 75410,
+          "ms": 108093,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 2,
+          "arm": "select",
+          "id": "e33523e16a11650a1b45",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "f6a1283c496247c9ada0a9e0ca73e3826dcbfc044cc77a1de66657777a73683c",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 44636,
+              "tokens": {
+                "input": 21756,
+                "cached": 38722,
+                "output": 4290
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 50240,
+              "tokens": {
+                "input": 21888,
+                "cached": 37556,
+                "output": 4132
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "04249fbf78ac10096ecc6fe695a754fbf2aaacc9a904c60314dc9c3460696c2c",
+              "ms": 55873,
+              "tokens": {
+                "input": 21815,
+                "cached": 37583,
+                "output": 5609
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 65459,
+          "output": 14031,
+          "cached": 113861,
+          "ms": 150749,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 3,
+          "arm": "full",
+          "id": "68df829e7ca8c1f6bef0",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 31738,
+              "tokens": {
+                "input": 18376,
+                "cached": 25091,
+                "output": 2860
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f288b5e2380e79f72a0aedef79562d981d35887b5225b8d778fe72c1d1ce2d3c",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 33198,
+              "tokens": {
+                "input": 18356,
+                "cached": 25056,
+                "output": 2798
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 44233,
+              "tokens": {
+                "input": 18525,
+                "cached": 25224,
+                "output": 4912
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55257,
+          "output": 10570,
+          "cached": 75371,
+          "ms": 109169,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 3,
+          "arm": "select",
+          "id": "74bfdc17a207ae2a2212",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 39892,
+              "tokens": {
+                "input": 21817,
+                "cached": 38188,
+                "output": 3620
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-separate-before-serializing-shared-state/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-separate-before-serializing-shared-state",
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 39943,
+              "tokens": {
+                "input": 21339,
+                "cached": 38502,
+                "output": 3868
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-sequence-verifiable-units/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-sequence-verifiable-units",
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 44209,
+              "tokens": {
+                "input": 21841,
+                "cached": 37553,
+                "output": 5057
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 64997,
+          "output": 12545,
+          "cached": 114243,
+          "ms": 124044,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "release",
+          "trial": 3,
+          "arm": "none",
+          "id": "cf60e6f4f08399e437c7",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "958414032b5179c81eb0a5a9f4d67fd74a4afff2ca3e93ff965b6d963b42d03a",
+              "inputHash": "4326fa279c8d28b65942bb1b3a5b2c1c1e84f3d58bfd8a54f6faa23baa8df038",
+              "ms": 26631,
+              "tokens": {
+                "input": 16016,
+                "cached": 11156,
+                "output": 2605
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "f3d0c9b9c23618120c3b2e813e66f8d25b712e0f5e32ee213bb0ca7f643cb7d6",
+              "inputHash": "221ae7496a3d88478c8d9ac6f844a9de48dd2441e6938f60404b93b2135425bc",
+              "ms": 28179,
+              "tokens": {
+                "input": 16007,
+                "cached": 11162,
+                "output": 2575
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "b6db03163ea0bb72e3ebbc97331ccce6d7099b53eadf9a4828be37c163df89ec",
+              "inputHash": "b2d6a08ec336fbd8852c524bbb68cf7288e79f3290be411a83a47d6772fc1c85",
+              "ms": 38618,
+              "tokens": {
+                "input": 16121,
+                "cached": 11162,
+                "output": 4556
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48144,
+          "output": 9736,
+          "cached": 33480,
+          "ms": 93428,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "select",
+          "id": "54b452b9d6c1e798d297",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 46104,
+              "tokens": {
+                "input": 21310,
+                "cached": 39644,
+                "output": 4279
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 35901,
+              "tokens": {
+                "input": 21323,
+                "cached": 37568,
+                "output": 2642
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-model-the-domain/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-model-the-domain",
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 110862,
+              "tokens": {
+                "input": 46014,
+                "cached": 24370,
+                "output": 13792
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 88647,
+          "output": 20713,
+          "cached": 101582,
+          "ms": 192867,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "none",
+          "id": "f10ad9f2396bc4b5341f",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 21011,
+              "tokens": {
+                "input": 16067,
+                "cached": 11160,
+                "output": 2089
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 19594,
+              "tokens": {
+                "input": 15985,
+                "cached": 11162,
+                "output": 1660
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 22519,
+              "tokens": {
+                "input": 16049,
+                "cached": 11162,
+                "output": 1785
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48101,
+          "output": 5534,
+          "cached": 33484,
+          "ms": 63124,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 1,
+          "arm": "full",
+          "id": "a986058f019400d956d6",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 26771,
+              "tokens": {
+                "input": 18518,
+                "cached": 25086,
+                "output": 2411
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 35025,
+              "tokens": {
+                "input": 18856,
+                "cached": 25355,
+                "output": 3659
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 24199,
+              "tokens": {
+                "input": 18420,
+                "cached": 25109,
+                "output": 2089
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55794,
+          "output": 8159,
+          "cached": 75550,
+          "ms": 85995,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "none",
+          "id": "6d27ac3c178bd9860b14",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 22247,
+              "tokens": {
+                "input": 16030,
+                "cached": 11151,
+                "output": 1954
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 18576,
+              "tokens": {
+                "input": 16028,
+                "cached": 11158,
+                "output": 1495
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 24659,
+              "tokens": {
+                "input": 16024,
+                "cached": 11158,
+                "output": 1958
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48082,
+          "output": 5407,
+          "cached": 33467,
+          "ms": 65482,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "full",
+          "id": "0acde0dddb1fa61d4266",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 29482,
+              "tokens": {
+                "input": 18612,
+                "cached": 25145,
+                "output": 2549
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 33977,
+              "tokens": {
+                "input": 18350,
+                "cached": 25074,
+                "output": 3104
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 28577,
+              "tokens": {
+                "input": 18606,
+                "cached": 25225,
+                "output": 2461
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55568,
+          "output": 8114,
+          "cached": 75444,
+          "ms": 92036,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 2,
+          "arm": "select",
+          "id": "b29a99e92c3203d4b06d",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 43302,
+              "tokens": {
+                "input": 21630,
+                "cached": 38853,
+                "output": 3873
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 34012,
+              "tokens": {
+                "input": 22199,
+                "cached": 37559,
+                "output": 2786
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 79546,
+              "tokens": {
+                "input": 40980,
+                "cached": 24366,
+                "output": 8940
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 84809,
+          "output": 15599,
+          "cached": 100778,
+          "ms": 156860,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "full",
+          "id": "4ccdb418fc9c1bd6dce4",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 25458,
+              "tokens": {
+                "input": 18369,
+                "cached": 25045,
+                "output": 1936
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 31027,
+              "tokens": {
+                "input": 18590,
+                "cached": 25047,
+                "output": 2948
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/poteto-mode/playbooks/investigation.md",
+                "skills/unslop/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 27909,
+              "tokens": {
+                "input": 18342,
+                "cached": 25079,
+                "output": 2234
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 55301,
+          "output": 7118,
+          "cached": 75171,
+          "ms": 84394,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "select",
+          "id": "7e7de99e9a5c88236889",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-make-operations-idempotent/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-make-operations-idempotent",
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 43991,
+              "tokens": {
+                "input": 20736,
+                "cached": 39601,
+                "output": 4105
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 38857,
+              "tokens": {
+                "input": 21366,
+                "cached": 37565,
+                "output": 3057
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json",
+                "docs/harness/antigravity.md",
+                "skills/principle-boundary-discipline/SKILL.md"
+              ],
+              "repeated": [],
+              "skill": "principle-boundary-discipline",
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 48021,
+              "tokens": {
+                "input": 22158,
+                "cached": 38398,
+                "output": 4788
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 64260,
+          "output": 11950,
+          "cached": 115564,
+          "ms": 130869,
+          "success": true
+        },
+        {
+          "host": "agy",
+          "task": "settlement",
+          "trial": 3,
+          "arm": "none",
+          "id": "4b064b104bc8523bcbfd",
+          "agents": {
+            "left": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "929bcffc287d400a515f5278029cf563de2b4f62b7da9e98683d1a8f32d0b5b4",
+              "inputHash": "bcb528a20bf3ffec7b76a58fe20fbb6f94da376a0f70127f009cb53379aaeeb5",
+              "ms": 21085,
+              "tokens": {
+                "input": 16016,
+                "cached": 11148,
+                "output": 1898
+              },
+              "correct": true,
+              "success": true
+            },
+            "right": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "938aebda65ab42e1f088d6cf7ca9757a9845467a779a34f8f09af518f8b9204b",
+              "inputHash": "267bba7cee94819d1d5e521430e793d770292ba31726419781f9c13acb81cb0b",
+              "ms": 20189,
+              "tokens": {
+                "input": 15975,
+                "cached": 11156,
+                "output": 1431
+              },
+              "correct": true,
+              "success": true
+            },
+            "merge": {
+              "version": "1.6.1",
+              "flags": [],
+              "reads": [
+                "project.json"
+              ],
+              "repeated": [],
+              "skill": null,
+              "answerHash": "c005d7176984ad2aae95dc1186029edf327bc03697af55ccf05e49684bc90e2f",
+              "inputHash": "c92abb3b2d32adf899561b2c8b30c7ca3c43ede4dce67138da7d1114671a1c92",
+              "ms": 20246,
+              "tokens": {
+                "input": 16014,
+                "cached": 11149,
+                "output": 1864
+              },
+              "correct": true,
+              "success": true
+            }
+          },
+          "input": 48005,
+          "output": 5193,
+          "cached": 33453,
+          "ms": 61520,
+          "success": true
+        }
+      ]
+    }
+  }
+}

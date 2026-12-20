@@ -26,11 +26,13 @@ async function imageVersion(cli, image) {
     '--security-opt=no-new-privileges', '--user=10001:10001', '--entrypoint=/usr/local/bin/agy', image, '--version']);
 }
 
-async function build(cli, dir, release) {
+export async function build(cli, dir, release) {
+  const tag = release ? ['--tag', 'localhost/pstack-agy:latest'] : [];
+  release ??= await latestRelease();
   const iid = join(dir, randomUUID() + '.iid');
   try {
     await cli.run(['build', '--platform', 'linux/amd64', '--iidfile', iid, '--build-arg',
-      'EXPECTED_SHA512=' + release.sha512, '--tag', 'localhost/pstack-agy:latest', context], undefined, 600000);
+      'EXPECTED_SHA512=' + release.sha512, ...tag, context], undefined, 600000);
     const id = readFileSync(iid, 'utf8').trim();
     if (!/^(sha256:)?[a-f0-9]{64}$/.test(id)) throw Error();
     const [image] = JSON.parse(await cli.run(['image', 'inspect', id]));

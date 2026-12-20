@@ -1,0 +1,123 @@
+{
+  "planHash": "3611142c8cda0a295b16e5912637879349ee87137d65bcc05380f75f908e4c79",
+  "counts": {
+    "none": {
+      "assigned": 24,
+      "accepted": 17,
+      "extra": 7,
+      "includingDiscarded": 24
+    },
+    "full": {
+      "assigned": 24,
+      "accepted": 24,
+      "extra": 0,
+      "includingDiscarded": 24
+    },
+    "select": {
+      "assigned": 24,
+      "accepted": 24,
+      "extra": 0,
+      "includingDiscarded": 24
+    }
+  },
+  "attempts": [
+    {
+      "id": "bc7a0427a15d782d3830",
+      "host": "agy",
+      "arm": "none",
+      "trial": 1,
+      "task": "windows",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "dcaee3f70222da644ab597a6bbb62544105d3165e4a9d076e7289a2a6739cbfc",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "aa9df63a0af829a03c9b",
+      "host": "agy",
+      "arm": "none",
+      "trial": 2,
+      "task": "windows",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "3a6d1d9f955489756442b5985b35930dae4d3f7cb911c5bb20dfd96d8ecfc2e3",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "ae60d05395be5fbd1d92",
+      "host": "agy",
+      "arm": "none",
+      "trial": 1,
+      "task": "decoder",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "4a37ae5ad99167002225ec98c0582b3a894a81f53754eef38dd1d0f76b54da5c",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "4e7cdc6768e7fd984140",
+      "host": "agy",
+      "arm": "none",
+      "trial": 2,
+      "task": "decoder",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "ba243b3cdbee213bd8dfafe7622c51b5b5df8a71d05f19999843a105c3420021",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "8dcd138ac5a010cd55dd",
+      "host": "agy",
+      "arm": "none",
+      "trial": 1,
+      "task": "leases",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "509992e4975be6eae84ad30de207a12ee007b18b5405ee6876312e8e050f8006",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "2cc6bb4cab8038f26de5",
+      "host": "agy",
+      "arm": "none",
+      "trial": 1,
+      "task": "overlay",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "202663dd04c726078884ecf2c5e143516267e28934c0190be15706d0d3bf92bb",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    },
+    {
+      "id": "dd4ba68b4d9e81631913",
+      "host": "agy",
+      "arm": "none",
+      "trial": 2,
+      "task": "overlay",
+      "flags": [
+        "read-failed"
+      ],
+      "sourceHash": "0a27053de363c4346c9da5089842b953497a206a4f66470a04d2d687c9a4e677",
+      "passed": 102,
+      "checks": 102,
+      "success": true
+    }
+  ]
+}

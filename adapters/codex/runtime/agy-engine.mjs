@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { refreshImage } from './agy-release.mjs';
+import { build, refreshImage } from './agy-release.mjs';
 import { AgentError } from './agent-config.mjs';
 
 const windows = process.platform === 'win32';
@@ -202,6 +202,13 @@ export async function diagnoseEngine(engine, { profile, image }, record) {
   record(prefix, 'ready', 'Local engine is running.');
   if (profile && !registration) return record(prefix + '-profile', 'prepare', 'Register this profile with agy-container setup.');
   await diagnoseImage(cli, registration?.image ?? image, record);
+}
+
+export async function buildGuest(engine, dir) {
+  if (!engines.includes(engine)) throw Error('Invalid agy engine');
+  const cli = await local(engine);
+  if (!await online(cli)) throw Error('Start the local ' + engine + ' engine first.');
+  return build(cli, dir);
 }
 
 export async function setupEngine(profile, engine, image) {

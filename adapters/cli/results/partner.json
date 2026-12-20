@@ -1,0 +1,2896 @@
+{
+  "planHash": "d558775fb8f07feb0c97c5f70ef0a050effff41f98c546fd4e10f180adc056f6",
+  "image": "sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e",
+  "dispatches": 74,
+  "quotaRetries": 8,
+  "late": [
+    {
+      "id": "b4630a1592080de6ff9b",
+      "role": "peer2",
+      "vendor": "agy",
+      "flags": [],
+      "tokens": {
+        "input": 17086,
+        "cached": 11162,
+        "output": 19484
+      },
+      "answerHash": "1b2bc3031b0f3d44651b7cf7f3afdef8e5f8976b135959c263f087cf049639f0",
+      "usedByLead": false
+    },
+    {
+      "id": "4a519670225af2b5be2c",
+      "role": "peer2",
+      "vendor": "agy",
+      "flags": [],
+      "tokens": {
+        "input": 23869,
+        "cached": 39383,
+        "output": 12358
+      },
+      "answerHash": "e42da08c5c23d4f16da406d6b115f0fb41ddd60c6515253e4588bce3b5c67cf2",
+      "usedByLead": false
+    }
+  ],
+  "overall": {
+    "arms": {
+      "none": {
+        "assigned": 6,
+        "passed": 1,
+        "initial": 0,
+        "quotaAffected": 1,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 1,
+        "regressed": 0,
+        "changed": 5,
+        "codePassed": 4,
+        "clean": 1,
+        "delegated": 5,
+        "delegatedPassed": 1,
+        "requested": 9,
+        "delivered": 5,
+        "calls": 21,
+        "selected": 0,
+        "total": 457155,
+        "tokensPerSuccess": 457155,
+        "reportedMs": 914454,
+        "timeouts": 0,
+        "incomplete": 3
+      },
+      "full": {
+        "assigned": 6,
+        "passed": 1,
+        "initial": 0,
+        "quotaAffected": 0,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 1,
+        "regressed": 0,
+        "changed": 6,
+        "codePassed": 2,
+        "clean": 1,
+        "delegated": 6,
+        "delegatedPassed": 1,
+        "requested": 11,
+        "delivered": 5,
+        "calls": 23,
+        "selected": 0,
+        "total": 1115123,
+        "tokensPerSuccess": 1115123,
+        "reportedMs": 1489280,
+        "timeouts": 0,
+        "incomplete": 1
+      },
+      "select": {
+        "assigned": 6,
+        "passed": 0,
+        "initial": 0,
+        "quotaAffected": 1,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 0,
+        "regressed": 0,
+        "changed": 6,
+        "codePassed": 3,
+        "clean": 0,
+        "delegated": 6,
+        "delegatedPassed": 0,
+        "requested": 10,
+        "delivered": 4,
+        "calls": 22,
+        "selected": 21,
+        "total": 945176,
+        "tokensPerSuccess": null,
+        "reportedMs": 1110797,
+        "timeouts": 0,
+        "incomplete": 1
+      }
+    },
+    "vsNone": {
+      "full": {
+        "pairs": 6,
+        "wins": 1,
+        "losses": 1,
+        "ties": 4,
+        "delta": 0,
+        "byTask": {
+          "parcels": 0.3333333333333333,
+          "telemetry": -0.3333333333333333
+        },
+        "descriptiveInterval": [
+          -0.3333333333333333,
+          0.3333333333333333
+        ]
+      },
+      "select": {
+        "pairs": 6,
+        "wins": 0,
+        "losses": 1,
+        "ties": 5,
+        "delta": -0.16666666666666666,
+        "byTask": {
+          "parcels": 0,
+          "telemetry": -0.3333333333333333
+        },
+        "descriptiveInterval": [
+          -0.3333333333333333,
+          0
+        ]
+      }
+    },
+    "codeVsNone": {
+      "full": {
+        "pairs": 6,
+        "wins": 0,
+        "losses": 2,
+        "ties": 4,
+        "delta": -0.3333333333333333,
+        "byTask": {
+          "parcels": 0,
+          "telemetry": -0.6666666666666666
+        },
+        "descriptiveInterval": [
+          -0.6666666666666666,
+          0
+        ]
+      },
+      "select": {
+        "pairs": 6,
+        "wins": 1,
+        "losses": 2,
+        "ties": 3,
+        "delta": -0.16666666666666666,
+        "byTask": {
+          "parcels": 0.3333333333333333,
+          "telemetry": -0.6666666666666666
+        },
+        "descriptiveInterval": [
+          -0.6666666666666666,
+          0.3333333333333333
+        ]
+      }
+    }
+  },
+  "matchedArms": {
+    "none": {
+      "assigned": 5,
+      "passed": 1,
+      "initial": 0,
+      "quotaAffected": 0,
+      "interrupted": 0,
+      "invalidPlan": 0,
+      "repaired": 1,
+      "regressed": 0,
+      "changed": 4,
+      "codePassed": 3,
+      "clean": 1,
+      "delegated": 4,
+      "delegatedPassed": 1,
+      "requested": 7,
+      "delivered": 4,
+      "calls": 17,
+      "selected": 0,
+      "total": 408061,
+      "tokensPerSuccess": 408061,
+      "reportedMs": 832434,
+      "timeouts": 0,
+      "incomplete": 2
+    },
+    "full": {
+      "assigned": 5,
+      "passed": 1,
+      "initial": 0,
+      "quotaAffected": 0,
+      "interrupted": 0,
+      "invalidPlan": 0,
+      "repaired": 1,
+      "regressed": 0,
+      "changed": 5,
+      "codePassed": 2,
+      "clean": 1,
+      "delegated": 5,
+      "delegatedPassed": 1,
+      "requested": 9,
+      "delivered": 4,
+      "calls": 19,
+      "selected": 0,
+      "total": 946038,
+      "tokensPerSuccess": 946038,
+      "reportedMs": 1251026,
+      "timeouts": 0,
+      "incomplete": 1
+    },
+    "select": {
+      "assigned": 5,
+      "passed": 0,
+      "initial": 0,
+      "quotaAffected": 0,
+      "interrupted": 0,
+      "invalidPlan": 0,
+      "repaired": 0,
+      "regressed": 0,
+      "changed": 5,
+      "codePassed": 3,
+      "clean": 0,
+      "delegated": 5,
+      "delegatedPassed": 0,
+      "requested": 8,
+      "delivered": 3,
+      "calls": 18,
+      "selected": 18,
+      "total": 822133,
+      "tokensPerSuccess": null,
+      "reportedMs": 1015895,
+      "timeouts": 0,
+      "incomplete": 0
+    }
+  },
+  "byHost": {
+    "codex": {
+      "arms": {
+        "none": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 1,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 3,
+          "delivered": 1,
+          "calls": 7,
+          "selected": 0,
+          "total": 169918,
+          "tokensPerSuccess": null,
+          "reportedMs": 276826,
+          "timeouts": 0,
+          "incomplete": 0
+        },
+        "full": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 0,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 3,
+          "delivered": 0,
+          "calls": 7,
+          "selected": 0,
+          "total": 420605,
+          "tokensPerSuccess": null,
+          "reportedMs": 380325,
+          "timeouts": 0,
+          "incomplete": 0
+        },
+        "select": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 0,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 2,
+          "delivered": 0,
+          "calls": 6,
+          "selected": 6,
+          "total": 320359,
+          "tokensPerSuccess": null,
+          "reportedMs": 227666,
+          "timeouts": 0,
+          "incomplete": 0
+        }
+      },
+      "vsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "delta": 0,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            0
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "delta": 0,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            0
+          ]
+        }
+      },
+      "codeVsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        }
+      }
+    },
+    "claude": {
+      "arms": {
+        "none": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 1,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 2,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 4,
+          "delivered": 2,
+          "calls": 8,
+          "selected": 0,
+          "total": 129484,
+          "tokensPerSuccess": null,
+          "reportedMs": 244461,
+          "timeouts": 0,
+          "incomplete": 1
+        },
+        "full": {
+          "assigned": 2,
+          "passed": 1,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 1,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 1,
+          "clean": 1,
+          "delegated": 2,
+          "delegatedPassed": 1,
+          "requested": 4,
+          "delivered": 3,
+          "calls": 8,
+          "selected": 0,
+          "total": 356737,
+          "tokensPerSuccess": 356737,
+          "reportedMs": 576396,
+          "timeouts": 0,
+          "incomplete": 0
+        },
+        "select": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 1,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 1,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 4,
+          "delivered": 2,
+          "calls": 8,
+          "selected": 7,
+          "total": 292069,
+          "tokensPerSuccess": null,
+          "reportedMs": 328052,
+          "timeouts": 0,
+          "incomplete": 1
+        }
+      },
+      "vsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 1,
+          "losses": 0,
+          "ties": 1,
+          "delta": 0.5,
+          "byTask": {
+            "parcels": 1,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            1
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "delta": 0,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            0
+          ]
+        }
+      },
+      "codeVsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        }
+      }
+    },
+    "agy": {
+      "arms": {
+        "none": {
+          "assigned": 2,
+          "passed": 1,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 1,
+          "regressed": 0,
+          "changed": 1,
+          "codePassed": 1,
+          "clean": 1,
+          "delegated": 1,
+          "delegatedPassed": 1,
+          "requested": 2,
+          "delivered": 2,
+          "calls": 6,
+          "selected": 0,
+          "total": 157753,
+          "tokensPerSuccess": 157753,
+          "reportedMs": 393167,
+          "timeouts": 0,
+          "incomplete": 2
+        },
+        "full": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 1,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 4,
+          "delivered": 2,
+          "calls": 8,
+          "selected": 0,
+          "total": 337781,
+          "tokensPerSuccess": null,
+          "reportedMs": 532559,
+          "timeouts": 0,
+          "incomplete": 1
+        },
+        "select": {
+          "assigned": 2,
+          "passed": 0,
+          "initial": 0,
+          "quotaAffected": 0,
+          "interrupted": 0,
+          "invalidPlan": 0,
+          "repaired": 0,
+          "regressed": 0,
+          "changed": 2,
+          "codePassed": 2,
+          "clean": 0,
+          "delegated": 2,
+          "delegatedPassed": 0,
+          "requested": 4,
+          "delivered": 2,
+          "calls": 8,
+          "selected": 8,
+          "total": 332748,
+          "tokensPerSuccess": null,
+          "reportedMs": 555079,
+          "timeouts": 0,
+          "incomplete": 0
+        }
+      },
+      "vsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 1,
+          "ties": 1,
+          "delta": -0.5,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": -1
+          },
+          "descriptiveInterval": [
+            -1,
+            0
+          ]
+        }
+      },
+      "codeVsNone": {
+        "full": {
+          "pairs": 2,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "delta": 0,
+          "byTask": {
+            "parcels": 0,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            0
+          ]
+        },
+        "select": {
+          "pairs": 2,
+          "wins": 1,
+          "losses": 0,
+          "ties": 1,
+          "delta": 0.5,
+          "byTask": {
+            "parcels": 1,
+            "telemetry": 0
+          },
+          "descriptiveInterval": [
+            0,
+            1
+          ]
+        }
+      }
+    }
+  },
+  "byTask": {
+    "parcels": {
+      "none": {
+        "assigned": 3,
+        "passed": 0,
+        "initial": 0,
+        "quotaAffected": 0,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 0,
+        "regressed": 0,
+        "changed": 2,
+        "codePassed": 1,
+        "clean": 0,
+        "delegated": 2,
+        "delegatedPassed": 0,
+        "requested": 3,
+        "delivered": 1,
+        "calls": 9,
+        "selected": 0,
+        "total": 213615,
+        "tokensPerSuccess": null,
+        "reportedMs": 449323,
+        "timeouts": 0,
+        "incomplete": 2
+      },
+      "full": {
+        "assigned": 3,
+        "passed": 1,
+        "initial": 0,
+        "quotaAffected": 0,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 1,
+        "regressed": 0,
+        "changed": 3,
+        "codePassed": 1,
+        "clean": 1,
+        "delegated": 3,
+        "delegatedPassed": 1,
+        "requested": 6,
+        "delivered": 3,
+        "calls": 12,
+        "selected": 0,
+        "total": 587331,
+        "tokensPerSuccess": 587331,
+        "reportedMs": 859743,
+        "timeouts": 0,
+        "incomplete": 1
+      },
+      "select": {
+        "assigned": 3,
+        "passed": 0,
+        "initial": 0,
+        "quotaAffected": 0,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 0,
+        "regressed": 0,
+        "changed": 3,
+        "codePassed": 2,
+        "clean": 0,
+        "delegated": 3,
+        "delegatedPassed": 0,
+        "requested": 5,
+        "delivered": 2,
+        "calls": 11,
+        "selected": 11,
+        "total": 494788,
+        "tokensPerSuccess": null,
+        "reportedMs": 627565,
+        "timeouts": 0,
+        "incomplete": 0
+      }
+    },
+    "telemetry": {
+      "none": {
+        "assigned": 3,
+        "passed": 1,
+        "initial": 0,
+        "quotaAffected": 1,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 1,
+        "regressed": 0,
+        "changed": 3,
+        "codePassed": 3,
+        "clean": 1,
+        "delegated": 3,
+        "delegatedPassed": 1,
+        "requested": 6,
+        "delivered": 4,
+        "calls": 12,
+        "selected": 0,
+        "total": 243540,
+        "tokensPerSuccess": 243540,
+        "reportedMs": 465131,
+        "timeouts": 0,
+        "incomplete": 1
+      },
+      "full": {
+        "assigned": 3,
+        "passed": 0,
+        "initial": 0,
+        "quotaAffected": 0,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 0,
+        "regressed": 0,
+        "changed": 3,
+        "codePassed": 1,
+        "clean": 0,
+        "delegated": 3,
+        "delegatedPassed": 0,
+        "requested": 5,
+        "delivered": 2,
+        "calls": 11,
+        "selected": 0,
+        "total": 527792,
+        "tokensPerSuccess": null,
+        "reportedMs": 629537,
+        "timeouts": 0,
+        "incomplete": 0
+      },
+      "select": {
+        "assigned": 3,
+        "passed": 0,
+        "initial": 0,
+        "quotaAffected": 1,
+        "interrupted": 0,
+        "invalidPlan": 0,
+        "repaired": 0,
+        "regressed": 0,
+        "changed": 3,
+        "codePassed": 1,
+        "clean": 0,
+        "delegated": 3,
+        "delegatedPassed": 0,
+        "requested": 5,
+        "delivered": 2,
+        "calls": 11,
+        "selected": 10,
+        "total": 450388,
+        "tokensPerSuccess": null,
+        "reportedMs": 483232,
+        "timeouts": 0,
+        "incomplete": 1
+      }
+    }
+  },
+  "trials": [
+    {
+      "id": "b58732ab127e8229bf83",
+      "host": "codex",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "full",
+      "lane": 0,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 31456,
+          "tokens": {
+            "input": 82656,
+            "cached": 73622,
+            "output": 504
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "00cedd9a6ee32c3e97a94f569364010cc8f14657a0ab91970b642ed2a00ccefa",
+          "answerHash": "064ba7b5fd88b9b93e549e34c04ae8d4c828abfd6ba5a59763c8075be6234347"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 45066,
+          "tokens": {
+            "input": 16895,
+            "cached": 10684,
+            "output": 4373
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "e5584e2d76d62e0dca380427f1fb823bd8cb6aa2be6d6ac980d0c2555bd59882",
+          "answerHash": "e7253f8bc6dd67379ac53664f96756d4dd34dda1abba3be7d749ab4e593abbf4"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 139525,
+          "tokens": {
+            "input": 19000,
+            "cached": 25622,
+            "output": 21006
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "e58bed28152a5cf8fd3aa58db50f6aca177ed591888ca57d42cf27ab2aa89fa2",
+          "answerHash": "2beab424487d05217cc0cc8704efe275fd9b8a4c807bb4fee1a9d01cee382b8b"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 36998,
+          "tokens": {
+            "input": 83080,
+            "cached": 76842,
+            "output": 740
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "05bdf18e99e2ab8494d9a1ab3f96390a65d729a43b3ff10e4090eb222187cc20",
+          "answerHash": "e9d7168b88e6e186959f829a6c27a31fbaec769e93a9fd2831c934ee084bc577"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "c782ff0737a9fc5847f16d3a1b665bd74f2c8e930ff8ebe07ad34774aa4e4759",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "7020f2973912b0e9b1feeb62ef93f4b307492e31073370079c0deea67f8fc254",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "23d811fa45309b10bc03c894134ee84213472aa58223f527df1ff0960ec08198"
+      },
+      "last": {
+        "public": 0,
+        "hidden": 0,
+        "exit": 1,
+        "hash": "e9d7168b88e6e186959f829a6c27a31fbaec769e93a9fd2831c934ee084bc577"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "064e8f816a290eef293b",
+      "host": "codex",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "select",
+      "lane": 1,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 27760,
+          "tokens": {
+            "input": 64349,
+            "cached": 58808,
+            "output": 438
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "00cedd9a6ee32c3e97a94f569364010cc8f14657a0ab91970b642ed2a00ccefa",
+          "answerHash": "7bd5a7603e5565f6e18f4bb7a7828488cd2765bbbaf70bf974a5d3169b59c8f7"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 46255,
+          "tokens": {
+            "input": 23706,
+            "cached": 18433,
+            "output": 4279
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "73f2acde623aef9eddd513907d597111faea2aa9a44e2f3a722b15f19b6e2121",
+          "answerHash": "027e58cabc8741320a689c4a7d9b9b94844c601d821973b590265b04adb21f2e"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 36523,
+          "tokens": {
+            "input": 64383,
+            "cached": 58774,
+            "output": 741
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "c5d23a97680260bc21dabaf37b079183f2a6a97389bb57b034caa56ec1885363",
+          "answerHash": "15721269853b83dd9b43c2d475fe97774d68ab53b1805895def133c52a7a563f"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "9e6e988ae33c6d4c9d4242efa274a2208e7fda0065c652132c6f9161fa44f154",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "3c3de08ab59de2efa473f97f2995b6c107d3a4b0b7a313fc1a1ea9f27b773e51"
+      },
+      "last": {
+        "public": 0,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "15721269853b83dd9b43c2d475fe97774d68ab53b1805895def133c52a7a563f"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "324d93b554b714224945",
+      "host": "codex",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "none",
+      "lane": 2,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 29170,
+          "tokens": {
+            "input": 28005,
+            "cached": 26546,
+            "output": 667
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "00cedd9a6ee32c3e97a94f569364010cc8f14657a0ab91970b642ed2a00ccefa",
+          "answerHash": "35c47d5e2f0c5fd8f4ef839633b8a2a1887f5b8f31d336ca8ed38ea56dbab3b2"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 30241,
+          "tokens": {
+            "input": 8173,
+            "cached": 6180,
+            "output": 2728
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "cc71002f09a327aceca296e647cb53032a4b2d1adfa68f9b4687df5cd326a835",
+          "answerHash": "fd80ca02d295366077e663bbb979ffc8203851449b19a66fc18eeefe320cc633"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 35623,
+          "tokens": {
+            "input": 28114,
+            "cached": 23487,
+            "output": 972
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "679f5ea8a62dcf722d14e35ce3d5a96c91e0317069b3bfe51df60015751ed900",
+          "answerHash": "2c68d7ade49d7814e895dc67a65a3d688166d9d4f11871e59264280c1261dc69"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "bea08b623c3aea6ca1b0ec3acf4f3a639066d55b3f34385a1e42ec8c24fc11ff",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "98dd17e616eaa634aaf982c1842f8af4cbb906e7a6459933f4d54dd0ed5cbc91"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "2c68d7ade49d7814e895dc67a65a3d688166d9d4f11871e59264280c1261dc69"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "80748b398a142de71f74",
+      "host": "codex",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "select",
+      "lane": 0,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 28709,
+          "tokens": {
+            "input": 64258,
+            "cached": 58747,
+            "output": 732
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "96ce0c1fd513ed145d588f1d0b9b3ee36573079da02fdf6e11380d0fa2abf476",
+          "answerHash": "e44f1146c4cd286eeaf22cfef2c0ab16c92855bb9b114dbee821b7895a83397d"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 56016,
+          "tokens": {
+            "input": 25583,
+            "cached": 20326,
+            "output": 5643
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "94c34081270c3ed1eeec439de609fb4d382e659a95afe7ec799c6d254ac79f12",
+          "answerHash": "c16754a85cb88c83b1449dc90da640b020f995399d03085dda6ed6dd8729e601"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 32403,
+          "tokens": {
+            "input": 65439,
+            "cached": 56548,
+            "output": 808
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "3fd69bd40620322bde0d50495a2a4152153a2ceea905fec1ea1bb4d847d51172",
+          "answerHash": "7bcfc0b52ad75af0b35abc48e7b93637a582592280040ea6b516caaff04d0646"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "65f9a00bbd59bbec4b4e54d860b0cecb8f106a098adcb02164b8e23ee6e68adb",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "297aea85acbcce6a924360810c415400e5eeb315ed380a284dcbd7d57df0d062"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "7bcfc0b52ad75af0b35abc48e7b93637a582592280040ea6b516caaff04d0646"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "a349528aeab2afd4ef8b",
+      "host": "codex",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "none",
+      "lane": 1,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 27141,
+          "tokens": {
+            "input": 27992,
+            "cached": 23602,
+            "output": 647
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "96ce0c1fd513ed145d588f1d0b9b3ee36573079da02fdf6e11380d0fa2abf476",
+          "answerHash": "f891a7db76e68d7df80abdccb141d91addb21eb040800adaeeddcfce5e840c46"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 22713,
+          "tokens": {
+            "input": 8261,
+            "cached": 6609,
+            "output": 1913
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "d500b8ea7b56a53c17260f434e91f54a30cf5a363c2e08711ad6ececbb5a161e",
+          "answerHash": "d55cf9cee4b5267bbcba0a6258c4dd1a2506f4c9cf9ed4bb6df5030024c0e450"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 113776,
+          "tokens": {
+            "input": 17119,
+            "cached": 11147,
+            "output": 15638
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "13313a3e7feec39fc00f3e4b7f3c4ab18654663acf108f31f77461b1b36d41e5",
+          "answerHash": "d516c245c9c44a0bd827325c2c94facc1e18fd1fdc1c85c6e4d495ee34ec0a5a"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 18162,
+          "tokens": {
+            "input": 29254,
+            "cached": 23487,
+            "output": 435
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "0473c727baf6ca83a8148cdc25d610237468f0a1235ea7dc3527a7edd3442efa",
+          "answerHash": "0f8ffab7fbb2b4ae281f226c06c166c6d3a1c0bcbdae8cce93e06a50fa39b5b4"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "6eb2d4d1cb327dac5dbb0bba55f40db3abfe852d215985e7c9b459c2669d98c4",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "d4a934ab084568e26e742cfef57ef293f69864ebe7aadf6e9e52aa9493ed33c7",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "e54d1c196d5b3e287972b1ce736531e22a0ec37a96e4ebab581dc4140043e480"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "0f8ffab7fbb2b4ae281f226c06c166c6d3a1c0bcbdae8cce93e06a50fa39b5b4"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "14fd037d1e234132d6b7",
+      "host": "codex",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "full",
+      "lane": 2,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 33747,
+          "tokens": {
+            "input": 82739,
+            "cached": 73641,
+            "output": 761
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "96ce0c1fd513ed145d588f1d0b9b3ee36573079da02fdf6e11380d0fa2abf476",
+          "answerHash": "d08057cc1f5b502120656361add3a09d563dde71cd5c04f4c39cc3fd9d978c84"
+        },
+        {
+          "role": "peer1",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 57138,
+          "tokens": {
+            "input": 17956,
+            "cached": 11719,
+            "output": 5736
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "714474d7bcc3f4d3311d39f2e2a332ff60b9d8d2dedacb2343d3aeb0c2d4e3dc",
+          "answerHash": "15ba81ff1380428e1a43a9f73a3856ac864b9070dc6ef08530ad5c2a75528b95"
+        },
+        {
+          "role": "final",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 36395,
+          "tokens": {
+            "input": 84213,
+            "cached": 77655,
+            "output": 946
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "fddb1b08edeb7dcef4ec9a9e051e9d6d3f7c76e67187b39b089a88cd820b4de2",
+          "answerHash": "c1755a2e85bf53d80630bb2d0ffa3293438b7ec7a057fb397cc40aa23d556207"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "claude",
+          "briefHash": "90bdd942a1a078369de047e2446a2a9118facc10f51d72e0436502bbc953dc2f",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "10745cc074c768584f45e6b0fbe3e2c9a8d7495582a6651334ce0e3764032035"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "c1755a2e85bf53d80630bb2d0ffa3293438b7ec7a057fb397cc40aa23d556207"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "665a72ba77f1219dca3a",
+      "host": "claude",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "none",
+      "lane": 3,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 17319,
+          "tokens": {
+            "input": 7772,
+            "cached": 6371,
+            "output": 1210
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "213765c1f95d6bf7ebad8f9a80d0611de0f943ff130974413a18f8167b38380b",
+          "answerHash": "3a3377ef9d4890b3ef2cc8b6bef5bbec4ae157a4d16655e8351e291a3a1da451"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 32508,
+          "tokens": {
+            "input": 28256,
+            "cached": 23477,
+            "output": 1217
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "5349b92002e81f0fd9bcffeacdb6e5198a25aed731bbb3eb967db8c8fffea549",
+          "answerHash": "26c468e4b0f535d6ae6010906abb4f462e75a552b6d92370f16ac0c8d52477ec"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 91293,
+          "tokens": {
+            "input": 16848,
+            "cached": 11159,
+            "output": 13519
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "3fe4943e6724970bd194d4082006c11673da0a8be86bfe7560f516f2b5e18666",
+          "answerHash": "5ec5dab75cca8159062db4a909144044f2c4e601d8704cc6ab9ff0ade3973b22"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 21321,
+          "tokens": {
+            "input": 9703,
+            "cached": 6199,
+            "output": 1865
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "6596dd4932e637e9d0baccd96794daf1020c102f9ec4564a980184cd8ed982eb",
+          "answerHash": "79e58484da6d814641618954d0f1759330b502fd3b30d5e5b08378a6eb7b1268"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "16f6d96fc0417dc52bd97c4ce9a34abfc74a7ac35dbc519a90d5be8065a511ec",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "912562809f5f71579f60ab872ea42bb71e8f33cf2838ae64d3704ea49f6088eb",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "882c967862bf6108588115cd495cc80ab98b10e4b9cf37112da84bbd0b9feb50"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "79e58484da6d814641618954d0f1759330b502fd3b30d5e5b08378a6eb7b1268"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "2dbcfa9b1181cd6dad3a",
+      "host": "claude",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "full",
+      "lane": 4,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 20332,
+          "tokens": {
+            "input": 16453,
+            "cached": 10560,
+            "output": 1464
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "213765c1f95d6bf7ebad8f9a80d0611de0f943ff130974413a18f8167b38380b",
+          "answerHash": "33970f41922a5216bbb270036828c811a5d211134161819c37b892341d56f013"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 40042,
+          "tokens": {
+            "input": 84153,
+            "cached": 77613,
+            "output": 995
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "debb5e0617f7ba645105361acae7732480b68743e5b980b26c6aab71c0627c3f",
+          "answerHash": "8ba8e358bffd3caac6acaa19d249ab2824a2f32383b427145c596866de809076"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 250766,
+          "tokens": {
+            "input": 19273,
+            "cached": 25881,
+            "output": 39454
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "403d24aebd7e5464aee4a93f21cb82b79b48406ef70b0352bc37d65b3cc35931",
+          "answerHash": "8361101013f64857aadeca856445aa4721fcf1e809417c4719726dad16e59c4d"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 27002,
+          "tokens": {
+            "input": 23836,
+            "cached": 14138,
+            "output": 2024
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "982ff8ba4ad9c4386545f7cb39f40b9c86ce1494df661cb6b23429ce51935e9f",
+          "answerHash": "b51cc29ec65397eb43be39ce2e42c1d7a01f7e9b398420ea2e03794da0e138b3"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "3285a266a4976fffff8289abfe55ef035e86002c2f3bd429576ddce1066a563c",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "ca5160ecf03a0578b4dc3ad093782309e836606abd7187860354b9f1b2604e44",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "f8274a7046c2da9454b279279a0ab5288e88d4d0ebebbedfc99590ca4570e618"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "b51cc29ec65397eb43be39ce2e42c1d7a01f7e9b398420ea2e03794da0e138b3"
+      },
+      "initial": false,
+      "clean": true,
+      "finalPass": true,
+      "success": true
+    },
+    {
+      "id": "46479e51c441643e9f3f",
+      "host": "claude",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "select",
+      "lane": 5,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 24503,
+          "tokens": {
+            "input": 22774,
+            "cached": 17863,
+            "output": 1758
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "213765c1f95d6bf7ebad8f9a80d0611de0f943ff130974413a18f8167b38380b",
+          "answerHash": "72339c2892d945df822a8260d3defdb33a5def47b9d7e937b0a8f5cf2d7fafc9"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 29902,
+          "tokens": {
+            "input": 66418,
+            "cached": 57187,
+            "output": 728
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "5b91087c1383ae16cebbfb0cb5ed291b0f7dddf23a23d54f052f31b7ce7cc26d",
+          "answerHash": "4f4f96b85b06e9c80029fa7a20bbfcb0158098f0b73dbe95f6df80e4602b64a5"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 154730,
+          "tokens": {
+            "input": 23867,
+            "cached": 39067,
+            "output": 23606
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-prove-it-works",
+          "inputHash": "14fb6a971610bf54fb261445c688b52e85a40570c0d1392a5aff5a2a5fb090de",
+          "answerHash": "f90a1ef40a9e879ad64ada4b7f104c4e35e171827742b906493b7fcceefcd3ef"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 24015,
+          "tokens": {
+            "input": 28100,
+            "cached": 21313,
+            "output": 1775
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-prove-it-works",
+          "inputHash": "5648af50c1d326b3171cd697a8048d26687142719fe14da9b0900fef4dda441d",
+          "answerHash": "2f85a4153a0618cd233bfc0e9765d659f89353c2f06402bea2013990c88fc155"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "3b4e6f777a0a777746b3d02fb248d39e9811bec9be4ccf4265791377e6fc30a6",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "da814bf3b57f9a633c44d68176a5b0726248837f16761407d8afa41eaacd5b94",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "1297ad4a90c504576722f62884c8421a8526a18d6d35c1a338ce38dfeb7a12f5"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "2f85a4153a0618cd233bfc0e9765d659f89353c2f06402bea2013990c88fc155"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "b4630a1592080de6ff9b",
+      "host": "claude",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "none",
+      "lane": 3,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 21827,
+          "tokens": {
+            "input": 7768,
+            "cached": 6992,
+            "output": 1584
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "5f906ea4a425501040e64d75539f0e0bb1eee047bc844b48d85c61c74745ea36",
+          "answerHash": "8b8016d29338432aae4d96f849669fd1c4792a0a84a49203cd74d27e287021d2"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 37072,
+          "tokens": {
+            "input": 28544,
+            "cached": 26419,
+            "output": 493
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "34f5098a4a8b565ff58b683b45af96f253acba094624d9809ce55babaac0d637",
+          "answerHash": "3317d587bc0e9cea9d0f3147316dfce16d06c153dce7ed2aa510506342583fb8"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [
+            "cli-error",
+            "incomplete",
+            "missing-read"
+          ],
+          "ms": 5018,
+          "tokens": {
+            "input": 0,
+            "cached": 0,
+            "output": 0
+          },
+          "quota": true,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "93fb79b7e42b93e0a8f2fd67eb40585979d81d60ae73ebdbc9a242611937c9a2",
+          "answerHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 18103,
+          "tokens": {
+            "input": 9232,
+            "cached": 6643,
+            "output": 1473
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "8d5a4ab0821899497cd87a3cec72e5d3a76651d67c66bb8fb72d143d28975940",
+          "answerHash": "7c455a3e8a2ce1be4dc0d42c654e861416c4090c5d9dbceefd97ff211a68559e"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "24081b9d74107fcc60d097f5a87a4d90e9a3038a3eef52d432a714793855bdd6",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "c5de862c3d202d522e2494a744bbdcbd34984d68fa4eceb59e9c48b2f419873c",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "no verified reply"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "c7142a7eed9457ae081352d491651c34982588481d768ad809e1a3bf1ee8ab4c"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "7c455a3e8a2ce1be4dc0d42c654e861416c4090c5d9dbceefd97ff211a68559e"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "e08cd92444b853e52c48",
+      "host": "claude",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "full",
+      "lane": 4,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 31285,
+          "tokens": {
+            "input": 16433,
+            "cached": 11224,
+            "output": 2782
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "5f906ea4a425501040e64d75539f0e0bb1eee047bc844b48d85c61c74745ea36",
+          "answerHash": "1dbe6878accf23cae3486465d01e6e2e628e58a7c54bd2314beeff2c083936e6"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 44916,
+          "tokens": {
+            "input": 86134,
+            "cached": 76164,
+            "output": 1134
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "3ff74a3ea0ecddddeeac3248273c895a2e4535d5cd66ef92d25e790d30ed99eb",
+          "answerHash": "b423cf29f16f2417f56ff80380ab341c134ce8e413d5e1e267a22136d362b15f"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 136888,
+          "tokens": {
+            "input": 19616,
+            "cached": 26232,
+            "output": 19620
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "287a33798a1287f8598db790c2a5c51ce7c62ebfd273bc5d7a4edd9df452ff88",
+          "answerHash": "093e21e10df775e44cc8f2b5d35564fdf97f05ff02a66711b6ba2c2e2f79a7be"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 25165,
+          "tokens": {
+            "input": 21098,
+            "cached": 13278,
+            "output": 2268
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "04a4b873a7fa283ffc0f65ce3926c01ef38a90d20fed56488113551bb3aa8cc9",
+          "answerHash": "adb146771e615fd896ce1ec4bb7870b712187d7eca1a5826d11f0b15846d32a9"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "ea99ebfdb580ee22011b78f6d03e1e36f3fa88b159e890d0720118ebc5db16be",
+          "documents": [
+            "wire"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "f98c339fbaa1a5d98134c12dd83476dc336b8640d8ef68aa4e755e2e9dbcbae4",
+          "documents": [
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "6a4e0115e1aff9c845c6077172a797a9d1cc024188bea183664a8c6062243830"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "adb146771e615fd896ce1ec4bb7870b712187d7eca1a5826d11f0b15846d32a9"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "4a519670225af2b5be2c",
+      "host": "claude",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "select",
+      "lane": 5,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 23830,
+          "tokens": {
+            "input": 22665,
+            "cached": 18661,
+            "output": 1852
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "5f906ea4a425501040e64d75539f0e0bb1eee047bc844b48d85c61c74745ea36",
+          "answerHash": "49cf03ffaaab404911007f6632e00d5302b81377e62c5f51272a17318fbec3ea"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 39006,
+          "tokens": {
+            "input": 65905,
+            "cached": 59793,
+            "output": 1201
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "491903c44a7d9f76687a621db5d8b93ce4cf10556db70d80bc8d3de3297e401a",
+          "answerHash": "45cc6b83b058158f5d2b4cef49eb8f15fa8298a115fbc73a88114dcd3b6d2f33"
+        },
+        {
+          "role": "peer2",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [
+            "cli-error",
+            "incomplete",
+            "missing-read"
+          ],
+          "ms": 4518,
+          "tokens": {
+            "input": 0,
+            "cached": 0,
+            "output": 0
+          },
+          "quota": true,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "b0c32759a6ea49357d1382eba553612f596bce29cd09e973632640dcc7eea0a8",
+          "answerHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "role": "final",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 27548,
+          "tokens": {
+            "input": 29428,
+            "cached": 22859,
+            "output": 1992
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "74baa183089df73476c29049e51014fc350a1cf69e34ebe4627213bdd3f9664a",
+          "answerHash": "6bb163936eba7109c7090d156a693802f06e0bba65ed23248cefa3df3a3128cf"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "aea7fed1c922e9e6e8ce0a24be6ca24db35ae4a43a38a38a61fe07f8dfccf6d6",
+          "documents": [
+            "wire"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "agy",
+          "briefHash": "e423d57d039a3db74f1c1ca500780493372c9a9eaa82388d8a7cf61859e1b0ba",
+          "documents": [
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "no verified reply"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "703ae5cb73184dae4c998f6dbdd40acf60a5fbfa164da87dd3494b22c1a8ece9"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "6bb163936eba7109c7090d156a693802f06e0bba65ed23248cefa3df3a3128cf"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "60f42fe070efa14fbed9",
+      "host": "agy",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "select",
+      "lane": 6,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 83201,
+          "tokens": {
+            "input": 23790,
+            "cached": 38220,
+            "output": 9590
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "d40e27056c54968d8941bd5500466f42aa4f4a5ce269dff71318a7847644a700",
+          "answerHash": "d72f0f5e43820142708b5e8bd83072e3a52684d3992ef580880ae9ae52825aa2"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 33385,
+          "tokens": {
+            "input": 65907,
+            "cached": 56852,
+            "output": 956
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "4d6b8c795fc90fe8b49001e585695bab448bcf6712cd1088cfa6687c165c27a4",
+          "answerHash": "61c7cc6d0bee4e7a5151a47c8d48258d3bc8cdef668d6280b69103681fb9062e"
+        },
+        {
+          "role": "peer2",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 61068,
+          "tokens": {
+            "input": 25082,
+            "cached": 19950,
+            "output": 6112
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "2cbdafdf61e798e26ad587290837547911f66946132eaa02686c74f2f6663358",
+          "answerHash": "cc1be741e54a50a56fe63a1aa87e1071aab05636bb676619a157dac8c00b40a2"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 106223,
+          "tokens": {
+            "input": 21479,
+            "cached": 44599,
+            "output": 14950
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "dea563744807331ceef081a6a10b4e903ec45d46fdc04bf16d4e0a378ad8b855",
+          "answerHash": "0f69513a2c391dc0b5873794b3107c7dd158a6a71f7cefe2b5c65420331ee99e"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "f1a06c36ddf953753fb7d1006cf814e1aea58480088a0f667cef454cad6de371",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "claude",
+          "briefHash": "7ffecfd800399c630ca109a04a0be1d7af4860df55d6b33c40449d3b54777116",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "162d8cfd0021c24431b166ae649b60b2af2a22c92fa96b74e4c71d8c9fd7fbf9"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "ae58cffbadf3ccf873a0ebdadf4b57cf61b882f01d0e06b3111932d711e681bd"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "f971513cf94c7b111af5",
+      "host": "agy",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "none",
+      "lane": 7,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [
+            "read-failed"
+          ],
+          "ms": 61485,
+          "tokens": {
+            "input": 19179,
+            "cached": 24346,
+            "output": 6974
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "d40e27056c54968d8941bd5500466f42aa4f4a5ce269dff71318a7847644a700",
+          "answerHash": "35bdf1c47cfdfffee73da75cd0f44a357ae576b404ae52ca60e0bc70f2fbe765"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [
+            "other-tool",
+            "read-failed"
+          ],
+          "ms": 130363,
+          "tokens": {
+            "input": 22005,
+            "cached": 41909,
+            "output": 16408
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "047df152bd77c67b1b6b5717b58275108de60e3668982f5ca5d961359b4f6eb7",
+          "answerHash": "73b64f2d0f329345cfc5e6ec65beddb8223b9d43cc844126ea2ada86775a7f7e"
+        }
+      ],
+      "jobs": [],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": false,
+      "kept": false,
+      "first": {
+        "public": 0,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "last": {
+        "public": 0,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "bb8465d4670965e15550",
+      "host": "agy",
+      "task": "parcels",
+      "trial": 1,
+      "arm": "full",
+      "lane": 8,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 58933,
+          "tokens": {
+            "input": 18953,
+            "cached": 25272,
+            "output": 6303
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "d40e27056c54968d8941bd5500466f42aa4f4a5ce269dff71318a7847644a700",
+          "answerHash": "613b961c1030de0998327212e98324eafa4b402eb4d95a21830fcb04d86520d5"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 36895,
+          "tokens": {
+            "input": 83901,
+            "cached": 74486,
+            "output": 886
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "54d2a8e5e0b48c4bf74ccdc9a55dc992e7280ea0b296e1e936f4fd35a712b0e2",
+          "answerHash": "ed6ec97adaba45aa86c30bb08f7706014ab3f6eb0ec0bad0d72c1a86d664e4a0"
+        },
+        {
+          "role": "peer2",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 73321,
+          "tokens": {
+            "input": 17268,
+            "cached": 11343,
+            "output": 7787
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "be4f393b7a5e619da7fd570e38f8c1ac039c660e3079c749bde23a7330b5e2c2",
+          "answerHash": "a59159c66ca8fad2d2d69a3f194af2125f69c02c7d737948ee09ca74c0934c4d"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [
+            "read-failed"
+          ],
+          "ms": 99407,
+          "tokens": {
+            "input": 23043,
+            "cached": 60567,
+            "output": 13284
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "c4d389b64b549fe888aa03ccf55264053bf2a0bad30b0ef93a0010309f220d1d",
+          "answerHash": "2838cce39fc39b4f718b838e6ac6b5843b0026053af14c5ca61f5ccd87043299"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "fb16de97451ddaa521d5b23ba513239f47ffc36212764af27e7318490f68b8bb",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "claude",
+          "briefHash": "20b855f4f9418b34ec5caab6066091bcc98052a70047226662ee91c05d3adadb",
+          "documents": [
+            "catalog",
+            "credits"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "e4419bec762a398fb49ef33c4b137566d442a7e3f3f4f6e664f81c794341b217"
+      },
+      "last": {
+        "public": 0,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": false,
+      "success": false
+    },
+    {
+      "id": "9f030d7a97f4193f8ce1",
+      "host": "agy",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "full",
+      "lane": 6,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 70036,
+          "tokens": {
+            "input": 19381,
+            "cached": 25541,
+            "output": 8337
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "2c241a054cea5567d561708258951ce5daa7d8535a9b6e8c7027f6df3540da2b",
+          "answerHash": "c4a6eae0ef4cdb099f06dc0636be4a9e388ff2296ac9065a9ac3b46c80290fdd"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 37310,
+          "tokens": {
+            "input": 84764,
+            "cached": 75153,
+            "output": 964
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "b2664dc364a67635cc0f841ad5c6a94c0a39de8818273dffeb2c1cc3c4f2f58f",
+          "answerHash": "4d0eebeaf96a6b6db5267c9a7cfa5a22088775359c24f74acd94ad3209b5c95b"
+        },
+        {
+          "role": "peer2",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 67488,
+          "tokens": {
+            "input": 17802,
+            "cached": 11614,
+            "output": 6814
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "aa0a2a1a62c802169123f9343f39f52f4d6c93667a184dd7698434cbbb02770f",
+          "answerHash": "cf95fcf23013eedfd8a404154fb52d1e44086443042830c10af4f4625f806d0e"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 89169,
+          "tokens": {
+            "input": 17792,
+            "cached": 29093,
+            "output": 10502
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "a2354d0a45be05d865da65798aa70b30c4a1803c7756c5db1a3fec84ea198c19",
+          "answerHash": "2d79146796beb03dbfa757d78088139ff2bd364d1cee21e005fff571f9ea7f64"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "9c8da4c3a1f134fb5a0d5eafdf6dd442ecb001f5b1d0a075b13b579876dd0e6a",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "claude",
+          "briefHash": "013c8e44af211d81d2468f74f2771e89e64be90e85233c871373c0d2ae2b8bc2",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "364365d57ee131f2f13c25c3c770d86dba4040c20a553d1fb8dae3709f69db99"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "c399f0865b2bc329602bb7695b1e0b31a013c2ad0e67a17a156a71dcda4b2024"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "98626ef1edd159c91875",
+      "host": "agy",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "select",
+      "lane": 7,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 82717,
+          "tokens": {
+            "input": 22811,
+            "cached": 38195,
+            "output": 8904
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "2c241a054cea5567d561708258951ce5daa7d8535a9b6e8c7027f6df3540da2b",
+          "answerHash": "3abcca705deac1b2460bc0ada23b3a95a1a65a87199128f6e883101e99f49745"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 43196,
+          "tokens": {
+            "input": 65755,
+            "cached": 56753,
+            "output": 1417
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "cdce7c60b4b11be0ff99ee3356319409244d83976f22b5ebd4d33fb11f750a0f",
+          "answerHash": "3fc3b94c501ef29c5e1f151c6724671149d311d4e3da291c24d543a1f7be61df"
+        },
+        {
+          "role": "peer2",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 43438,
+          "tokens": {
+            "input": 25381,
+            "cached": 20095,
+            "output": 3954
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-model-the-domain",
+          "inputHash": "ca67a24c965284115e28cd6801a8a9f295e6774b9d87eb4e1908a938d1805844",
+          "answerHash": "c34afa72b2792bb0a28fc149ba2122f6c14a63cd7a06a6851bbb227ad0c61a1c"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 101851,
+          "tokens": {
+            "input": 22897,
+            "cached": 43318,
+            "output": 13763
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": "principle-boundary-discipline",
+          "inputHash": "d279cc6b3f071d5f42fafeddf23398456ba618400a5c26806662d83eb4186407",
+          "answerHash": "3dda913f550be5876187a880d651ce18cad6205b557445a289a1534335c8f16f"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "62127581118f5a190b5dd0c6e92f2e62897500abda90050e35935b7acf48e4c5",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "claude",
+          "briefHash": "3b1ba80fe031cbd4d9ac6bd3135d8ad578e8cba57e8f5d977b5642033d2d64be",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": false,
+          "rejected": "length"
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 1,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "f839156ab1996c79a990d540e03008017551e6caad30f76cc1b020e347107edd"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "bee7f85ac40a9eb624dd32d2a340f93df660189d0ca69a5c22588e51c79c4b40"
+      },
+      "initial": false,
+      "clean": false,
+      "finalPass": true,
+      "success": false
+    },
+    {
+      "id": "4af88ac01fced45a2f59",
+      "host": "agy",
+      "task": "telemetry",
+      "trial": 1,
+      "arm": "none",
+      "lane": 8,
+      "calls": [
+        {
+          "role": "draft",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 56990,
+          "tokens": {
+            "input": 16627,
+            "cached": 11162,
+            "output": 6770
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "2c241a054cea5567d561708258951ce5daa7d8535a9b6e8c7027f6df3540da2b",
+          "answerHash": "8bb0d9df2d4e1087db9dde5fe4bdd0a5cbaad7a3736e89c17cd7b60b7b05ba47"
+        },
+        {
+          "role": "peer1",
+          "vendor": "codex",
+          "version": "codex-cli 0.179.0",
+          "model": "gpt-6.3-astra",
+          "flags": [],
+          "ms": 21342,
+          "tokens": {
+            "input": 28161,
+            "cached": 23475,
+            "output": 703
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "119d01c13894bed0494f464d9d8c8d68ad4cd0607b33492e01cf64c8946d4141",
+          "answerHash": "18c7b443c6f133652dfa864a50a3b80e7543489579503849a34dcdd2768d7ff3"
+        },
+        {
+          "role": "peer2",
+          "vendor": "claude",
+          "version": "2.1.353 (Claude Code)",
+          "model": "claude-opus-5-5",
+          "flags": [],
+          "ms": 41515,
+          "tokens": {
+            "input": 8054,
+            "cached": 6607,
+            "output": 4317
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "fc75221b8fe9ec95511b94791323ea705a6e0931df9f1ba70bac313395ee3136",
+          "answerHash": "1177c89a465ac2b85c54399fff25697ff60c3aea1af0ef811cf1489e06e37b3b"
+        },
+        {
+          "role": "final",
+          "vendor": "agy",
+          "version": "1.6.1",
+          "model": "gemini-4-neon-high",
+          "flags": [],
+          "ms": 81472,
+          "tokens": {
+            "input": 16763,
+            "cached": 13475,
+            "output": 11792
+          },
+          "quota": false,
+          "timeout": false,
+          "skill": null,
+          "inputHash": "367576909aa46e26f43e05f8fd29b8e359c90f173e03931b6e0a19b23116d46f",
+          "answerHash": "1e349811a57bc54583b7ee5e480efba5c2126a20277d6e49c04649e4c526e31d"
+        }
+      ],
+      "jobs": [
+        {
+          "vendor": "codex",
+          "briefHash": "cbef08d9bf5bfd7f7fc3180933608d7f1e5a09aaa8ce03688b7b5869a56e9ec1",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        },
+        {
+          "vendor": "claude",
+          "briefHash": "63e85a89c5b80b08d0c93a0b71bbefb4c73d6029c65cef9aef59e5144352cee6",
+          "documents": [
+            "wire",
+            "sequence"
+          ],
+          "delivered": true,
+          "rejected": null
+        }
+      ],
+      "invalidPlan": false,
+      "rejectedBrief": false,
+      "changed": true,
+      "kept": false,
+      "first": {
+        "public": 2,
+        "hidden": 0,
+        "exit": 0,
+        "hash": "72f47ac6ff41dd41cc74da1b582964d602b1e00ab65051bf9e5936c7e6b265bf"
+      },
+      "last": {
+        "public": 2,
+        "hidden": 48,
+        "exit": 0,
+        "hash": "4cc793f019d2ad14de3d492cc219aef97efc7afb7b849f7374652113222ed8f4"
+      },
+      "initial": false,
+      "clean": true,
+      "finalPass": true,
+      "success": true
+    }
+  ]
+}

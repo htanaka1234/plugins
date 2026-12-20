@@ -1,0 +1,90 @@
+{
+  "host": "agy",
+  "model": "gemini-4-neon-high",
+  "base": {
+    "docs/harness/antigravity.md": "8bde63b53b494b8cb4d5010b6cff0ba98da49c0b9a364b7d23bbeeece01a6628",
+    "skills/poteto-mode/playbooks/investigation.md": "1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69",
+    "skills/unslop/SKILL.md": "70fcb714b769f502ddf327bd629d14e81f4fa58731caea9f80abdd58c908e70b"
+  },
+  "drop": [
+    1,
+    2,
+    3,
+    5,
+    6,
+    8,
+    9,
+    10,
+    11
+  ],
+  "claims": {
+    "1": "redundant: restates the preceding sentence and the numbered pattern list that follows.",
+    "2": "redundant: parenthetical examples of trailing participial phrases that add no fact are unnecessary once the rule states the pattern.",
+    "3": "redundant: single obvious example of vague attribution adds nothing beyond naming the source or deleting it.",
+    "4": "enforceable: specifies the allowed replacement punctuation (period or comma), preventing semicolons or other substitutes for dashes and parentheses.",
+    "5": "redundant: standard chatbot sign-off examples are unnecessary for enforcing the ban on chatbot phrases.",
+    "6": "redundant: textbook filler examples are already covered by cutting filler.",
+    "7": "judgment: adds a reader-comprehension threshold for splitting dense single-idea sentences beyond one idea per sentence.",
+    "8": "redundant: standard examples of inflated verbs for use are already covered by using the plain word and avoiding figurative verbs.",
+    "9": "redundant: tagline restates ownership already specified by the playbook steps and the Antigravity parent-session rules.",
+    "10": "redundant: restates steps 3 and 4, which already define the investigation output as the reply, while preserving the remaining judgment guidance.",
+    "11": "redundant: verbose wording repeats the Read, Write, and StrReplace column; the shorter replacement preserves the operational mapping to native file tools."
+  },
+  "edits": [
+    {
+      "id": 1,
+      "path": "skills/unslop/SKILL.md",
+      "text": " Scan for the patterns below, then rewrite.",
+      "replacement": ""
+    },
+    {
+      "id": 2,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"highlighting...\", \"ensuring...\")",
+      "replacement": ""
+    },
+    {
+      "id": 3,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"experts believe\")",
+      "replacement": ""
+    },
+    {
+      "id": 5,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"I hope this helps!\", \"Let me know if...\")",
+      "replacement": ""
+    },
+    {
+      "id": 6,
+      "path": "skills/unslop/SKILL.md",
+      "text": " \"In order to\" becomes \"to\". Delete \"it is important to note that\".",
+      "replacement": ""
+    },
+    {
+      "id": 8,
+      "path": "skills/unslop/SKILL.md",
+      "text": ": \"use\", not \"utilize\" or \"leverage\"",
+      "replacement": ""
+    },
+    {
+      "id": 9,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": " Plan, route, write.",
+      "replacement": ""
+    },
+    {
+      "id": 10,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": "**Reply:** the investigation output. ",
+      "replacement": ""
+    },
+    {
+      "id": 11,
+      "path": "docs/harness/antigravity.md",
+      "text": "Use the file reader, writer and edit tools available in this session.",
+      "replacement": "Use native file tools."
+    }
+  ],
+  "decision": "keep-full"
+}

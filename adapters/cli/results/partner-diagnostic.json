@@ -1,0 +1,40 @@
+{
+  "planHash": "d558775fb8f07feb0c97c5f70ef0a050effff41f98c546fd4e10f180adc056f6",
+  "counts": {
+    "none": {
+      "assigned": 6,
+      "accepted": 4,
+      "extra": 0,
+      "includingDiscarded": 4
+    },
+    "full": {
+      "assigned": 6,
+      "accepted": 2,
+      "extra": 0,
+      "includingDiscarded": 2
+    },
+    "select": {
+      "assigned": 6,
+      "accepted": 3,
+      "extra": 0,
+      "includingDiscarded": 3
+    }
+  },
+  "attempts": [
+    {
+      "id": "f971513cf94c7b111af5",
+      "host": "agy",
+      "arm": "none",
+      "trial": 1,
+      "task": "parcels",
+      "flags": [
+        "other-tool",
+        "read-failed"
+      ],
+      "sourceHash": "cc3d57ab1569dd58a77ea3d949fca205a72de8e7f12ed8dad21783794ad7ddf0",
+      "passed": 2,
+      "checks": 50,
+      "success": false
+    }
+  ]
+}

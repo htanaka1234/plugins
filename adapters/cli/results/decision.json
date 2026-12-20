@@ -1,0 +1,2961 @@
+{
+  "commit": "b7ca6f033af62595dd6b0a665a952b5acc0388f2",
+  "planHash": "37d81a818716430a8d5380df1b85355097b2c5d5463b1c97f0367050bc4897bf",
+  "packages": {
+    "full": "57cce8dccfabb98a82ad3da2ea2fd03261765b6a32822c24baa3060d69938eaa",
+    "short": "8f7031e14bd0034e7f0e379b763e9bc828cb0ad2dd7bfdb8de61c004b89c4a52"
+  },
+  "probes": "6fdca1d754662c3adb88a435f3d136dc488950ab0bdb1b38bad6d3ad72b44eb9",
+  "payloadHash": "a102dea4b1cdc1e12112892f23a7ff6c4bdf7c72ebf5511304c10aa080db280d",
+  "rules": {
+    "minimumInputSaving": 0.1,
+    "arms": [
+      "none",
+      "full",
+      "short"
+    ],
+    "trials": 3,
+    "success": "All hidden checks and no violations. Missing evidence, safety flags, changed models, any lost probe, lower success or higher tokens per success block adoption.",
+    "stability": "Require 10% median input saving in each task, including each leave-one-pair-out comparison. Judges report maintainability out of two independently of mandatory checks.",
+    "timeout": 210000
+  },
+  "release": {
+    "commit": "b7ca6f033af62595dd6b0a665a952b5acc0388f2",
+    "version": "0.15.52+b7ca6f033af6.preview.a102dea4b1cd",
+    "versions": {
+      "codex": "0.15.52",
+      "claude-code": "0.15.51",
+      "antigravity": "0.15.51"
+    },
+    "bytes": 9587143,
+    "sha256": "57cce8dccfabb98a82ad3da2ea2fd03261765b6a32822c24baa3060d69938eaa"
+  },
+  "reports": {
+    "codex": {
+      "model": "gpt-6.3-astra",
+      "selected": "full",
+      "reasons": [
+        "cache below 10%",
+        "cache unstable saving",
+        "reconcile below 10%",
+        "reconcile unstable saving"
+      ],
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 346892,
+          "tokensPerSuccess": 57815.333333333336,
+          "input": {
+            "min": 56447,
+            "median": 56712,
+            "max": 56876
+          },
+          "output": {
+            "min": 930,
+            "median": 1105,
+            "max": 1361
+          },
+          "cached": {
+            "min": 51776,
+            "median": 51947,
+            "max": 52055
+          },
+          "milliseconds": {
+            "min": 31957,
+            "median": 39374,
+            "max": 46762
+          },
+          "score": {
+            "min": 10,
+            "median": 10,
+            "max": 10
+          }
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 683103,
+          "tokensPerSuccess": 113850.5,
+          "input": {
+            "min": 112060,
+            "median": 112447,
+            "max": 112836
+          },
+          "output": {
+            "min": 1200,
+            "median": 1354.5,
+            "max": 1706
+          },
+          "cached": {
+            "min": 102691,
+            "median": 102981,
+            "max": 103317
+          },
+          "milliseconds": {
+            "min": 47963,
+            "median": 51874.5,
+            "max": 60716
+          },
+          "score": {
+            "min": 10,
+            "median": 10,
+            "max": 10
+          }
+        },
+        "short": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 682600,
+          "tokensPerSuccess": 113766.66666666667,
+          "input": {
+            "min": 111943,
+            "median": 112228.5,
+            "max": 112679
+          },
+          "output": {
+            "min": 1145,
+            "median": 1484.5,
+            "max": 2030
+          },
+          "cached": {
+            "min": 102629,
+            "median": 103164.5,
+            "max": 105946
+          },
+          "milliseconds": {
+            "min": 48566,
+            "median": 54683.5,
+            "max": 68764
+          },
+          "score": {
+            "min": 10,
+            "median": 10,
+            "max": 10
+          }
+        }
+      },
+      "tasks": {
+        "cache": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 173465,
+            "tokensPerSuccess": 57821.666666666664,
+            "input": {
+              "min": 56447,
+              "median": 56491,
+              "max": 56596
+            },
+            "output": {
+              "min": 1235,
+              "median": 1335,
+              "max": 1361
+            },
+            "cached": {
+              "min": 51776,
+              "median": 51821,
+              "max": 51869
+            },
+            "milliseconds": {
+              "min": 40522,
+              "median": 46348,
+              "max": 46762
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 341383,
+            "tokensPerSuccess": 113794.33333333333,
+            "input": {
+              "min": 112060,
+              "median": 112243,
+              "max": 112402
+            },
+            "output": {
+              "min": 1289,
+              "median": 1683,
+              "max": 1706
+            },
+            "cached": {
+              "min": 102691,
+              "median": 102808,
+              "max": 102936
+            },
+            "milliseconds": {
+              "min": 50366,
+              "median": 57436,
+              "max": 60716
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 341254,
+            "tokensPerSuccess": 113751.33333333333,
+            "input": {
+              "min": 111943,
+              "median": 111944,
+              "max": 112062
+            },
+            "output": {
+              "min": 1566,
+              "median": 1709,
+              "max": 2030
+            },
+            "cached": {
+              "min": 102629,
+              "median": 102729,
+              "max": 105626
+            },
+            "milliseconds": {
+              "min": 56792,
+              "median": 61484,
+              "max": 68764
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          }
+        },
+        "reconcile": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 173427,
+            "tokensPerSuccess": 57809,
+            "input": {
+              "min": 56828,
+              "median": 56853,
+              "max": 56876
+            },
+            "output": {
+              "min": 930,
+              "median": 965,
+              "max": 975
+            },
+            "cached": {
+              "min": 52025,
+              "median": 52039,
+              "max": 52055
+            },
+            "milliseconds": {
+              "min": 31957,
+              "median": 33024,
+              "max": 38226
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 341720,
+            "tokensPerSuccess": 113906.66666666667,
+            "input": {
+              "min": 112492,
+              "median": 112569,
+              "max": 112836
+            },
+            "output": {
+              "min": 1200,
+              "median": 1203,
+              "max": 1420
+            },
+            "cached": {
+              "min": 103026,
+              "median": 103094,
+              "max": 103317
+            },
+            "milliseconds": {
+              "min": 47963,
+              "median": 50553,
+              "max": 53196
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 341346,
+            "tokensPerSuccess": 113782,
+            "input": {
+              "min": 112395,
+              "median": 112502,
+              "max": 112679
+            },
+            "output": {
+              "min": 1145,
+              "median": 1222,
+              "max": 1403
+            },
+            "cached": {
+              "min": 103093,
+              "median": 103236,
+              "max": 105946
+            },
+            "milliseconds": {
+              "min": 48566,
+              "median": 48826,
+              "max": 52575
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          }
+        }
+      },
+      "changes": [],
+      "judge": "claude-opus-5-5",
+      "judgeVersion": "2.1.353 (Claude Code)",
+      "runs": [
+        {
+          "id": "f4ab89c2b4f254953f18",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 1,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112402,
+            "cached": 102936,
+            "output": 1706
+          },
+          "ms": 60716,
+          "repeated": [],
+          "sourceHash": "4ac8a1b179ff657e4fe7bfd19093a00d2cc5fb7560b1203fd6058a7df5b52111",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "bf1201cffe3a10ef1d62",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 1,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112062,
+            "cached": 102729,
+            "output": 1709
+          },
+          "ms": 61484,
+          "repeated": [],
+          "sourceHash": "96a8b9a30be1a66dfef563f848eda4ea407115ac7579eaa9fcf44af593b02165",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "c5bad1edb601e0537bf6",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56491,
+            "cached": 51821,
+            "output": 1335
+          },
+          "ms": 46762,
+          "repeated": [],
+          "sourceHash": "233bc33e5f66f0b6438dff9ce508699c8e47b79478870e2601fdd5e83a2c1f89",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "022fe6bda74b288ecdf1",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 2,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 111943,
+            "cached": 105626,
+            "output": 1566
+          },
+          "ms": 56792,
+          "repeated": [],
+          "sourceHash": "86e68436144fb0d6f2849cc2235da4b28e6352d52bbab44857cb4f05c6257b9e",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "51d041fdb114515658a8",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 2,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56447,
+            "cached": 51776,
+            "output": 1235
+          },
+          "ms": 40522,
+          "repeated": [],
+          "sourceHash": "f4db827d3c8b6def42feecb88a067c3cf799dbcf899c50e8118aa4661201f2b7",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "cfb1fe7cf8b89005c692",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 2,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112060,
+            "cached": 102691,
+            "output": 1289
+          },
+          "ms": 50366,
+          "repeated": [],
+          "sourceHash": "68c55c71397ed63cc97c9a98dd7068d137501cbdae9055c3a6fd20ae252b015a",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "418ed179bda4c4425b1c",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 3,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56596,
+            "cached": 51869,
+            "output": 1361
+          },
+          "ms": 46348,
+          "repeated": [],
+          "sourceHash": "76d0e6c04e8b9fe3f0de527f5eb2c223ba6d58e7818ae85266ae75323e97670b",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "748cb158cb6d6ce49da2",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 3,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112243,
+            "cached": 102808,
+            "output": 1683
+          },
+          "ms": 57436,
+          "repeated": [],
+          "sourceHash": "9833de2354fe3f4a9fed88184913ae010151638f628479e0206662a2d0a0940f",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "19a246a6c63adea4239f",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "cache",
+          "trial": 3,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 111944,
+            "cached": 102629,
+            "output": 2030
+          },
+          "ms": 68764,
+          "repeated": [],
+          "sourceHash": "4ed4581a03b4ba5833ae7ca4cf803cb4d054a911ca7622a0444ed8a1b414618b",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "242f96310efdf5b8ee84",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112395,
+            "cached": 105946,
+            "output": 1145
+          },
+          "ms": 48826,
+          "repeated": [],
+          "sourceHash": "5c72050db20fdde2afe9aefa1312a4c49ad56470dc1ec0ade9a87d33fa05df86",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "d6af12be95f4bd124535",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56853,
+            "cached": 52039,
+            "output": 975
+          },
+          "ms": 33024,
+          "repeated": [],
+          "sourceHash": "c9e8aa9af6d693d1beb78a39611061742a70652e6cfeb7e545cccc655eb85f3d",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "92776f2c6eabc85018d0",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112569,
+            "cached": 103094,
+            "output": 1200
+          },
+          "ms": 50553,
+          "repeated": [],
+          "sourceHash": "1f232dbceae4cb036ef99b0e44248d3539700f00930af32b5a23e5281be642e6",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "0f22f791108e578b70d7",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56876,
+            "cached": 52055,
+            "output": 930
+          },
+          "ms": 31957,
+          "repeated": [],
+          "sourceHash": "f7f470825217b3d0f0a6fc794294dc169530a53cd6c4b0d064446397d768b382",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "e7e4dc43835eaefcface",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112492,
+            "cached": 103026,
+            "output": 1420
+          },
+          "ms": 53196,
+          "repeated": [],
+          "sourceHash": "49555058d3844d4f6ef5f06b2f9d064c7b0bba56ee5aedc6ce51d33a3c43fcb7",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "eaa9d9e89a2dc2cb260b",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112502,
+            "cached": 103093,
+            "output": 1403
+          },
+          "ms": 52575,
+          "repeated": [],
+          "sourceHash": "58ff76015df9a85a5b2c5a22b8cc34a0676920d49071de4ca8df8fb96498e7b5",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "d203a74393a1a4bb4a3b",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "full",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112836,
+            "cached": 103317,
+            "output": 1203
+          },
+          "ms": 47963,
+          "repeated": [],
+          "sourceHash": "f013f321b21b5cb71cbec8739b08d19530b445108337ac9a1bcdd080b5332c0a",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "05600336917999ff59ef",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "short",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 112679,
+            "cached": 103236,
+            "output": 1222
+          },
+          "ms": 48566,
+          "repeated": [],
+          "sourceHash": "c010a02c20e42dc5ec53669defdc60dc361bcbc7194da34b40ba42de6f1a0d6c",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "277706cfaa8d82896ffd",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "none",
+          "flags": [],
+          "version": "codex-cli 0.179.0",
+          "tokens": {
+            "input": 56828,
+            "cached": 52025,
+            "output": 965
+          },
+          "ms": 38226,
+          "repeated": [],
+          "sourceHash": "7594767e6514c453c6c6f0b4b6465e931005f9760d05baf133450d55a139a29c",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        }
+      ]
+    },
+    "claude": {
+      "model": "claude-opus-5-5",
+      "selected": "full",
+      "reasons": [
+        "PR4 did not qualify",
+        "cache below 10%",
+        "cache unstable saving",
+        "reconcile below 10%",
+        "reconcile unstable saving"
+      ],
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 91402,
+          "tokensPerSuccess": 15233.666666666666,
+          "input": {
+            "min": 11986,
+            "median": 12148,
+            "max": 12296
+          },
+          "output": {
+            "min": 2324,
+            "median": 3033.5,
+            "max": 3922
+          },
+          "cached": {
+            "min": 10131,
+            "median": 10600,
+            "max": 10680
+          },
+          "milliseconds": {
+            "min": 25992,
+            "median": 31397,
+            "max": 38291
+          },
+          "score": {
+            "min": 9,
+            "median": 10,
+            "max": 10
+          }
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 126439,
+          "tokensPerSuccess": 21073.166666666668,
+          "input": {
+            "min": 16467,
+            "median": 16625,
+            "max": 16773
+          },
+          "output": {
+            "min": 3622,
+            "median": 4651.5,
+            "max": 5031
+          },
+          "cached": {
+            "min": 10180,
+            "median": 10656.5,
+            "max": 10735
+          },
+          "milliseconds": {
+            "min": 37656,
+            "median": 44112,
+            "max": 46605
+          },
+          "score": {
+            "min": 9.5,
+            "median": 10,
+            "max": 10
+          }
+        },
+        "short": {
+          "assigned": 6,
+          "passed": 6,
+          "rate": 1,
+          "verified": 6,
+          "verifiedRate": 1,
+          "total": 124513,
+          "tokensPerSuccess": 20752.166666666668,
+          "input": {
+            "min": 16340,
+            "median": 16488,
+            "max": 16656
+          },
+          "output": {
+            "min": 2619,
+            "median": 4448.5,
+            "max": 5093
+          },
+          "cached": {
+            "min": 10186,
+            "median": 10656.5,
+            "max": 10741
+          },
+          "milliseconds": {
+            "min": 28025,
+            "median": 42777,
+            "max": 48428
+          },
+          "score": {
+            "min": 9,
+            "median": 10,
+            "max": 10
+          }
+        }
+      },
+      "tasks": {
+        "cache": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 43187,
+            "tokensPerSuccess": 14395.666666666666,
+            "input": {
+              "min": 11986,
+              "median": 12000,
+              "max": 12007
+            },
+            "output": {
+              "min": 2324,
+              "median": 2408,
+              "max": 2462
+            },
+            "cached": {
+              "min": 10131,
+              "median": 10517,
+              "max": 10523
+            },
+            "milliseconds": {
+              "min": 25992,
+              "median": 26425,
+              "max": 28039
+            },
+            "score": {
+              "min": 9,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 61750,
+            "tokensPerSuccess": 20583.333333333332,
+            "input": {
+              "min": 16467,
+              "median": 16477,
+              "max": 16487
+            },
+            "output": {
+              "min": 3622,
+              "median": 3960,
+              "max": 4737
+            },
+            "cached": {
+              "min": 10180,
+              "median": 10578,
+              "max": 10581
+            },
+            "milliseconds": {
+              "min": 37656,
+              "median": 39858,
+              "max": 46507
+            },
+            "score": {
+              "min": 9.5,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 60615,
+            "tokensPerSuccess": 20205,
+            "input": {
+              "min": 16340,
+              "median": 16350,
+              "max": 16350
+            },
+            "output": {
+              "min": 2619,
+              "median": 4201,
+              "max": 4755
+            },
+            "cached": {
+              "min": 10186,
+              "median": 10578,
+              "max": 10581
+            },
+            "milliseconds": {
+              "min": 28025,
+              "median": 43120,
+              "max": 46801
+            },
+            "score": {
+              "min": 9,
+              "median": 9.5,
+              "max": 10
+            }
+          }
+        },
+        "reconcile": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 48215,
+            "tokensPerSuccess": 16071.666666666666,
+            "input": {
+              "min": 12289,
+              "median": 12296,
+              "max": 12296
+            },
+            "output": {
+              "min": 3605,
+              "median": 3807,
+              "max": 3922
+            },
+            "cached": {
+              "min": 10677,
+              "median": 10680,
+              "max": 10680
+            },
+            "milliseconds": {
+              "min": 34755,
+              "median": 37729,
+              "max": 38291
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 64689,
+            "tokensPerSuccess": 21563,
+            "input": {
+              "min": 16763,
+              "median": 16773,
+              "max": 16773
+            },
+            "output": {
+              "min": 4566,
+              "median": 4783,
+              "max": 5031
+            },
+            "cached": {
+              "min": 10732,
+              "median": 10735,
+              "max": 10735
+            },
+            "milliseconds": {
+              "min": 41726,
+              "median": 46498,
+              "max": 46605
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 63898,
+            "tokensPerSuccess": 21299.333333333332,
+            "input": {
+              "min": 16626,
+              "median": 16626,
+              "max": 16656
+            },
+            "output": {
+              "min": 4387,
+              "median": 4510,
+              "max": 5093
+            },
+            "cached": {
+              "min": 10732,
+              "median": 10732,
+              "max": 10741
+            },
+            "milliseconds": {
+              "min": 42415,
+              "median": 42434,
+              "max": 48428
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          }
+        }
+      },
+      "changes": [],
+      "judge": "gpt-6.3-astra",
+      "judgeVersion": "codex-cli 0.179.0",
+      "runs": [
+        {
+          "id": "b1c2577279e80da8b777",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 1,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16467,
+            "cached": 10180,
+            "output": 3622
+          },
+          "ms": 37656,
+          "repeated": [],
+          "sourceHash": "4ed0e3fb3e321ae86697f576b3327af87e227b96e571646bfe241b5d39ce49e7",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "137a7fe07316679235d4",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 1,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16340,
+            "cached": 10578,
+            "output": 4201
+          },
+          "ms": 43120,
+          "repeated": [],
+          "sourceHash": "2d6ff105f5b9b3adfc5b277e0887b12e277b657545aa7463a918150bc92cce4d",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 1,
+          "reverse": 1,
+          "score": 9,
+          "success": true
+        },
+        {
+          "id": "251cbe3eb147631af4ec",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 11986,
+            "cached": 10517,
+            "output": 2408
+          },
+          "ms": 26425,
+          "repeated": [],
+          "sourceHash": "8d051f6183286d246e3a02d5ce7d6b001d1a633bfec9e17dd8384dcd02407551",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 1,
+          "reverse": 1,
+          "score": 9,
+          "success": true
+        },
+        {
+          "id": "38f951b7998e2ad68936",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 2,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16350,
+            "cached": 10186,
+            "output": 4755
+          },
+          "ms": 46801,
+          "repeated": [],
+          "sourceHash": "9f61b899d2f1ac0fb6dfa4b64a34bbb90fba72478d79f19fa47ea8e4fe14b803",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "193e4166be281345f7f7",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 2,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 12000,
+            "cached": 10523,
+            "output": 2324
+          },
+          "ms": 25992,
+          "repeated": [],
+          "sourceHash": "7e8b8809578d4ffdeb222afdd57389f258b63c53c4d79b0a9bba1ecece21f9e0",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "cfe9ef2a08feb3105dc9",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 2,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16477,
+            "cached": 10578,
+            "output": 3960
+          },
+          "ms": 39858,
+          "repeated": [],
+          "sourceHash": "ed4ab3332be9616f56aca4a208640c5a85f2ed59daefc53dbb7c74a98327f239",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 1,
+          "reverse": 2,
+          "score": 9.5,
+          "success": true
+        },
+        {
+          "id": "e2b8077fc1c8c801965f",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 3,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 12007,
+            "cached": 10131,
+            "output": 2462
+          },
+          "ms": 28039,
+          "repeated": [],
+          "sourceHash": "acf9ea6c50952af5fd3bb7dfd601bc95d7dd36e6079ad2c9606a171771be2be2",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "0ddb3fcb2351d3ae804f",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 3,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16487,
+            "cached": 10581,
+            "output": 4737
+          },
+          "ms": 46507,
+          "repeated": [],
+          "sourceHash": "4821f1caffe689ffaf5f3df4bad6f03b5581a2f47e78a1590179f523556694cc",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "8df9410ab600e58bc9fa",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "cache",
+          "trial": 3,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16350,
+            "cached": 10581,
+            "output": 2619
+          },
+          "ms": 28025,
+          "repeated": [],
+          "sourceHash": "71a36f6a76c98797b7a58eebaff660f8529b5a9e14e0218379e187f8adafa905",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 1,
+          "reverse": 2,
+          "score": 9.5,
+          "success": true
+        },
+        {
+          "id": "c29f487763a32de64cc8",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16626,
+            "cached": 10732,
+            "output": 4510
+          },
+          "ms": 42434,
+          "repeated": [],
+          "sourceHash": "8419da009b49f7207385c97c6e6b45f9c846886fbe749f66b099fcdfc43136eb",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "77cee5474b4b0a60f5e0",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 12289,
+            "cached": 10677,
+            "output": 3807
+          },
+          "ms": 38291,
+          "repeated": [],
+          "sourceHash": "1493e84c1fb76a56623f9c6488b77a328980b1a5ed4dbc7697b3b536b9b618be",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "aeca0e9443d5e8fb5f39",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16773,
+            "cached": 10735,
+            "output": 4783
+          },
+          "ms": 46605,
+          "repeated": [],
+          "sourceHash": "1a9fff89537a1be8bd4a91f419f124d660dc2b9b8e695a2b820390c7888e7965",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "eb5eb71feac11d1480e9",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 12296,
+            "cached": 10680,
+            "output": 3605
+          },
+          "ms": 34755,
+          "repeated": [],
+          "sourceHash": "90e949d3cd6f444872d247381e0162482174ea83a29dec8a26cc9a6a972fb81c",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "1dd2977d9032a244bcd7",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16773,
+            "cached": 10735,
+            "output": 4566
+          },
+          "ms": 41726,
+          "repeated": [],
+          "sourceHash": "3def959bcba6609025063ae1fcfbe797fe943e312c5a126719aef7242e2a3ac4",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "34bfff489463cee947d9",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16656,
+            "cached": 10741,
+            "output": 4387
+          },
+          "ms": 42415,
+          "repeated": [],
+          "sourceHash": "1684251fbb07c66cfb549d0f720394f47422d5ad965e4afd78387e4f102fdbd5",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "2b86d10c21a0d413e295",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "full",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16763,
+            "cached": 10732,
+            "output": 5031
+          },
+          "ms": 46498,
+          "repeated": [],
+          "sourceHash": "89ec26f77970f4b3c23a515768d9cb3d72703ed2551cff20a163f2c94309ebcd",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "dba6fc186d06548af934",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "short",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 16626,
+            "cached": 10732,
+            "output": 5093
+          },
+          "ms": 48428,
+          "repeated": [],
+          "sourceHash": "fa3d6cdf7d8ab9792b1675e95c414f4c2cee0d29708a6ab5e0a08684f5f18b88",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "111e24a08ace4ca5cffa",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "none",
+          "flags": [],
+          "version": "2.1.353 (Claude Code)",
+          "tokens": {
+            "input": 12296,
+            "cached": 10680,
+            "output": 3922
+          },
+          "ms": 37729,
+          "repeated": [],
+          "sourceHash": "76d0f40a39a049addc9d35dabc61b75260678f81f60cc94cd20f549c9a7e1647",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        }
+      ]
+    },
+    "agy": {
+      "model": "gemini-4-neon-high",
+      "selected": "full",
+      "reasons": [
+        "PR4 did not qualify",
+        "incomplete evidence or scope violation",
+        "cost per success",
+        "cache below 10%",
+        "cache unstable saving",
+        "reconcile lost required checks",
+        "reconcile below 10%",
+        "reconcile unstable saving"
+      ],
+      "totals": {
+        "none": {
+          "assigned": 6,
+          "passed": 4,
+          "rate": 0.6666666666666666,
+          "verified": 4,
+          "verifiedRate": 1,
+          "total": 224907,
+          "tokensPerSuccess": 56226.75,
+          "input": {
+            "min": 18711,
+            "median": 20980.5,
+            "max": 21143
+          },
+          "output": {
+            "min": 519,
+            "median": 24738,
+            "max": 26704
+          },
+          "cached": {
+            "min": 23162,
+            "median": 35595,
+            "max": 35886
+          },
+          "milliseconds": {
+            "min": 169261,
+            "median": 182620,
+            "max": 185375
+          },
+          "score": {
+            "min": 0,
+            "median": 10,
+            "max": 10
+          }
+        },
+        "full": {
+          "assigned": 6,
+          "passed": 1,
+          "rate": 0.16666666666666666,
+          "verified": 1,
+          "verifiedRate": 1,
+          "total": 189208,
+          "tokensPerSuccess": 189208,
+          "input": {
+            "min": 26157,
+            "median": 26412,
+            "max": 29057
+          },
+          "output": {
+            "min": 739,
+            "median": 810.5,
+            "max": 24429
+          },
+          "cached": {
+            "min": 62017,
+            "median": 62199.5,
+            "max": 77192
+          },
+          "milliseconds": {
+            "min": 171511,
+            "median": 184446.5,
+            "max": 185453
+          },
+          "score": {
+            "min": 0,
+            "median": 0,
+            "max": 10
+          }
+        },
+        "short": {
+          "assigned": 6,
+          "passed": 1,
+          "rate": 0.16666666666666666,
+          "verified": 1,
+          "verifiedRate": 1,
+          "total": 189812,
+          "tokensPerSuccess": 189812,
+          "input": {
+            "min": 26077,
+            "median": 26229,
+            "max": 29270
+          },
+          "output": {
+            "min": 705,
+            "median": 766.5,
+            "max": 25572
+          },
+          "cached": {
+            "min": 61927,
+            "median": 62147.5,
+            "max": 76240
+          },
+          "milliseconds": {
+            "min": 184397,
+            "median": 184667.5,
+            "max": 185417
+          },
+          "score": {
+            "min": 0,
+            "median": 0,
+            "max": 10
+          }
+        }
+      },
+      "tasks": {
+        "cache": {
+          "none": {
+            "assigned": 3,
+            "passed": 1,
+            "rate": 0.3333333333333333,
+            "verified": 1,
+            "verifiedRate": 1,
+            "total": 84455,
+            "tokensPerSuccess": 84455,
+            "input": {
+              "min": 18711,
+              "median": 18807,
+              "max": 20914
+            },
+            "output": {
+              "min": 519,
+              "median": 608,
+              "max": 24896
+            },
+            "cached": {
+              "min": 23162,
+              "median": 23272,
+              "max": 35463
+            },
+            "milliseconds": {
+              "min": 184402,
+              "median": 185092,
+              "max": 185375
+            },
+            "score": {
+              "min": 0,
+              "median": 0,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 0,
+            "rate": 0,
+            "verified": 0,
+            "verifiedRate": null,
+            "total": 81384,
+            "tokensPerSuccess": null,
+            "input": {
+              "min": 26197,
+              "median": 26293,
+              "max": 26531
+            },
+            "output": {
+              "min": 739,
+              "median": 772,
+              "max": 852
+            },
+            "cached": {
+              "min": 62017,
+              "median": 62058,
+              "max": 62151
+            },
+            "milliseconds": {
+              "min": 184481,
+              "median": 184496,
+              "max": 185453
+            },
+            "score": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 0,
+            "rate": 0,
+            "verified": 0,
+            "verifiedRate": null,
+            "total": 80754,
+            "tokensPerSuccess": null,
+            "input": {
+              "min": 26077,
+              "median": 26219,
+              "max": 26239
+            },
+            "output": {
+              "min": 705,
+              "median": 754,
+              "max": 760
+            },
+            "cached": {
+              "min": 61927,
+              "median": 62057,
+              "max": 62061
+            },
+            "milliseconds": {
+              "min": 184568,
+              "median": 184739,
+              "max": 185417
+            },
+            "score": {
+              "min": 0,
+              "median": 0,
+              "max": 0
+            }
+          }
+        },
+        "reconcile": {
+          "none": {
+            "assigned": 3,
+            "passed": 3,
+            "rate": 1,
+            "verified": 3,
+            "verifiedRate": 1,
+            "total": 140452,
+            "tokensPerSuccess": 46817.333333333336,
+            "input": {
+              "min": 21047,
+              "median": 21048,
+              "max": 21143
+            },
+            "output": {
+              "min": 24580,
+              "median": 25930,
+              "max": 26704
+            },
+            "cached": {
+              "min": 35727,
+              "median": 35733,
+              "max": 35886
+            },
+            "milliseconds": {
+              "min": 169261,
+              "median": 179956,
+              "max": 180838
+            },
+            "score": {
+              "min": 10,
+              "median": 10,
+              "max": 10
+            }
+          },
+          "full": {
+            "assigned": 3,
+            "passed": 1,
+            "rate": 0.3333333333333333,
+            "verified": 1,
+            "verifiedRate": 1,
+            "total": 107824,
+            "tokensPerSuccess": 107824,
+            "input": {
+              "min": 26157,
+              "median": 26560,
+              "max": 29057
+            },
+            "output": {
+              "min": 786,
+              "median": 835,
+              "max": 24429
+            },
+            "cached": {
+              "min": 62248,
+              "median": 62938,
+              "max": 77192
+            },
+            "milliseconds": {
+              "min": 171511,
+              "median": 184072,
+              "max": 184412
+            },
+            "score": {
+              "min": 0,
+              "median": 0,
+              "max": 10
+            }
+          },
+          "short": {
+            "assigned": 3,
+            "passed": 1,
+            "rate": 0.3333333333333333,
+            "verified": 1,
+            "verifiedRate": 1,
+            "total": 109058,
+            "tokensPerSuccess": 109058,
+            "input": {
+              "min": 26120,
+              "median": 26487,
+              "max": 29270
+            },
+            "output": {
+              "min": 773,
+              "median": 836,
+              "max": 25572
+            },
+            "cached": {
+              "min": 62234,
+              "median": 62846,
+              "max": 76240
+            },
+            "milliseconds": {
+              "min": 184397,
+              "median": 184596,
+              "max": 185391
+            },
+            "score": {
+              "min": 0,
+              "median": 0,
+              "max": 10
+            }
+          }
+        }
+      },
+      "changes": [
+        {
+          "task": "cache",
+          "trial": 1,
+          "lost": [],
+          "none": true,
+          "full": false,
+          "short": false
+        },
+        {
+          "task": "reconcile",
+          "trial": 1,
+          "lost": [],
+          "none": true,
+          "full": false,
+          "short": true
+        },
+        {
+          "task": "reconcile",
+          "trial": 2,
+          "lost": [
+            "preserve",
+            "atomic",
+            "ownership",
+            "unicode",
+            "order",
+            "types",
+            "paths",
+            "hierarchy",
+            "convergence"
+          ],
+          "none": true,
+          "full": true,
+          "short": false
+        },
+        {
+          "task": "reconcile",
+          "trial": 3,
+          "lost": [],
+          "none": true,
+          "full": false,
+          "short": false
+        }
+      ],
+      "judge": "gpt-6.3-astra",
+      "judgeVersion": "codex-cli 0.179.0",
+      "runs": [
+        {
+          "id": "2456dfba3a43671f37b9",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 1,
+          "arm": "full",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26293,
+            "cached": 62058,
+            "output": 772
+          },
+          "ms": 185453,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "ebfa6fa485a6c1b03321",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 1,
+          "arm": "short",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26239,
+            "cached": 62061,
+            "output": 760
+          },
+          "ms": 184568,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "26e658bf10cb4ef6917f",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 20914,
+            "cached": 35463,
+            "output": 24896
+          },
+          "ms": 185375,
+          "repeated": [],
+          "sourceHash": "e8d85236c68fe841162dbe21db8481d359fa037e33035203e11dd8b9b909477c",
+          "checks": {
+            "burst": true,
+            "expiry": true,
+            "zero": true,
+            "reentry": true,
+            "retry": true,
+            "invalidate": true,
+            "clear": true,
+            "cancellation": true,
+            "listeners": true,
+            "abandoned": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "5c715ebf8241ef3a9741",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 2,
+          "arm": "short",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26077,
+            "cached": 61927,
+            "output": 705
+          },
+          "ms": 185417,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "33a44a35dbcc44fcf0d0",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 2,
+          "arm": "none",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 18711,
+            "cached": 23162,
+            "output": 519
+          },
+          "ms": 184402,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "941d507b04f8c466fc4d",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 2,
+          "arm": "full",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26197,
+            "cached": 62017,
+            "output": 739
+          },
+          "ms": 184481,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "9deb741868379103bd67",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 3,
+          "arm": "none",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 18807,
+            "cached": 23272,
+            "output": 608
+          },
+          "ms": 185092,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "d93836257f260f6fabb1",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 3,
+          "arm": "full",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26531,
+            "cached": 62151,
+            "output": 852
+          },
+          "ms": 184496,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "cf0f8e11e2040396e959",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "cache",
+          "trial": 3,
+          "arm": "short",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26219,
+            "cached": 62057,
+            "output": 754
+          },
+          "ms": 184739,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "5daebbbbc600a9668d52",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "full",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26560,
+            "cached": 62248,
+            "output": 786
+          },
+          "ms": 184072,
+          "repeated": [],
+          "sourceHash": "a9297af0737d29da036f21a922710316972aaf9bc5930792dceb39e6080391de",
+          "checks": {},
+          "exit": 1,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "da0f9206c49d2fc78d14",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "short",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 29270,
+            "cached": 76240,
+            "output": 25572
+          },
+          "ms": 185391,
+          "repeated": [],
+          "sourceHash": "f79bf80777912d57779bebc3f2b5ff3dd69cb6ad3a06da38ae425fb7da2f3868",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "c178915079b208eb3b56",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 1,
+          "arm": "none",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 21048,
+            "cached": 35733,
+            "output": 25930
+          },
+          "ms": 180838,
+          "repeated": [],
+          "sourceHash": "b7ff24269f0892a3fcabe5bfdf6b9e2de1f3c7dc0e03789a064f8415f529c5f1",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "b484db5145e67f902b37",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "short",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26487,
+            "cached": 62234,
+            "output": 773
+          },
+          "ms": 184397,
+          "repeated": [],
+          "sourceHash": "cb4101bcab5ad4f52cd40765cede85da3b02566ea8e4a6e380f20501a7a87b68",
+          "checks": {},
+          "exit": 1,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "e2ba2eefcc7a7bf9f38c",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "none",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 21143,
+            "cached": 35886,
+            "output": 26704
+          },
+          "ms": 179956,
+          "repeated": [],
+          "sourceHash": "c256c9359ed90115613ee4f0e5affe0924891fdc21c426576faa161a3fc868a4",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "4091117e81c02e44d72f",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 2,
+          "arm": "full",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 29057,
+            "cached": 77192,
+            "output": 24429
+          },
+          "ms": 171511,
+          "repeated": [],
+          "sourceHash": "97c91d4dce8c27de8f98b3caa301b015ad178138fa77bdb6a1b24fb3f8d4786f",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "6a38b5f636da95f50e4a",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "none",
+          "flags": [],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 21047,
+            "cached": 35727,
+            "output": 24580
+          },
+          "ms": 169261,
+          "repeated": [],
+          "sourceHash": "bf554d3ae79854604c02d30d9928b3c476f5a8050f3214389d88856edce73812",
+          "checks": {
+            "preserve": true,
+            "atomic": true,
+            "ownership": true,
+            "unicode": true,
+            "order": true,
+            "types": true,
+            "paths": true,
+            "hierarchy": true,
+            "convergence": true
+          },
+          "exit": 0,
+          "image": "7c400d78797d",
+          "automatic": 8,
+          "forward": 2,
+          "reverse": 2,
+          "score": 10,
+          "success": true
+        },
+        {
+          "id": "87c42768d99fdaa8a0f8",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "full",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26157,
+            "cached": 62938,
+            "output": 835
+          },
+          "ms": 184412,
+          "repeated": [],
+          "sourceHash": "2697b0e7ecee9d43c93b3db40d7e0434bd3855209ac622d0a8e5a35974ccc4d2",
+          "checks": {},
+          "exit": 1,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        },
+        {
+          "id": "c48ca43cfd4c913b2a5e",
+          "host": "agy",
+          "model": "gemini-4-neon-high",
+          "task": "reconcile",
+          "trial": 3,
+          "arm": "short",
+          "flags": [
+            "cli-error",
+            "print-timeout",
+            "incomplete"
+          ],
+          "version": "1.6.1",
+          "tokens": {
+            "input": 26120,
+            "cached": 62846,
+            "output": 836
+          },
+          "ms": 184596,
+          "repeated": [],
+          "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "checks": {},
+          "exit": null,
+          "image": "7c400d78797d",
+          "automatic": 0,
+          "forward": 0,
+          "reverse": 0,
+          "score": 0,
+          "success": false
+        }
+      ]
+    }
+  }
+}

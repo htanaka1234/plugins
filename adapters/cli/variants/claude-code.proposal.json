@@ -1,0 +1,97 @@
+{
+  "host": "claude",
+  "model": "claude-opus-5-5",
+  "base": {
+    "docs/harness/claude-code.md": "289a9127a3597d7b3fbbe10c40aea4aea3f15cd5361a75be43806a07b96f634f",
+    "skills/poteto-mode/playbooks/investigation.md": "1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69",
+    "skills/unslop/SKILL.md": "2b823fd069e031c1420180be8e0d4f5e2fd25bf2c428049e5c835c59a489b5e0"
+  },
+  "drop": [
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "claims": {
+    "1": "redundant: 'Edit text to remove AI patterns' plus the numbered list already says what to do: scan the text, then rewrite it.",
+    "2": "redundant: the examples only illustrate rule 3. The rule on trailing -ing phrases that add no fact works without them.",
+    "3": "redundant: the example only illustrates rule 5. 'No vague attributions. Name the source or delete.' is clear and still enforced.",
+    "4": "judgment: this names the replacement for dashes and parentheses. Without it a semicolon could replace a dash, and that choice is a specific preference.",
+    "5": "redundant: 'No chatbot phrases' already covers these standard examples.",
+    "6": "redundant: these are standard examples of filler. 'Cut filler' already covers them.",
+    "7": "redundant: 'One idea per sentence' already means splitting a crowded sentence.",
+    "8": "redundant: utilize and leverage are the standard non-plain words, so 'Use the plain word' still rules them out.",
+    "9": "redundant: this is a slogan. The numbered steps define planning, routing and writing.",
+    "10": "redundant: step 3 already makes the investigation output the reply. The 'are we sure?' and push-back rules that follow are kept.",
+    "11": "redundant: the next sentence says to map each Cursor name in a skill, and the no-prose skill describes this adapter the same way."
+  },
+  "edits": [
+    {
+      "id": 1,
+      "path": "skills/unslop/SKILL.md",
+      "text": " Scan for the patterns below, then rewrite.",
+      "replacement": ""
+    },
+    {
+      "id": 2,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"highlighting...\", \"ensuring...\")",
+      "replacement": ""
+    },
+    {
+      "id": 3,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"experts believe\")",
+      "replacement": ""
+    },
+    {
+      "id": 5,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"I hope this helps!\", \"Let me know if...\")",
+      "replacement": ""
+    },
+    {
+      "id": 6,
+      "path": "skills/unslop/SKILL.md",
+      "text": " \"In order to\" becomes \"to\". Delete \"it is important to note that\".",
+      "replacement": ""
+    },
+    {
+      "id": 7,
+      "path": "skills/unslop/SKILL.md",
+      "text": " Split a sentence the reader has to reread.",
+      "replacement": ""
+    },
+    {
+      "id": 8,
+      "path": "skills/unslop/SKILL.md",
+      "text": ": \"use\", not \"utilize\" or \"leverage\"",
+      "replacement": ""
+    },
+    {
+      "id": 9,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": " Plan, route, write.",
+      "replacement": ""
+    },
+    {
+      "id": 10,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": "**Reply:** the investigation output. ",
+      "replacement": ""
+    },
+    {
+      "id": 11,
+      "path": "docs/harness/claude-code.md",
+      "text": "pstack skills use Cursor names. ",
+      "replacement": ""
+    }
+  ],
+  "decision": "keep-full"
+}

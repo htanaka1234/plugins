@@ -8,6 +8,8 @@ import test from 'node:test';
 import { codexTurnModel, readCodexEvents } from '../runtime/codex-session.mjs';
 import { resolveAgent, validateAgentConfig } from '../runtime/agent-config.mjs';
 import { copyFixtureTree } from './fixture-files.mjs';
+import { readHandoff } from '../runtime/handoff.mjs';
+import { repairLoop } from '../runtime/repair.mjs';
 
 const exec = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -198,6 +200,44 @@ test('a clean native review removes its worktree after preserving evidence', asy
   assert.equal(result.worktreeCleanup.status, 'removed');
   assert.deepEqual(JSON.parse(readFileSync(result.artifacts.result, 'utf8')), result);
   assert.match(readFileSync(result.artifacts.events, 'utf8'), /turn.completed/);
+});
+
+test('opt-in handoff replaces inline copies but preserves the original run receipt', async (t) => {
+  const { start } = fixture(t);
+  const result = JSON.parse((await start('review', 'review clean', ['--handoff'])).stdout);
+  const receipt = JSON.parse(readFileSync(result.artifacts.result, 'utf8'));
+  assert.equal(result.response, undefined);
+  assert.equal(result.report.summary, undefined);
+  assert.equal(readHandoff(result.handoff), receipt.response);
+  assert.equal(receipt.response, receipt.report.summary);
+});
+
+test('repair re-delegates changed public failures through separate CLI handoffs', async (t) => {
+  const { start } = fixture(t);
+  const receipts = new Set();
+  const requests = [];
+  const result = await repairLoop({
+    initial: 'a', maxRounds: 2,
+    verify(source) {
+      const missing = [...'abc'].filter(c => !source.includes(c));
+      return { pass: !missing.length, feedback: missing.map(c => ({ pass: false, missing: c })) };
+    },
+    async investigate({ source, feedback }) {
+      requests.push([source, feedback.map(f => f.missing)]);
+      const { stdout } = await start('review', 'review clean missing ' + feedback.map(f => f.missing).join(' '), ['--handoff']);
+      const run = JSON.parse(stdout);
+      assert.equal(run.status, 'complete');
+      receipts.add(run.artifacts.result);
+      return readHandoff(run.handoff);
+    },
+    revise({ source, advice, feedback }) {
+      assert.equal(advice, 'Fixture response');
+      return source + feedback[0].missing;
+    },
+  });
+  assert.deepEqual(requests, [['a', ['b', 'c']], ['ab', ['c']]]);
+  assert.equal(receipts.size, 2);
+  assert.equal(result.reason, 'passed');
 });
 
 test('a terminal checkout blocks nested delegation even when its shell filters the depth variable', async (t) => {

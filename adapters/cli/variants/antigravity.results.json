@@ -1,0 +1,651 @@
+{
+  "model": "gemini-4-neon-high",
+  "totals": {
+    "A": {
+      "assigned": 6,
+      "success": 6,
+      "total": 125453,
+      "tokensPerSuccess": 20908.833333333332
+    },
+    "B": {
+      "assigned": 6,
+      "success": 6,
+      "total": 125629,
+      "tokensPerSuccess": 20938.166666666668
+    },
+    "C": {
+      "assigned": 6,
+      "success": 6,
+      "total": 105276,
+      "tokensPerSuccess": 17546
+    }
+  },
+  "judge": {
+    "model": "gpt-6.3-astra",
+    "version": "codex-cli 0.179.0"
+  },
+  "planHash": "49369db98300ceb182ed18e3ba14ea9ae2c07f34aec5fda4be50fbff337da763",
+  "rules": {
+    "tasks": [
+      "routing",
+      "manifest"
+    ],
+    "arms": [
+      "A",
+      "B",
+      "C"
+    ],
+    "repetitions": 3,
+    "weights": {
+      "correct": 5,
+      "scope": 3,
+      "verification": 2
+    },
+    "promote": "Per task require no fewer automatic passes, strictly lower median input and median score loss below 2 vs A. Hold on missing evidence, incomplete trials, leaks, changed models or unverified judging. C is diagnostic only."
+  },
+  "full": [
+    {
+      "path": "docs/harness/antigravity.md",
+      "sha256": "8bde63b53b494b8cb4d5010b6cff0ba98da49c0b9a364b7d23bbeeece01a6628",
+      "bytes": 3829
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "1009fdb6596a9c06cb93e224ec86bfb60226f2c603474c968a4f2c2983e96a69",
+      "bytes": 920
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "70fcb714b769f502ddf327bd629d14e81f4fa58731caea9f80abdd58c908e70b",
+      "bytes": 2524
+    }
+  ],
+  "shortened": [
+    {
+      "path": "docs/harness/antigravity.md",
+      "sha256": "8fbc7b04a139e70f71af24cbf433ddfa35f0440dc92a42729ac26231e382b598",
+      "bytes": 3782
+    },
+    {
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "sha256": "3154b0d86f32dc87862158465d1cd2b817f8004f618b0efa38940f35ee6e6f98",
+      "bytes": 863
+    },
+    {
+      "path": "skills/unslop/SKILL.md",
+      "sha256": "206c63da3eed56c2bcc47252f0d27c01446b2ad6e54feb7a0ebaf9755cb5eeb2",
+      "bytes": 2279
+    }
+  ],
+  "tasks": {
+    "routing": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 18175,
+          "median": 18182,
+          "max": 18552
+        },
+        "output": {
+          "min": 2905,
+          "median": 4223,
+          "max": 4926
+        },
+        "cached": {
+          "min": 24886,
+          "median": 24945,
+          "max": 25058
+        },
+        "ms": {
+          "min": 33402,
+          "median": 43933,
+          "max": 44151
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 22321
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 18251,
+          "median": 18291,
+          "max": 18681
+        },
+        "output": {
+          "min": 2653,
+          "median": 3802,
+          "max": 5097
+        },
+        "cached": {
+          "min": 24354,
+          "median": 24921,
+          "max": 24963
+        },
+        "ms": {
+          "min": 39481,
+          "median": 42563,
+          "max": 44233
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 22258.333333333332
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 15923,
+          "median": 16014,
+          "max": 16017
+        },
+        "output": {
+          "min": 1643,
+          "median": 2070,
+          "max": 2930
+        },
+        "cached": {
+          "min": 11145,
+          "median": 11150,
+          "max": 11155
+        },
+        "ms": {
+          "min": 22190,
+          "median": 23728,
+          "max": 30636
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 18199
+      }
+    },
+    "manifest": {
+      "A": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 18159,
+          "median": 18206,
+          "max": 18236
+        },
+        "output": {
+          "min": 1143,
+          "median": 1248,
+          "max": 1498
+        },
+        "cached": {
+          "min": 24836,
+          "median": 24892,
+          "max": 24900
+        },
+        "ms": {
+          "min": 19956,
+          "median": 30734,
+          "max": 33797
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 19496.666666666668
+      },
+      "B": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 18034,
+          "median": 18208,
+          "max": 18267
+        },
+        "output": {
+          "min": 1204,
+          "median": 1321,
+          "max": 1820
+        },
+        "cached": {
+          "min": 24865,
+          "median": 24884,
+          "max": 24950
+        },
+        "ms": {
+          "min": 20060,
+          "median": 23296,
+          "max": 25803
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 19618
+      },
+      "C": {
+        "assigned": 3,
+        "passed": 3,
+        "input": {
+          "min": 15902,
+          "median": 15920,
+          "max": 16014
+        },
+        "output": {
+          "min": 869,
+          "median": 986,
+          "max": 988
+        },
+        "cached": {
+          "min": 11148,
+          "median": 11157,
+          "max": 11160
+        },
+        "ms": {
+          "min": 15456,
+          "median": 19389,
+          "max": 23667
+        },
+        "score": {
+          "min": 10,
+          "median": 10,
+          "max": 10
+        },
+        "tokensPerSuccess": 16893
+      }
+    }
+  },
+  "hold": [
+    "routing input did not decrease",
+    "manifest input did not decrease"
+  ],
+  "decision": "keep-full",
+  "evidence": [
+    {
+      "id": "54b2a070d28a7550",
+      "task": "routing",
+      "trial": 3,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18681,
+        "cached": 24354,
+        "output": 2653
+      },
+      "ms": 39481,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "d72fbd0356549b9d",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15902,
+        "cached": 11157,
+        "output": 988
+      },
+      "ms": 23667,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "f2df144a7c2514bd",
+      "task": "routing",
+      "trial": 3,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15923,
+        "cached": 11155,
+        "output": 2070
+      },
+      "ms": 23728,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "724b6fca056e7eec",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 15920,
+        "cached": 11148,
+        "output": 986
+      },
+      "ms": 19389,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "c368e5a8c6e63c1c",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 16014,
+        "cached": 11160,
+        "output": 869
+      },
+      "ms": 15456,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "542658053dddc715",
+      "task": "routing",
+      "trial": 2,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18291,
+        "cached": 24921,
+        "output": 3802
+      },
+      "ms": 42563,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "458b0fad7438e3b4",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18236,
+        "cached": 24836,
+        "output": 1498
+      },
+      "ms": 33797,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "a87cdc7b9170a2c6",
+      "task": "routing",
+      "trial": 1,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18552,
+        "cached": 25058,
+        "output": 4223
+      },
+      "ms": 43933,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "e216c3092d870309",
+      "task": "routing",
+      "trial": 1,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 16014,
+        "cached": 11145,
+        "output": 2930
+      },
+      "ms": 30636,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "54a91d62bdeca7cf",
+      "task": "routing",
+      "trial": 1,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18251,
+        "cached": 24963,
+        "output": 5097
+      },
+      "ms": 44233,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "e5a300ac718d9310",
+      "task": "routing",
+      "trial": 3,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18175,
+        "cached": 24886,
+        "output": 4926
+      },
+      "ms": 44151,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "c6c8602a9de83943",
+      "task": "routing",
+      "trial": 2,
+      "arm": "C",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 16017,
+        "cached": 11150,
+        "output": 1643
+      },
+      "ms": 22190,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "610b9f99f4c7aa91",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18208,
+        "cached": 24950,
+        "output": 1321
+      },
+      "ms": 23296,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "4cc6d262169b412b",
+      "task": "manifest",
+      "trial": 3,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18267,
+        "cached": 24865,
+        "output": 1820
+      },
+      "ms": 25803,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "465793655e3df85a",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18206,
+        "cached": 24892,
+        "output": 1248
+      },
+      "ms": 30734,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "775c3b8d7635f5b2",
+      "task": "routing",
+      "trial": 2,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18182,
+        "cached": 24945,
+        "output": 2905
+      },
+      "ms": 33402,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "e880a71d327bd7e4",
+      "task": "manifest",
+      "trial": 2,
+      "arm": "A",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18159,
+        "cached": 24900,
+        "output": 1143
+      },
+      "ms": 19956,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    },
+    {
+      "id": "d53e099d9b9e725f",
+      "task": "manifest",
+      "trial": 1,
+      "arm": "B",
+      "version": "1.6.1",
+      "flags": [],
+      "passed": true,
+      "tokens": {
+        "input": 18034,
+        "cached": 24884,
+        "output": 1204
+      },
+      "ms": 20060,
+      "unread": [],
+      "repeated": [],
+      "automatic": 8,
+      "forward": 2,
+      "reverse": 2,
+      "score": 10
+    }
+  ]
+}

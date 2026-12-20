@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { hosts } from "../session.mjs";
+import { sha } from "../variants.mjs";
+import { decide, success } from "./decision.mjs";
+import { read } from "./evidence.mjs";
+
+const report = read("adapters/cli/results/decision.json");
+const manifest = JSON.parse(execFileSync("tar", ["-xOf", process.argv[2], "manifest.json"],
+  { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
+assert.equal(manifest.preview, false);
+assert.equal(manifest.commit, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
+assert.equal(manifest.variants, undefined);
+assert.equal(report.release.sha256, report.packages.full);
+// Keep PR6's full-text decision intact. Only the three reviewed runtime
+// changes from the conditional P0 candidate may differ from that inventory.
+const files = { ...manifest.files };
+const runtime = "harness/pstack/codex/runtime/";
+const reviewed = {
+  "pstack.mjs": "0a7455906585b427f227bcf5ccf8310175b595077d6fa90313f4b4ebce380608",
+  "handoff.mjs": "0fce1d6d5a2145cc78cb0360f2213f804aee50c76acf255cbd27b3ae1ca086a6",
+  "repair.mjs": "8a2f42f7813ee6ce9cb26aee0b4886efeeee32362384fd92460f9c78bcd37e51"
+};
+for (const [name, hash] of Object.entries(reviewed)) {
+  const path = runtime + name;
+  assert.equal(files[path], hash, "Unreviewed runtime change: " + path);
+  assert.equal(sha(execFileSync("tar", ["-xOf", process.argv[2], path])), hash);
+  delete files[path];
+}
+files[runtime + "pstack.mjs"] = read("adapters/cli/results/runtime.json").versions.old;
+const entries = Object.entries(files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+assert.equal(sha(JSON.stringify(entries)), report.payloadHash, "Package contents changed since evaluation");
+for (const [host, [tree]] of hosts) {
+  const { runs, judge, judgeVersion, ...summary } = report.reports[host];
+  const proposal = read("adapters/cli/variants/" + tree + ".proposal.json");
+  assert.deepEqual(summary, decide(host, runs, proposal.decision === "candidate-for-PR6"));
+  assert.equal(summary.selected, "full", "Full-text workflow requires a new review for optimized releases");
+  assert.ok(runs.every(run => run.host === host && run.success === success(run)));
+}

@@ -1,0 +1,76 @@
+{
+  "host": "codex",
+  "model": "gpt-6.3-astra",
+  "base": {
+    "docs/harness/codex.md": "441f6e481be7932ea61824455bdd223b9bb4a15fb48ef27121b8a830459ffbda",
+    "skills/poteto-mode/playbooks/investigation.md": "aa0fa77f4bce8b43caaa7897bc9d4b677b25e039ef206f5e89bcc1be18b0bb92",
+    "skills/unslop/SKILL.md": "4c26834dfeb0a92e99a0a44d3a9e7dad7ad28aae12ef09a86ac0061370e692c6"
+  },
+  "drop": [
+    1,
+    2,
+    3,
+    5,
+    9,
+    10,
+    11
+  ],
+  "claims": {
+    "1": "redundant — Editing against the listed patterns already requires identifying and correcting them.",
+    "2": "redundant — The rule already identifies fact-free trailing participial phrases.",
+    "3": "redundant — The attribution rule already requires naming the source or deleting the claim.",
+    "4": "judgment — Specifies the preferred punctuation replacements.",
+    "5": "redundant — Both examples are recognizable chatbot closings covered by the prohibition.",
+    "6": "enforceable — Specifies two exact filler transformations that the general instruction leaves open.",
+    "7": "judgment — Rereading difficulty is a separate reason to split even a single-idea sentence.",
+    "8": "enforceable — Specifies preferred vocabulary and two disfavored alternatives.",
+    "9": "redundant — The ownership instruction and numbered workflow already establish responsibility and routing.",
+    "10": "redundant — Step 3 already specifies the investigation deliverable.",
+    "11": "redundant — The remaining mapping specifies search tools and platform shells, and the evidence section already requires actual tool availability."
+  },
+  "edits": [
+    {
+      "id": 1,
+      "path": "skills/unslop/SKILL.md",
+      "text": " Scan for the patterns below, then rewrite.",
+      "replacement": ""
+    },
+    {
+      "id": 2,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"highlighting...\", \"ensuring...\")",
+      "replacement": ""
+    },
+    {
+      "id": 3,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"experts believe\")",
+      "replacement": ""
+    },
+    {
+      "id": 5,
+      "path": "skills/unslop/SKILL.md",
+      "text": " (\"I hope this helps!\", \"Let me know if...\")",
+      "replacement": ""
+    },
+    {
+      "id": 9,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": " Plan, route, write.",
+      "replacement": ""
+    },
+    {
+      "id": 10,
+      "path": "skills/poteto-mode/playbooks/investigation.md",
+      "text": "**Reply:** the investigation output. ",
+      "replacement": ""
+    },
+    {
+      "id": 11,
+      "path": "docs/harness/codex.md",
+      "text": "Use the available shell and file tools. ",
+      "replacement": ""
+    }
+  ],
+  "decision": "candidate-for-PR6"
+}

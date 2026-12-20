@@ -1,0 +1,2735 @@
+{
+  "planHash": "afbf380e6401be5521b1d24b8ab432bc6deb94b1d5450dd930f4ee32cbee4799",
+  "versions": {
+    "old": "d33153f814a5e6368e4744346d97f949c47ff94617632877a8ed429d8b5ac078",
+    "improved": "96611a0cc82a388d9d9c441fa0b0e5514f39213f51349da20a3dbd69334d919b"
+  },
+  "image": "sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e",
+  "attempts": 82,
+  "excluded": [
+    {
+      "provider": "claude",
+      "error": "rate-limit",
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "cached": 0
+      },
+      "request": "0344dc7cdfa3cc762485bf79a34b197b56b352a76ed279096fa05fecd44fb931"
+    }
+  ],
+  "totals": {
+    "none": {
+      "assigned": 9,
+      "passed": 9,
+      "initial": 0,
+      "afterOne": 9,
+      "redelegated": 0,
+      "chosen": 9,
+      "calls": 27,
+      "peers": 9,
+      "failures": 0,
+      "structured": 0,
+      "input": 576318,
+      "output": 104837,
+      "missingUsage": 0,
+      "longReplies": 9,
+      "split": 0,
+      "total": 681155,
+      "tokensPerSuccess": 75683.88888888889
+    },
+    "old": {
+      "assigned": 9,
+      "passed": 9,
+      "initial": 0,
+      "afterOne": 9,
+      "redelegated": 0,
+      "chosen": 9,
+      "calls": 27,
+      "peers": 9,
+      "failures": 0,
+      "structured": 0,
+      "input": 367242,
+      "output": 196942,
+      "missingUsage": 0,
+      "longReplies": 9,
+      "split": 0,
+      "total": 564184,
+      "tokensPerSuccess": 62687.11111111111
+    },
+    "improved": {
+      "assigned": 9,
+      "passed": 9,
+      "initial": 0,
+      "afterOne": 9,
+      "redelegated": 0,
+      "chosen": 9,
+      "calls": 27,
+      "peers": 9,
+      "failures": 0,
+      "structured": 9,
+      "input": 378764,
+      "output": 209601,
+      "missingUsage": 0,
+      "longReplies": 9,
+      "split": 9,
+      "total": 588365,
+      "tokensPerSuccess": 65373.88888888889
+    }
+  },
+  "byLead": {
+    "codex": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 216501,
+        "output": 24683,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 241184,
+        "tokensPerSuccess": 80394.66666666667
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 162351,
+        "output": 34636,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 196987,
+        "tokensPerSuccess": 65662.33333333333
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 163410,
+        "output": 30071,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 193481,
+        "tokensPerSuccess": 64493.666666666664
+      }
+    },
+    "claude": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 157173,
+        "output": 19776,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 176949,
+        "tokensPerSuccess": 58983
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 115277,
+        "output": 77975,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 193252,
+        "tokensPerSuccess": 64417.333333333336
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 122327,
+        "output": 88857,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 211184,
+        "tokensPerSuccess": 70394.66666666667
+      }
+    },
+    "agy": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 202644,
+        "output": 60378,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 263022,
+        "tokensPerSuccess": 87674
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 89614,
+        "output": 84331,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 173945,
+        "tokensPerSuccess": 57981.666666666664
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 93027,
+        "output": 90673,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 183700,
+        "tokensPerSuccess": 61233.333333333336
+      }
+    }
+  },
+  "byTask": {
+    "inventory": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 178880,
+        "output": 30812,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 209692,
+        "tokensPerSuccess": 69897.33333333333
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 124282,
+        "output": 62177,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 186459,
+        "tokensPerSuccess": 62153
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 127786,
+        "output": 71253,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 199039,
+        "tokensPerSuccess": 66346.33333333333
+      }
+    },
+    "spans": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 206109,
+        "output": 38389,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 244498,
+        "tokensPerSuccess": 81499.33333333333
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 121800,
+        "output": 74375,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 196175,
+        "tokensPerSuccess": 65391.666666666664
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 124844,
+        "output": 69818,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 194662,
+        "tokensPerSuccess": 64887.333333333336
+      }
+    },
+    "trace": {
+      "none": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 191329,
+        "output": 35636,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 226965,
+        "tokensPerSuccess": 75655
+      },
+      "old": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 0,
+        "input": 121160,
+        "output": 60390,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 0,
+        "total": 181550,
+        "tokensPerSuccess": 60516.666666666664
+      },
+      "improved": {
+        "assigned": 3,
+        "passed": 3,
+        "initial": 0,
+        "afterOne": 3,
+        "redelegated": 0,
+        "chosen": 3,
+        "calls": 9,
+        "peers": 3,
+        "failures": 0,
+        "structured": 3,
+        "input": 126134,
+        "output": 68530,
+        "missingUsage": 0,
+        "longReplies": 3,
+        "split": 3,
+        "total": 194664,
+        "tokensPerSuccess": 64888
+      }
+    }
+  },
+  "trials": [
+    {
+      "lead": "codex",
+      "task": "inventory",
+      "arm": "none",
+      "lane": 0,
+      "id": "93e0b2594db51b2fbfa1",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 27892,
+            "cached": 23527,
+            "output": 1141
+          },
+          "parts": 0,
+          "digest": "e6c6764a03a73611bcf1cd34a0b575dac007cf96844ecc09d4bc3a1c06d6cfe7",
+          "ms": 30786,
+          "responseHash": "9706b4c9a0fed89f36aba29fb2fb0758005e8e294dd9be62d4e04caaaaf866fd",
+          "chars": 2792
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 8919,
+            "cached": 6182,
+            "output": 7404
+          },
+          "parts": 0,
+          "digest": "8c0ad6d1f55eca25a7e59b07687c14a6e8c1b2becd359901898aea922b88efa1",
+          "ms": 66393,
+          "responseHash": "e6ea3668efc31b4a610093784c9b877fb00d84da492b6ed438bbd5e36d3fba7a",
+          "chars": 8131,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 31396,
+            "cached": 26429,
+            "output": 811
+          },
+          "parts": 0,
+          "digest": "bd8c5617671d0f5e5b6d1cb722a53f6d4e71ad82c48fd8e28d0fc820721d1c44",
+          "ms": 23323,
+          "responseHash": "68ae8dbb34f0186552448ad0de6b4a31b3cf2c1c556435a63554c856972312bf",
+          "chars": 2724
+        }
+      ],
+      "checks": [
+        {
+          "hash": "52eea29437710ddf7579344313c6bdb5d1127f83e31aae76cb6a6185d0361b00",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "68ae8dbb34f0186552448ad0de6b4a31b3cf2c1c556435a63554c856972312bf",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "inventory",
+      "arm": "old",
+      "lane": 1,
+      "id": "4b7fcaab7bec03141564",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18913,
+            "output": 1584,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "e6c6764a03a73611bcf1cd34a0b575dac007cf96844ecc09d4bc3a1c06d6cfe7",
+          "ms": 37201,
+          "responseHash": "89a1a311cda6a51594966658714d199c02e287242a7a9995239aa83951c58481",
+          "chars": 2644
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12863,
+            "output": 9280,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "6e400e8fdd2a7d1311811c8f2e58c36c4b5e09b09f9bd8564ff6644265b5842a",
+          "ms": 84646,
+          "responseHash": "010ca5bc84b28d6de83f4daf71ab51e9bc36f83126fa63b76772cec029374fb6",
+          "chars": 9221,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 22743,
+            "output": 1158,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "be8bbc9040f9e28de37c27757f1ca122971c05ea1ab7c1ff390d27a5d5c3c418",
+          "ms": 27633,
+          "responseHash": "e224af144b7fde7571a51f244157f0b157c60e057921ca2a45cafa169437ec8a",
+          "chars": 2463
+        }
+      ],
+      "checks": [
+        {
+          "hash": "259c0d7bb1e272952d93bedb8e9b79545a1c3594c7f1c38b23b7b2a080f84156",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "e224af144b7fde7571a51f244157f0b157c60e057921ca2a45cafa169437ec8a",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "inventory",
+      "arm": "improved",
+      "lane": 2,
+      "id": "b1fa3952dad8fcec8c90",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18849,
+            "output": 1053,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "e6c6764a03a73611bcf1cd34a0b575dac007cf96844ecc09d4bc3a1c06d6cfe7",
+          "ms": 28160,
+          "responseHash": "0acc63770621327c9098db3346930cbce73b55e25257115b4beaa7afed914d2a",
+          "chars": 2081
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12624,
+            "output": 9773,
+            "cached": 1630
+          },
+          "parts": 4,
+          "digest": "7a16e998274c15a02c385b82c086ef2807a560940286fadab867176fef6d233e",
+          "ms": 84817,
+          "responseHash": "67a3c426fa1b91ce0061e894129deb52d2f761f3e25b6bf2dbd670bc1c8b3985",
+          "chars": 11824,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 23408,
+            "output": 945,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "653ecb05441e6cb07c4b45dc1cfc83e28cfd7c56508e37c77ff933aefee05d11",
+          "ms": 26007,
+          "responseHash": "08629053094a2da7de818b6c14e892baa6fda650df850e98214844f1163f98da",
+          "chars": 1704
+        }
+      ],
+      "checks": [
+        {
+          "hash": "4d323bc0b10a8ba1fc0e37d1a40a725f19eb85990403aec19d891bad03e6da85",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "08629053094a2da7de818b6c14e892baa6fda650df850e98214844f1163f98da",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "spans",
+      "arm": "old",
+      "lane": 0,
+      "id": "60d2ee20872d3bdf4067",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18887,
+            "output": 1417,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "0f1119e36615e3ec5b69eb460443ecd6dc05a07a9e3aaef84769e37c3647ecbf",
+          "ms": 40200,
+          "responseHash": "56ffbe11ab3d1698dc60315ff0cc93c7cb65b8056d3389a8e4b26ebe5be4bdb7",
+          "chars": 1794
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12634,
+            "output": 9091,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "6d77fd67fabc52cb4f4d58c726744f3e6ec562866da5736373c2eb4c8b93b590",
+          "ms": 81947,
+          "responseHash": "258b36f765c3be6e7ddf7df66f607b1e975bc016593b8f28acf6a980cdcd49f3",
+          "chars": 9924,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 22795,
+            "output": 918,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "85fad4d4e5821ea1a03fa6885538b256ad04c866d5dedaf1ec45597043f4e7aa",
+          "ms": 23682,
+          "responseHash": "d01da341bad21f3beb9e32bd28086012f10cbd5062f3456a6a4df11e28765495",
+          "chars": 1896
+        }
+      ],
+      "checks": [
+        {
+          "hash": "8e8569cfa51931b485c4f6c5a05cadac1a2c7bd3415373da703d47efea137797",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "d01da341bad21f3beb9e32bd28086012f10cbd5062f3456a6a4df11e28765495",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "spans",
+      "arm": "improved",
+      "lane": 1,
+      "id": "0825c1b60e8db1555843",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18825,
+            "output": 944,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "0f1119e36615e3ec5b69eb460443ecd6dc05a07a9e3aaef84769e37c3647ecbf",
+          "ms": 25146,
+          "responseHash": "d2f03ad4acc56dbacd410e0281cb41fbaad189fae54a8c3c118bfef6d8fc16a8",
+          "chars": 1608
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12550,
+            "output": 7030,
+            "cached": 1630
+          },
+          "parts": 3,
+          "digest": "a69b6eb7aa809ee13542e0565fa7a7925663256f4b753011d7b1c3160ce9bc9c",
+          "ms": 64267,
+          "responseHash": "95e7cc691e9071fa29f7b2441089cf7b9a1ad894e5d9927c858705d3bf264431",
+          "chars": 10124,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 22840,
+            "output": 718,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "fd9c0a02f35a3649f93cbeb2ef8152d8d39883b1b3cb3d022088811833cc5d1c",
+          "ms": 19610,
+          "responseHash": "f9c7e7a26cb786908de0c534cdf059a0098614a98197e305ea55437de9184816",
+          "chars": 1776
+        }
+      ],
+      "checks": [
+        {
+          "hash": "5bd285a0a5afc88831bb8520492fff90ba292e5d850b459befdca691af5f7757",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "f9c7e7a26cb786908de0c534cdf059a0098614a98197e305ea55437de9184816",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "spans",
+      "arm": "none",
+      "lane": 2,
+      "id": "31f2335b2b7c45c989f7",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 41814,
+            "cached": 40361,
+            "output": 1171
+          },
+          "parts": 0,
+          "digest": "0f1119e36615e3ec5b69eb460443ecd6dc05a07a9e3aaef84769e37c3647ecbf",
+          "ms": 32796,
+          "responseHash": "acca4d5ac95a3229001e6c7b62835ef80833e57cae894936096a65744524479c",
+          "chars": 1952
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 8741,
+            "cached": 6614,
+            "output": 5954
+          },
+          "parts": 0,
+          "digest": "6dacfb8e1938718ddaf10ce0e0f517ffef2332239169779abc3ed6ffadefc6ff",
+          "ms": 52460,
+          "responseHash": "eeef00a2723e66dea372021c4aa2be2084eed1a128c7550f99c5389bb9021ead",
+          "chars": 5948,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 30635,
+            "cached": 23485,
+            "output": 749
+          },
+          "parts": 0,
+          "digest": "00811a6eb1641aac4ba2a7c7de5b40f754d6fe34c572aacbc37b7bda2099d4f3",
+          "ms": 22047,
+          "responseHash": "86a42078b40719b4a8f2479a03bd784f199655ceb00d5cd5d7be55f972ad7c72",
+          "chars": 2292
+        }
+      ],
+      "checks": [
+        {
+          "hash": "f60d29cfe0aa39c5c60ae44571e434ff0d9c4647bc12af7fb409cd9aa8f72581",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "86a42078b40719b4a8f2479a03bd784f199655ceb00d5cd5d7be55f972ad7c72",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "trace",
+      "arm": "improved",
+      "lane": 0,
+      "id": "9d11c74de3dae8d5e397",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18836,
+            "output": 1169,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "3bbfb1a2dd692d9f4492037de74b89926b131cadfe183084bf10856e762b94e9",
+          "ms": 36505,
+          "responseHash": "5da30f4cd838874883305f0283a7246dc2cd50ce446a4d290b08a1c6214de753",
+          "chars": 1597
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12397,
+            "output": 7497,
+            "cached": 1630
+          },
+          "parts": 4,
+          "digest": "859cb14254038755727943f0b3fc178cada8e63e2b05a255fe02fb478b1e8c5f",
+          "ms": 67443,
+          "responseHash": "48acf00aa65676053f7c25b1c0ac920edee3d578f85d9e8abae0a56b0d39f445",
+          "chars": 11579,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 23081,
+            "output": 942,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "7bde2274d4e9729c861f0a19b24ba655e3b07682ff494849c94490340d3ad504",
+          "ms": 23609,
+          "responseHash": "787415a1159043ae83096dcee8079cf1a86baa6191471af12b83bc89cec12069",
+          "chars": 2042
+        }
+      ],
+      "checks": [
+        {
+          "hash": "692273602f6505fad454bb1140b978f9af63b19f245fe670b77357dc7a4e35b9",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "787415a1159043ae83096dcee8079cf1a86baa6191471af12b83bc89cec12069",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "trace",
+      "arm": "none",
+      "lane": 1,
+      "id": "bdab4ea9cb49e98e336e",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 27851,
+            "cached": 26471,
+            "output": 868
+          },
+          "parts": 0,
+          "digest": "3bbfb1a2dd692d9f4492037de74b89926b131cadfe183084bf10856e762b94e9",
+          "ms": 25636,
+          "responseHash": "b5cbca44158245542ccd2b4031434f398027c7849ad21dd6118c1813381cd6b7",
+          "chars": 2021
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 8523,
+            "cached": 6614,
+            "output": 5956
+          },
+          "parts": 0,
+          "digest": "762ea72a5a24b3d2e837651caaad1a16e3776866a365cfc5628ad4eb1bf3ef2f",
+          "ms": 54342,
+          "responseHash": "e0a193d54727a102e719ef6eef8688d7c1ccfb3510bd8805e84f1abb302cda19",
+          "chars": 6801,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 30730,
+            "cached": 23487,
+            "output": 629
+          },
+          "parts": 0,
+          "digest": "b6ec4b7463f80a6de3ae8e07d48763a0fdfcea333a280647cd657dc04c7ec1f9",
+          "ms": 20586,
+          "responseHash": "3b1f585fc32fa4fc48892d742632512c566678c50ff9171d96b2ae9b00c62e1d",
+          "chars": 2162
+        }
+      ],
+      "checks": [
+        {
+          "hash": "5d8510da9d550c9f1e22de7f8c6dec33cafb79548dc1ecae7c91e3fac0094fff",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "3b1f585fc32fa4fc48892d742632512c566678c50ff9171d96b2ae9b00c62e1d",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "codex",
+      "task": "trace",
+      "arm": "old",
+      "lane": 2,
+      "id": "5450f1e61c7c5fd6ee68",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18900,
+            "output": 1618,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "3bbfb1a2dd692d9f4492037de74b89926b131cadfe183084bf10856e762b94e9",
+          "ms": 38050,
+          "responseHash": "e423f13abaeb9657ec6e21d1c9a0509584fee9fb91551693dcadbc5bf43219de",
+          "chars": 1524
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12334,
+            "output": 8745,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "f0588eae98debbfd657729c1887c9c2826aba8797c75a3fef203cc998563f3f8",
+          "ms": 78631,
+          "responseHash": "9389336b5893be7d140aa00a4f107851ee14c2d3bc6bbb5f69247877254c3719",
+          "chars": 8987,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "0.179.0",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 22282,
+            "output": 825,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "650bf25a77865d27607d5b632925729fe1dc5a1c1a6ba759d1632ddbc66ea6e4",
+          "ms": 21972,
+          "responseHash": "4143c0ca668dceb982bdf6cdc627014a820a217b9477c8f881933159ee762bf3",
+          "chars": 1675
+        }
+      ],
+      "checks": [
+        {
+          "hash": "80ed81a06dd00dce7262b5d3cede6f5dcb6659ac67378e33f98946b9b1c5316e",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "4143c0ca668dceb982bdf6cdc627014a820a217b9477c8f881933159ee762bf3",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "inventory",
+      "arm": "old",
+      "lane": 3,
+      "id": "361de0a7d76670ced2ea",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11462,
+            "output": 3112,
+            "cached": 10320
+          },
+          "parts": 0,
+          "digest": "3b2253249d734c6f0eb187a36632889f7f7f2b715711da9d81eb84be3968637c",
+          "ms": 33062,
+          "responseHash": "3e15dd151f8813cc24b64d8ebd7e56897268c89f2552e4b03562af896081fd40",
+          "chars": 2725
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7257,
+            "output": 20095,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "54d5d3d39885dee4fc91085887a9f467edf91f331ad284a0298bb231c9bc1060",
+          "ms": 140257,
+          "responseHash": "bb9915e2f4d3918f1493caa15bd66d7a09c25a246891fed5bcfef3060cedd708",
+          "chars": 15557,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 20404,
+            "output": 2196,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "f3a9a57a1bcae6abdb86c28e46ed427c9fb575c0f8606707db8d03ea360e574a",
+          "ms": 24569,
+          "responseHash": "8f0d80ed433354a1c0d5c6650d4d378acb4c67db19ba072e1ee6cb75a183d32e",
+          "chars": 2563
+        }
+      ],
+      "checks": [
+        {
+          "hash": "a4f1cea3b8f93b05735f477a0862d58157aa3cb05065efa6ff035a6de59c2644",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "8f0d80ed433354a1c0d5c6650d4d378acb4c67db19ba072e1ee6cb75a183d32e",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "inventory",
+      "arm": "improved",
+      "lane": 4,
+      "id": "af9cdc4f69e1e3d448b2",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11468,
+            "output": 3305,
+            "cached": 649
+          },
+          "parts": 1,
+          "digest": "3b2253249d734c6f0eb187a36632889f7f7f2b715711da9d81eb84be3968637c",
+          "ms": 34155,
+          "responseHash": "40ed0be146b42903d04f2838912aac76fd4ea8db4810f69373c111f50af6d4a0",
+          "chars": 3461
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7507,
+            "output": 24541,
+            "cached": 0
+          },
+          "parts": 6,
+          "digest": "ed9651ddd0352d39836628782eb868449f7a5ad06d0de9eabac443bcddfa45ff",
+          "ms": 169775,
+          "responseHash": "e6a82270760483ef76181469f51bc3f80dd7995ee109dec5258ce74cd87e5e04",
+          "chars": 21238,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 22980,
+            "output": 3096,
+            "cached": 1630
+          },
+          "parts": 1,
+          "digest": "30966d932cf1f0a0b8029150062e353a0882cb27632b8a2006fe8bf9718d3d97",
+          "ms": 32917,
+          "responseHash": "0f8a9d45a847258cadaee305899d4de79b69ef8cfcfec722d14898c3836f653b",
+          "chars": 2938
+        }
+      ],
+      "checks": [
+        {
+          "hash": "bd1d0fadf2fa438580d6cf9d146c0f1ea5acf7bc4aa4bb908ce74e73fcbe6ab7",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "0f8a9d45a847258cadaee305899d4de79b69ef8cfcfec722d14898c3836f653b",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "inventory",
+      "arm": "none",
+      "lane": 5,
+      "id": "dfeab7a14495d98da8eb",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 7536,
+            "cached": 6264,
+            "output": 2266
+          },
+          "parts": 0,
+          "digest": "3b2253249d734c6f0eb187a36632889f7f7f2b715711da9d81eb84be3968637c",
+          "ms": 24054,
+          "responseHash": "49be08f0be5ac8276bf0bcf2e3f883ac6fe7d83f1bf280fe8260703f31f98ce7",
+          "chars": 3044
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 29005,
+            "cached": 26426,
+            "output": 1706
+          },
+          "parts": 0,
+          "digest": "f06cf1bb541005569c148cb2081c261bd0bff44002f46c0e6accc083805481c4",
+          "ms": 41264,
+          "responseHash": "bd2ece713ba0331ad37e2fca597d8814a120da6ede8129276addde622e898cab",
+          "chars": 5198,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 11628,
+            "cached": 6201,
+            "output": 1735
+          },
+          "parts": 0,
+          "digest": "855ab73935258dacc58d38f505194acc448c99e511f834353223feddd914db2e",
+          "ms": 21680,
+          "responseHash": "ba4d562575d43b3b17df23b66496fc1759b3165787f8406c8a7c8ec404177cde",
+          "chars": 2066
+        }
+      ],
+      "checks": [
+        {
+          "hash": "70a74d569c0068ad6389d9073a1c1d376a246505e9e102b2452c13bde962fcb7",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "ba4d562575d43b3b17df23b66496fc1759b3165787f8406c8a7c8ec404177cde",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "spans",
+      "arm": "improved",
+      "lane": 3,
+      "id": "e8cc833e08c06e834a17",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11429,
+            "output": 3561,
+            "cached": 1630
+          },
+          "parts": 1,
+          "digest": "db90abc345764d9de92ee96c52bef571a2e73a4fd6ff145d1299dfc12a6e7fea",
+          "ms": 34070,
+          "responseHash": "943ede42aa0ac9d0e514fc63a132deb13b29997c3371f9dbc052aa55076b549c",
+          "chars": 2554
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7359,
+            "output": 22728,
+            "cached": 0
+          },
+          "parts": 5,
+          "digest": "e534f87b2fdb41c93c4c33e7208128435214ba25e1f0045df8832e72636fa79c",
+          "ms": 145875,
+          "responseHash": "747b5ec746d2f49345cee83e1aefe6d119240aca3bb877bfe5587a835850a3fc",
+          "chars": 16619,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 20957,
+            "output": 3000,
+            "cached": 1630
+          },
+          "parts": 1,
+          "digest": "1013c572311a701c8c9b7cd1dcfbedcc6fd7dfe810d9168bc05d7e783392f2b9",
+          "ms": 29271,
+          "responseHash": "41f6adbee4eb41f438fe655d81dcdb8ba27fe29bd96a0dd4a2db59775d8d2b8d",
+          "chars": 3273
+        }
+      ],
+      "checks": [
+        {
+          "hash": "b6405e01615f9e6e5ef741af18858a01879b29c1c2139db5f1a7bd0d78cdc236",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "41f6adbee4eb41f438fe655d81dcdb8ba27fe29bd96a0dd4a2db59775d8d2b8d",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "spans",
+      "arm": "none",
+      "lane": 4,
+      "id": "fe6d74fcd183120da5b6",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 7510,
+            "cached": 6777,
+            "output": 2437
+          },
+          "parts": 0,
+          "digest": "db90abc345764d9de92ee96c52bef571a2e73a4fd6ff145d1299dfc12a6e7fea",
+          "ms": 23733,
+          "responseHash": "4dcfd45120ed8dbff00997d13637f6616ad1eb4db6faa267853ed5b6e2de4856",
+          "chars": 3140
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 43251,
+            "cached": 37331,
+            "output": 1749
+          },
+          "parts": 0,
+          "digest": "f54805b7ae707edfc6a1980115bdbc83bd6e165b3a934fa06e9d0719cc98b85a",
+          "ms": 44904,
+          "responseHash": "4cc510dd1a7af021e55864acfdf6da47629708bc9d2be512b126c8642ed2535a",
+          "chars": 4119,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 11391,
+            "cached": 6649,
+            "output": 3820
+          },
+          "parts": 0,
+          "digest": "3046652d56f312aadb6466f4193e06853f1bca80ead6f15a71f2d5d69f4ef6d9",
+          "ms": 34702,
+          "responseHash": "d2825270dc2dbce455945a18abdbb57914dd5330e3b9b41396343a8a200544f4",
+          "chars": 3700
+        }
+      ],
+      "checks": [
+        {
+          "hash": "e5c4a3489fab6e46125ed5d2eb953c9614ceb2aec89676e907eea6928ccc2a97",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "d2825270dc2dbce455945a18abdbb57914dd5330e3b9b41396343a8a200544f4",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "spans",
+      "arm": "old",
+      "lane": 5,
+      "id": "0a14e2eb0a8103420206",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11425,
+            "output": 3395,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "db90abc345764d9de92ee96c52bef571a2e73a4fd6ff145d1299dfc12a6e7fea",
+          "ms": 33857,
+          "responseHash": "561ca2b4310512af7b3973e821d69b4c44b9381d500864fcbef744a3d559aa8b",
+          "chars": 2671
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7265,
+            "output": 20611,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "646548f4ac5fb4bf09383aaae1f6820be95bc20d0da5d7cacca07cb9f150af77",
+          "ms": 133821,
+          "responseHash": "f17ff0b9ee8d08eca0e1d4d0915d01b10fe44a0e8bd5e11e5057ddd05de53cd7",
+          "chars": 11363,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 18503,
+            "output": 3697,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "bc37271d43273695fab1e4703668bf894653fc9d9ae5c1a45d81bdbab2616b55",
+          "ms": 36942,
+          "responseHash": "88073eaa57ca818ef722b388053cb17ac00970326c94e2204f56d1b77a41c0c1",
+          "chars": 3885
+        }
+      ],
+      "checks": [
+        {
+          "hash": "3ee1a6cb06746049eb4e57f3df5753019ff318a1e77ecc96b49cb2fe3c208e35",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "88073eaa57ca818ef722b388053cb17ac00970326c94e2204f56d1b77a41c0c1",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "trace",
+      "arm": "none",
+      "lane": 3,
+      "id": "02b57b426ceaad2d49ad",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 7504,
+            "cached": 5282,
+            "output": 2422
+          },
+          "parts": 0,
+          "digest": "0344dc7cdfa3cc762485bf79a34b197b56b352a76ed279096fa05fecd44fb931",
+          "ms": 26462,
+          "responseHash": "e1708b97504980e52eb6e9853731f5b607b93e5b5e83ede3bab4c24fd3254aa8",
+          "chars": 1895
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 28708,
+            "cached": 23480,
+            "output": 1689
+          },
+          "parts": 0,
+          "digest": "3ed2a54ff198507f94f7831438e6693437407b5833fda3fc360c996159e236bc",
+          "ms": 42979,
+          "responseHash": "187ddd13115d842a9b975a69ad64e4379bbcd94e4d06c1e87349725aa4c8b573",
+          "chars": 4769,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353 (Claude Code)",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 10640,
+            "cached": 6201,
+            "output": 1952
+          },
+          "parts": 0,
+          "digest": "4c8c165825ee131004388ef6646afe21f6902d0bde763843c8ca977c42ce3635",
+          "ms": 22158,
+          "responseHash": "dfc6f67598285622c5c77b52cec75f94fbfa3ece58390babe986500431be0a6c",
+          "chars": 1871
+        }
+      ],
+      "checks": [
+        {
+          "hash": "dc93f68ca3cd630d3bb550be96d7e7aaa74f1c974f3b64fe6898957cba1dff62",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "dfc6f67598285622c5c77b52cec75f94fbfa3ece58390babe986500431be0a6c",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "trace",
+      "arm": "old",
+      "lane": 4,
+      "id": "5082554db533145c9289",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11426,
+            "output": 3260,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "0344dc7cdfa3cc762485bf79a34b197b56b352a76ed279096fa05fecd44fb931",
+          "ms": 36481,
+          "responseHash": "7c3eaa3858d1e885b1f21d9964ee0aafb489e5226a5ebbd7b1bc6765c9bd85ea",
+          "chars": 3434
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7411,
+            "output": 19603,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "c571a261a0bdfc0b1be3654eebc5c5c714579d70a7904a678902f3ce23b81357",
+          "ms": 132562,
+          "responseHash": "2b6eb4426a99b03fc30503e410e2b5c6dd846c4b8959a4e7dacff159de66027d",
+          "chars": 13841,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 20124,
+            "output": 2006,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "c5ef683e9a318fce098235103e189dcfec01f7092cb85348d8191261e9fec797",
+          "ms": 22850,
+          "responseHash": "8647da95f0d15e6d0310707c27ba706fb9a4ba35f9ee83f15aae43f833e9fbfe",
+          "chars": 2375
+        }
+      ],
+      "checks": [
+        {
+          "hash": "9f60f354844c42b2e3f3dd7b3f6fad46213bfb3bcb3156f424ba5dac04ac2081",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "8647da95f0d15e6d0310707c27ba706fb9a4ba35f9ee83f15aae43f833e9fbfe",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "claude",
+      "task": "trace",
+      "arm": "improved",
+      "lane": 5,
+      "id": "961b0a67f9ca6b822fa8",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11434,
+            "output": 3378,
+            "cached": 649
+          },
+          "parts": 1,
+          "digest": "0344dc7cdfa3cc762485bf79a34b197b56b352a76ed279096fa05fecd44fb931",
+          "ms": 35091,
+          "responseHash": "5fdc6c3c00480b7f7a6c61bac8206bef2b98c2d77c01ec762d73f57564797651",
+          "chars": 2972
+        },
+        {
+          "role": "peer1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 7298,
+            "output": 23325,
+            "cached": 0
+          },
+          "parts": 6,
+          "digest": "77c106f6e30d6f592ca7254ba11ddccc58f2bf5c5da7f3c876ac8942e0cd90fd",
+          "ms": 156496,
+          "responseHash": "c9f329316919de37c70833de6cdd9c3a0885aed57a913f5fd035ca6fde40621a",
+          "chars": 19065,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 21895,
+            "output": 1923,
+            "cached": 1630
+          },
+          "parts": 1,
+          "digest": "95f5263a7a1b033675aaf2e7652819c367d8ad324400e94c170f09ffd170456b",
+          "ms": 22023,
+          "responseHash": "53c0e81bcb734439d53f3176463f5853d4da0a986b4b477da45929834340fded",
+          "chars": 2147
+        }
+      ],
+      "checks": [
+        {
+          "hash": "c7b0d3c08a6e71f32b0c7287b61255e8c971946a92190a1cb584df752728814a",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "53c0e81bcb734439d53f3176463f5853d4da0a986b4b477da45929834340fded",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "agy",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "inventory",
+      "arm": "improved",
+      "lane": 6,
+      "id": "48b242feeabb8635b055",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6112,
+            "output": 5222,
+            "cached": 0
+          },
+          "parts": 2,
+          "digest": "57150ecff99cc7296951fb2b1074eb18a48094777753aaaf914af6e39737d423",
+          "ms": 45832,
+          "responseHash": "c325bb8f477e8d2cf83c9780b0a73a140c92b03a76e0a795e9eea93e81c47787",
+          "chars": 3741
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 13418,
+            "output": 10907,
+            "cached": 1630
+          },
+          "parts": 4,
+          "digest": "8bfa9c835a7917f4a193fdad3e207fb0405085cc94d44ab507792143e68c42b8",
+          "ms": 94420,
+          "responseHash": "fedc67a4b882417cfc6c10515f9368d3558f43dee4e0e71d60bd89890f3e13ce",
+          "chars": 12227,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11420,
+            "output": 12411,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "35bd1f8f4fca155f75760053d6dd20a9c0d879ff3fad4ea4ed28d64e809fcde9",
+          "ms": 86035,
+          "responseHash": "dc0870a83458aaab802fbd50c09f048856012195aa3615635b7918fe06c16257",
+          "chars": 3042
+        }
+      ],
+      "checks": [
+        {
+          "hash": "30cb944eb6e109894a553640da90f3d23ca0b7b7ff9ffbd93a39b5f138463d57",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "fa0506e31b13a72042ff49fdfc44bb33f850899cf93d2d7412fa35d8aeea2548",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "inventory",
+      "arm": "none",
+      "lane": 7,
+      "id": "03d8b1d9fd605c336b7b",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 16410,
+            "cached": 11154,
+            "output": 3777
+          },
+          "parts": 0,
+          "digest": "57150ecff99cc7296951fb2b1074eb18a48094777753aaaf914af6e39737d423",
+          "ms": 37001,
+          "responseHash": "403423c104eea51c7eb267a912480597f9a8a1ff28bbfda2925ebdfee9132c9f",
+          "chars": 3105
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 29066,
+            "cached": 23478,
+            "output": 1821
+          },
+          "parts": 0,
+          "digest": "b8a09c04777b345f8de1b16f9d733ae35b2576e1427f54c428fa87469159536b",
+          "ms": 44142,
+          "responseHash": "ab6b7124d91308ab5f481020d47fdf62b1903e8738f291f022ec6640c21d010a",
+          "chars": 5517,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 17028,
+            "cached": 13476,
+            "output": 10151
+          },
+          "parts": 0,
+          "digest": "f23993b4cd8c5dc92b4e486ea41fb1c49a1b5db76e13aeb2cb800759503c7e27",
+          "ms": 73471,
+          "responseHash": "4f1df5a38bdc3f23e22d6e4ad7165ed9d2486aba799d2965f1e3e445ba72ba20",
+          "chars": 2529
+        }
+      ],
+      "checks": [
+        {
+          "hash": "ee8d634c0022363b1eb86c8dfe940c60803967339426d171b742d29f6785bd94",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "ca1aaf64ccb0d6d6aae26a1b6f187ab73df35a8e3bbfd027e2bf0f50e4e6c660",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "inventory",
+      "arm": "old",
+      "lane": 8,
+      "id": "671803a5ab724802c747",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6112,
+            "output": 7126,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "57150ecff99cc7296951fb2b1074eb18a48094777753aaaf914af6e39737d423",
+          "ms": 58189,
+          "responseHash": "d4ef7f0320e4d4e00f53b72023ee4030f42385667d528722ca47349a9c3575f5",
+          "chars": 3821
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 13474,
+            "output": 10464,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "0b72b69805ebb112ff1f782668d63ac778fe3ef79ace6e80b77e2ec383d285ad",
+          "ms": 92486,
+          "responseHash": "0884ec732d7b003d17da6413f7eb9c5e329558854e1e71934b6a37f45e7a5aba",
+          "chars": 10705,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11054,
+            "output": 7162,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "90bbb647f7c332b0728119762500f0c71d1d3fdf975234435650b48b85977e70",
+          "ms": 52906,
+          "responseHash": "715f90b6edefd6a35eafc6ae923625adebe9c9cfc715ebf3d6a63704d49fb02c",
+          "chars": 2981
+        }
+      ],
+      "checks": [
+        {
+          "hash": "c48e1e232289ebba9f66d92f1da9926c0056f4e824a563a9cbbe9c8a72d3ae0f",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "d3ae93d55560b50939ac4e3759c5eb1f3e9413040ec5054e62f65204cad60a85",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "spans",
+      "arm": "none",
+      "lane": 6,
+      "id": "9118b3d836f260202484",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 16357,
+            "cached": 11153,
+            "output": 6803
+          },
+          "parts": 0,
+          "digest": "77c2e01758d04d3675a05d8bc74b7ffa0fd4e7b7fb20d7cb1c93036096faa55f",
+          "ms": 56909,
+          "responseHash": "07562cc46c966fec689f7ef3413172b69199fd721972b2035b9f04f5dfba5617",
+          "chars": 3425
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 29304,
+            "cached": 23480,
+            "output": 1608
+          },
+          "parts": 0,
+          "digest": "1e78ab376bdb6403909eb518ca1b3480d4344194fab43a7a1fee328f8d7a8455",
+          "ms": 39574,
+          "responseHash": "951e376c3a2210e27ef397e7d1967aa1e1512722d1569b74d1cba70233f0189c",
+          "chars": 4905,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 17106,
+            "cached": 13474,
+            "output": 14098
+          },
+          "parts": 0,
+          "digest": "b440382f949226cef1bd90067f9744ff3a38ff7d5542770499378bc5fcf10261",
+          "ms": 89821,
+          "responseHash": "a2cc0abc4caf4a73815b5148312b436c127874d83316143dec1a34014c93371f",
+          "chars": 4144
+        }
+      ],
+      "checks": [
+        {
+          "hash": "1859ecb23f0e4f5f52dfb0f9f28ba306c7a15c2fed947f4eacea18683980f398",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "40fb9fe84913373d07d5788304b1c2806e8224b62539d7682b4573a939306f0d",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "spans",
+      "arm": "old",
+      "lane": 7,
+      "id": "3ed513e6aa4093133c34",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6081,
+            "output": 10726,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "77c2e01758d04d3675a05d8bc74b7ffa0fd4e7b7fb20d7cb1c93036096faa55f",
+          "ms": 75973,
+          "responseHash": "c232bc3d0e07814264075189c2045d51684d1f2d5b96f119dece1eac8a82e850",
+          "chars": 3926
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 13897,
+            "output": 8945,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "72350377efdcf4225b19f4e0ef7e32778f310b0e1affea6aa464a7682831112b",
+          "ms": 79989,
+          "responseHash": "85ba5ccd4edc4b2ed11ec8cf906facbd0245ffbc8374e19b634db12c5a125f08",
+          "chars": 6979,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 10313,
+            "output": 15575,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "ce9a2f3b7d13f21e4648cb47876264ab1e4070b4ed5c71204ba762dfaa321fb2",
+          "ms": 97250,
+          "responseHash": "50278d722f36a140e3c9be8035b35ed9983b6bb7d0ce89e9a062d054f6b70647",
+          "chars": 4607
+        }
+      ],
+      "checks": [
+        {
+          "hash": "0a84c2746e4bb1b2d446ef6ba3e417f13957adf993ffaf8e7d603e3d5fa29d08",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "8f8391329102a6251c6c9f75318d5d2c6a6f66f2f369ee00f2414d10ff168fa5",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "spans",
+      "arm": "improved",
+      "lane": 8,
+      "id": "03f20b1237cc93657b27",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6081,
+            "output": 8867,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "77c2e01758d04d3675a05d8bc74b7ffa0fd4e7b7fb20d7cb1c93036096faa55f",
+          "ms": 63862,
+          "responseHash": "cef50eaa571f1842cf0b4062a1b0260119765ea550a27e104e4713c0b35a6baf",
+          "chars": 3423
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 13683,
+            "output": 10530,
+            "cached": 1630
+          },
+          "parts": 3,
+          "digest": "c389527731eca14821b0163ce4490b80b74b8e38a21ffb1e2c5f018484d0ea0b",
+          "ms": 92727,
+          "responseHash": "53b61cd6a37d622d6ec04478bc49dbf35bfd7c5e591aa2fffdaa381b0185d720",
+          "chars": 10123,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11120,
+            "output": 12440,
+            "cached": 0
+          },
+          "parts": 2,
+          "digest": "d406cb6e854473f995dc1d4ea7d76e1cd7aafb453bef57a76d066a1ee03ffbbd",
+          "ms": 80922,
+          "responseHash": "54852e15e34728a12d6654198bc16cad83b284b51a91e89cb3596fb2b39a5ae2",
+          "chars": 4102
+        }
+      ],
+      "checks": [
+        {
+          "hash": "2e3c6d9efda903381feaf6eb0b7a1ff708d8bb75e4de4fabc0a63eb351787e6c",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "1aab25cf585c305becd71823d70143abb407d11421f29ad96abbb04245bbb26b",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "trace",
+      "arm": "old",
+      "lane": 6,
+      "id": "448c8c91cdec93b89102",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6087,
+            "output": 7294,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "0d2c1cbaf83e94949cf71684f49a7d06d947d760d8848c322c4e6eb800116c75",
+          "ms": 56764,
+          "responseHash": "b8a444b75c6681b96afd20e641e0dc4f11cfc4f0481e8c50d232cfeda47f9d4b",
+          "chars": 2598
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 12872,
+            "output": 7914,
+            "cached": 1630
+          },
+          "parts": 0,
+          "digest": "69a8aea08dc7825c1edcb530d743f5f9ac53e13a5b0aa7f1e47051c72af12ce6",
+          "ms": 72596,
+          "responseHash": "850a092a12e323315830a13dc09b2e4fc37f91e5f459d87ed19c4f7022079084",
+          "chars": 8052,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 9724,
+            "output": 9125,
+            "cached": 0
+          },
+          "parts": 0,
+          "digest": "11b26aaf264d08724dcd7ab30edfc4d07f5e40be95b4bbb72e5cf1a473d6bd75",
+          "ms": 65548,
+          "responseHash": "8dbab457d447a19ee898bba1793a3d7b5e6cc0fec759d66771cf0088e6a7e0c5",
+          "chars": 1888
+        }
+      ],
+      "checks": [
+        {
+          "hash": "3ecfc6bc563e4ca95800d1624e54158f4b0de3a91349ec794210b672c2cb8a08",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "902d77fe2a70093cb9ead5179ac3b329fdf68c25d80be0733b511dd7d06ff5b2",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "trace",
+      "arm": "improved",
+      "lane": 7,
+      "id": "8d62b4d52c06bf19c7a9",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 6087,
+            "output": 8694,
+            "cached": 0
+          },
+          "parts": 2,
+          "digest": "0d2c1cbaf83e94949cf71684f49a7d06d947d760d8848c322c4e6eb800116c75",
+          "ms": 64422,
+          "responseHash": "51b6e4532c37b2cdfcd868fae2fd70e8896a70980f52ed4e3a4bfd151a73ea36",
+          "chars": 3811
+        },
+        {
+          "role": "peer1",
+          "provider": "claude",
+          "model": "claude-opus-5-5",
+          "observed": "claude-opus-5-5",
+          "version": "2.1.353",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 13449,
+            "output": 11096,
+            "cached": 1630
+          },
+          "parts": 4,
+          "digest": "669dcf66f6d64958d038e3f0db9101e7a975de86646a939503cedab1c55f593d",
+          "ms": 97222,
+          "responseHash": "51daab171392d991352e021e2ed3f964a6bdc1adab57d495adf81cbeeb437e31",
+          "chars": 12617,
+          "structured": true
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": null,
+          "tokens": {
+            "input": 11657,
+            "output": 10506,
+            "cached": 0
+          },
+          "parts": 1,
+          "digest": "fa7c5e7ad53a5266a2843a08d981bc4016d28a16478f7884b5dddf938ca8359d",
+          "ms": 73615,
+          "responseHash": "6274b1939509af0821a451e97ca168e0edf6a391d56dc177fe28630859b7e8cd",
+          "chars": 2341
+        }
+      ],
+      "checks": [
+        {
+          "hash": "ccc925feddeeb728e9590c899fbeccf2e2a1bf7c1bf17bd1d154380912a24b45",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "a7b2a011c007a12754ccb2c3ebce175626ad782efbcceafeb796641946f978f2",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "claude",
+      "success": true
+    },
+    {
+      "lead": "agy",
+      "task": "trace",
+      "arm": "none",
+      "lane": 8,
+      "id": "5d083d1c82d26b0b99ba",
+      "calls": [
+        {
+          "role": "draft",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 16349,
+            "cached": 11156,
+            "output": 6863
+          },
+          "parts": 0,
+          "digest": "0d2c1cbaf83e94949cf71684f49a7d06d947d760d8848c322c4e6eb800116c75",
+          "ms": 55450,
+          "responseHash": "730196fa0b7d3c84cabf388a25aaa4d2a4d306f2fbfb51cf4aa6e2dba11053cc",
+          "chars": 2367
+        },
+        {
+          "role": "peer1",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "observed": "gpt-6.3-astra",
+          "version": "codex-cli 0.179.0",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 44267,
+            "cached": 38126,
+            "output": 1864
+          },
+          "parts": 0,
+          "digest": "0d3e8dcaddc583e765e6cfd4ddd1cc5bddbc3cef343513049632d161ea7afb42",
+          "ms": 46901,
+          "responseHash": "98c96eca58f02712075fe02dc8688b78d9da90997fe3c9bdc76c8db45cd2ec72",
+          "chars": 5900,
+          "structured": false
+        },
+        {
+          "role": "revision1",
+          "provider": "agy",
+          "model": "gemini-4-neon-high",
+          "observed": "gemini-4-neon-high",
+          "version": "1.6.1",
+          "status": "complete",
+          "error": "",
+          "tokens": {
+            "input": 16757,
+            "cached": 13466,
+            "output": 13393
+          },
+          "parts": 0,
+          "digest": "9c513717202ab7f40edbf21a5f1dc9d7ceb244272548b162c1fc5a6593cc075a",
+          "ms": 94218,
+          "responseHash": "4099b90226a78f3cb977e3f9c17dd42fc80c2c5ef01d257865976a59a8d0c767",
+          "chars": 2303
+        }
+      ],
+      "checks": [
+        {
+          "hash": "439af9b4c289697a9ae5bf554cdcbd6666cb50fcc4dba448c75d3f3ac9428c08",
+          "pass": false,
+          "publicPassed": 0,
+          "hiddenPassed": 0
+        },
+        {
+          "hash": "8028f8fec00489fc078a6eae035ab4b71e19626d5edb1314f80b164b193548e3",
+          "pass": true,
+          "publicPassed": 6,
+          "hiddenPassed": 50
+        }
+      ],
+      "reason": "passed",
+      "chosen": true,
+      "peer": "codex",
+      "success": true
+    }
+  ]
+}
