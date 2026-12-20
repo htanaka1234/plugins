@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 
 const image = process.env.PSTACK_TEST_AGY_IMAGE;
-test('offline guest round-trips scoped files and rejects unexpected output', { skip: !image }, () => {
+test('offline guest starts agy under Landlock and round-trips scoped files', { skip: !image }, t => {
   const engine = process.env.PSTACK_TEST_AGY_ENGINE ?? 'podman';
   assert.ok(['docker', 'podman'].includes(engine));
   const output = execFileSync(engine, ['run', '--rm', '--pull=never', '--network=none', '--read-only',
@@ -14,7 +14,7 @@ test('offline guest round-trips scoped files and rejects unexpected output', { s
     job=0123456789abcdef0123456789abcdef
     $guest boot &
     echo fixture | $guest restore
-    $guest run $job 15 --version >/dev/null
+    $guest run $job 15 --version
     echo '[["src/a","YQ==",false],["b",null,false],["c","Yw==",true]]' | $guest seed-work $job 15
     $guest run $job 15 --version >/dev/null
     cd "$HOME/jobs/$job/work"
@@ -38,5 +38,8 @@ test('offline guest round-trips scoped files and rejects unexpected output', { s
     $guest clean $job
     test ! -e "$HOME/jobs/$job"
   `], { encoding: 'utf8', timeout: 60000, windowsHide: true });
-  assert.deepEqual(JSON.parse(output), ['ZWRpdA==', 'bmV3', null]);
+  const [version, edits] = output.trim().split('\n');
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  t.diagnostic('agy --version under Landlock: ' + version);
+  assert.deepEqual(JSON.parse(edits), ['ZWRpdA==', 'bmV3', null]);
 });

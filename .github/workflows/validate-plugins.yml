@@ -39,6 +39,20 @@ jobs:
           test "$platform" = linux/arm64
       - name: Verify Landlock isolation in the arm64 guest
         run: node --test adapters/codex/tests/agy-guest-integration.mjs
+      - name: Build the official agy image and start it under Landlock
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PSTACK_TEST_AGY_ENGINE: docker
+        run: |
+          image=$(node --input-type=module <<'JS'
+          import { buildGuest } from './adapters/codex/runtime/agy-engine.mjs';
+          import { tmpdir } from 'node:os';
+          console.log(await buildGuest('docker', tmpdir()));
+          JS
+          )
+          test -n "$image"
+          docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' "$image"
+          PSTACK_TEST_AGY_IMAGE="$image" node --test adapters/codex/tests/agy-guest.test.mjs
 
   validate:
     runs-on: ubuntu-latest
