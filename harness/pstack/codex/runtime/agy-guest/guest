@@ -21,6 +21,9 @@ save_seed() {
 
 case "$1" in
 boot)
+    if test "${PSTACK_AGY_EGRESS:-}" = allowlist; then
+        python3 -I /opt/pstack/egress.py relay &
+    fi
     mkdir -p "$HOME/seed" "$HOME/jobs" "$XDG_RUNTIME_DIR" "$HOME/.local/share/keyrings"
     chmod 700 "$HOME"
     dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile

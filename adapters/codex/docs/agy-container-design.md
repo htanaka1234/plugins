@@ -12,7 +12,25 @@ worker は指定コミットから許可されたファイルだけを複製す�
 
 Windows の Docker Desktop と Podman machine で、試験イメージの再起動後は各4件、配布用 Dockerfile の新規ビルドでは初回作成・削除後の再作成・ID 保存済み登録前からの復旧を各2件ずつ同時投入し、全20件が期待した応答を返した。最後の条件は未起動個体の登録を保留状態に戻して再現し、復旧後も両方の完全な ID が一致した。認証には検証用アカウントの既存ログインを DPAPI で保存して使用した。新しい対話ログインと Windows 以外のホストでの実行は未確認。
 
-ゲストは同一 UID の専用 HOME、Landlock、読み取り専用の認証シードを使う。CLI が列挙する60ツールについて、review はすべて、worker はファイルの参照・検索・編集以外の操作を拒否するよう要求する。操作の完全な禁止、宛先ごとの通信制限、敵対する利用者間の分離は保証しない。機密情報や信頼できない入力には利用しない。Linux amd64 または arm64 と Landlock ABI 6 以上が必要。
+ゲストは同一 UID の専用 HOME、Landlock、読み取り専用の認証シードを使う。CLI が列挙する60ツールについて、review はすべて、worker はファイルの参照・検索・編集以外の操作を拒否するよう要求する。操作の完全な禁止、敵対する利用者間の分離は保証しない。機密情報や信頼できない入力には利用しない。Linux amd64 または arm64 と Landlock ABI 6 以上が必要。
+
+## ゲストの外向き通信
+
+`agy-container setup --egress bridge|allowlist|none` でプロファイルとエンジンごとに固定する。省略時と従来の登録は `bridge` で、宛先を制限しない。モードを変える場合は別のプロファイルを使う。同名の登録でモードが異なるときはエンジンの自動選択を拒否する。
+
+`allowlist` と `none` はゲストを `--network=none` で起動する。`allowlist` のみ、ゲストのループバックから世代別の Unix ソケットを経由して専用プロキシに接続する。プロキシは [Google の接続先一覧](https://antigravity.google/docs/business/networking/) のうち [egress.py](../runtime/agy-guest/egress.py) に列挙したホストの 443 番に限り、CONNECT の宛先と TLS の SNI が一致した場合に転送する。許可先に送る内容や暗号化された HTTP ヘッダーは検査しない。プロキシが止まっても直接接続には切り替わらない。`none` では認証情報を復元せず、ログインとタスクを拒否する。ホストによるリリース確認とイメージのビルドは制限の対象外。
+
+現行の Dockerfile からイメージをビルドした後、リポジトリのルートで次を実行する。Podman では `docker` を `podman` に置き換える。テストは一時プロファイルを作成し、認証情報やコードを送らずに Google への HTTPS 接続、許可外の宛先、直接接続、プロキシ停止と再起動を確認する。
+
+```sh
+node adapters/codex/tests/agy-egress-integration.mjs docker localhost/pstack-agy:latest
+```
+
+### 認証済み推論の確認（Windows、agy 1.6.1）
+
+Docker Desktop と Podman machine で、同じアカウントを一時ゲストに復元して確認した。ゲストのネットワークインターフェースは両方とも `lo` のみだった。`login --status` と review の初期化が成功し、`gemini-4-neon-low` に 137 × 29 を尋ねると両方とも `3973` を返し、終了コードは 0 だった。リポジトリのファイルは送信していない。新規ログインや他の契約・リージョンは未検証。
+
+初回は OAuth 接続時の ECH GREASE をプロキシが拒否したため、`allowlist` のゲストだけに `GODEBUG=tlsechgrease=0` を設定した。プロキシは引き続き ECH 拡張を拒否する。また、利用資格の確認で `www.googleapis.com/oauth2/v2/userinfo` が必要だったため、`www.googleapis.com` を許可した。暗号化されたパスは検査できず、このホストの別の API にも接続できる。
 
 ## 配布版の自動回収と削除直後の復旧（Windows）
 

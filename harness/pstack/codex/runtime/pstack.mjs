@@ -50,7 +50,8 @@ Run options:
   --agy-engine <engine>      auto, docker or podman (default auto)
 
 Manage a trusted local image and login outside the repository
-  node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image>
+  node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image> [--egress bridge|allowlist|none]
+  --egress defaults to bridge. Use none for offline checks only.
   node pstack.mjs agy-container login|status|start|stop|rebuild --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
   --exclude-provider <id>  Exclude an author CLI and vendor from judging (repeatable)
@@ -254,7 +255,8 @@ async function main() {
   if (command === 'agy-container') {
     assertOrchestrator();
     const [action, ...rest] = args;
-    const { values } = parseArgs({ args: rest, options: optionsFor('profile', 'engine', 'image') });
+    const { values, tokens } = parseArgs({ args: rest, tokens: true, options: optionsFor('profile', 'engine', 'image', 'egress') });
+    if (tokens.filter(token => token.name === 'egress').length > 1) throw new Error('Specify --egress only once.');
     const { manageContainer } = await import('./agy-container.mjs');
     const target = readGlobalConfig().providers?.agy?.container;
     if (target?.registration && target.profile === values.profile && target.engine === values.engine) {

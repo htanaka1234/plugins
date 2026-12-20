@@ -96,5 +96,5 @@ export async function refreshImage(cli, dir, profile, current, force, check) {
     token?.fill(0);
     verified?.fill(0);
   }
-  return { image, connection: current.connection, ...release, versioned: true };
+  return { image, connection: current.connection, egress: current.egress, ...release, versioned: true };
 }

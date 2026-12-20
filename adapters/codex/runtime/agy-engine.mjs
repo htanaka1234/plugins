@@ -15,6 +15,7 @@ const homeRoot = join(homedir(), '.pstack-agy');
 const root = windows && process.env.LOCALAPPDATA && !existsSync(homeRoot)
   ? join(process.env.LOCALAPPDATA, 'pstack-agy') : homeRoot;
 const engines = ['podman', 'docker'];
+const modes = ['bridge', 'allowlist', 'none'];
 const fullID = /^[a-f0-9]{64}$/;
 const self = fileURLToPath(import.meta.url);
 
@@ -138,6 +139,8 @@ function read(dir) {
   if (!existsSync(path)) return;
   if (!lstatSync(path).isFile()) throw Error('Unsafe engine registration');
   const record = JSON.parse(readFileSync(path, 'utf8'));
+  if (!('egress' in record)) record.egress = 'bridge';
+  if (!modes.includes(record.egress)) throw Error('Invalid registered egress mode');
   if (!/^(sha256:)?[a-f0-9]{64}$/.test(record.image) || (record.id && !fullID.test(record.id)) ||
       (record.gen && !/^[a-f0-9]{32}$/.test(record.gen))) throw Error('Invalid engine registration');
   return record;
@@ -210,37 +213,68 @@ export async function buildGuest(engine, dir) {
   return build(cli, dir);
 }
 
-export async function setupEngine(profile, engine, image) {
+export async function setupEngine(profile, engine, image, egress = 'bridge') {
+  if (!modes.includes(egress)) throw Error('Invalid egress mode');
   validateImageName(image);
   return locked('engine', async () => {
     const dir = directory(profile, engine, true);
     const existing = read(dir);
+    if (existing && existing.egress !== egress) {
+      throw new AgentError('permission-unsupported', 'Egress is pinned. Use a new profile for a different mode.');
+    }
     const cli = await local(engine, existing?.connection);
     if (!await online(cli)) await start(cli);
     const info = await inspectImage(cli, image);
     if (info.Os !== 'linux' || info.Architecture !== await engineArch(cli)) throw Error('Invalid agy image for this engine');
     if (existing && existing.image !== info.Id) throw Error('Image already pinned. Use a new profile');
-    if (!existing) write(dir, { image: info.Id, connection: cli.args[0] === '--connection' ? cli.args[1] : undefined });
-    return { engine, image: info.Id };
+    if (!existing) write(dir, { image: info.Id, egress, connection: cli.args[0] === '--connection' ? cli.args[1] : undefined });
+    return { engine, image: info.Id, egress };
   });
 }
 
 const name = gen => 'pstack-agy-' + gen;
 const cidPath = (dir, gen) => join(dir, gen + '.cid');
 
-export function verifyContainer(c, { id, image, gen }) {
+const socketDir = '/opt/pstack/socket';
+const proxyScript = '/opt/pstack/egress.py';
+const proxyEnv = ['PSTACK_AGY_EGRESS=allowlist', 'GODEBUG=tlsechgrease=0', 'HTTPS_PROXY=http://127.0.0.1:3128',
+  'https_proxy=http://127.0.0.1:3128', 'NO_PROXY=localhost,127.0.0.1', 'no_proxy=localhost,127.0.0.1'];
+
+function spec({ gen, egress = 'bridge' }, proxy) {
+  if (!modes.includes(egress) || proxy && egress !== 'allowlist') throw Error('Invalid egress configuration');
+  return {
+    name: name(gen) + (proxy ? '-proxy' : ''),
+    network: proxy || egress === 'bridge' ? 'bridge' : 'none',
+    volume: egress === 'allowlist' ? name(gen) + '-socket' : null,
+    env: !proxy && egress === 'allowlist' ? proxyEnv : [],
+    entrypoint: proxy ? ['/usr/bin/python3'] : ['/opt/pstack/guest', 'boot'],
+    cmd: proxy ? ['-I', proxyScript, 'proxy'] : [],
+  };
+}
+
+export function verifyContainer(c, { id, image, gen, egress }, proxy = false) {
+  const expected = spec({ gen, egress }, proxy);
   const h = c.HostConfig;
   const config = c.Config;
   const empty = obj => !Object.keys(obj ?? {}).length;
   // Podman expands ALL to the default capability set in inspect.
   const dropped = image.startsWith('sha256:') ? ['ALL'] : ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER',
     'CAP_FSETID', 'CAP_KILL', 'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
-  if (!fullID.test(id) || c.Id !== id || c.Image !== image || c.Name.replace(/^\//, '') !== name(gen) ||
+  const mount = c.Mounts?.[0];
+  const safeMount = expected.volume ? c.Mounts?.length === 1 && mount.Type === 'volume' &&
+    mount.Name === expected.volume && mount.Destination === socketDir && mount.RW === proxy : empty(c.Mounts);
+  // Podman also lists the named volume in HostConfig.Binds.
+  const safeBinds = empty(h.Binds) || expected.volume && h.Binds.length === 1 &&
+    h.Binds[0].startsWith(expected.volume + ':' + socketDir + ':');
+  if (!fullID.test(id) || c.Id !== id || c.Image !== image || c.Name.replace(/^\//, '') !== expected.name ||
       config.Labels?.['pstack.agy'] !== gen || config.User !== '10001:10001' || config.WorkingDir !== '/tmp' ||
-      JSON.stringify(config.Entrypoint) !== '["/opt/pstack/guest","boot"]' || !empty(config.Cmd) ||
-      !h.ReadonlyRootfs || h.Privileged !== false || h.PublishAllPorts || h.NetworkMode !== 'bridge' ||
+      JSON.stringify(config.Entrypoint) !== JSON.stringify(expected.entrypoint) ||
+      JSON.stringify(config.Cmd ?? []) !== JSON.stringify(expected.cmd) || !safeMount || !safeBinds ||
+      !expected.env.every(item => config.Env?.includes(item)) ||
+      !h.ReadonlyRootfs || h.Privileged !== false || h.PublishAllPorts || h.NetworkMode !== expected.network ||
+      expected.network === 'none' && Object.keys(c.NetworkSettings?.Networks ?? {}).some(net => net !== 'none') ||
       !['', 'private'].includes(h.PidMode) || h.IpcMode !== 'private' || !['', 'private'].includes(h.UTSMode) ||
-      ![h.PortBindings, h.Binds, h.Devices, h.CapAdd, h.VolumesFrom, c.Mounts, c.EffectiveCaps].every(empty) ||
+      ![h.PortBindings, h.Devices, h.CapAdd, h.VolumesFrom, c.EffectiveCaps].every(empty) ||
       !dropped.every(cap => h.CapDrop?.includes(cap)) || JSON.stringify(h.SecurityOpt) !== '["no-new-privileges"]' ||
       Object.keys(h.Tmpfs ?? {}).sort().join() !== '/home,/tmp' || h.Memory !== 4294967296 || h.PidsLimit !== 512)
     throw Error('Unsafe agy container configuration');
@@ -252,10 +286,10 @@ async function present(cli, id) {
   return found === id;
 }
 
-async function inspect(cli, record) {
+async function inspect(cli, record, proxy = false) {
   if (!await present(cli, record.id)) return;
   const [c] = JSON.parse(await cli.run(['container', 'inspect', record.id]));
-  verifyContainer(c, record);
+  verifyContainer(c, record, proxy);
   if (!c.State || typeof c.State.Status !== 'string') throw Error('Missing container state');
   return c.State;
 }
@@ -294,7 +328,7 @@ export async function reapUnregistered(cli, dir, current, check = () => {}) {
           smallFile(path, 32) === gen && savedId(dir, gen) === id && !existsSync(done);
       };
       if (!unchanged(marker) || (!intent && existsSync(pending))) continue;
-      const state = await inspect(cli, { id, gen, image: current.image });
+      const state = await inspect(cli, { ...current, id, gen });
       if (state) {
         if (state.Running !== false || !['created', 'configured'].includes(state.Status) ||
             (state.StartedAt && !state.StartedAt.startsWith('0001-01-01'))) continue;
@@ -343,15 +377,39 @@ async function prepare(cli, dir, create) {
   record = { ...record, gen, id: null };
   write(dir, record);
   const cid = cidPath(dir, gen);
-  const id = await cli.run(['create', '--pull=never', '--name', name(gen), '--label', 'pstack.agy=' + gen,
-    '--cidfile', cid, '--network=bridge', '--ipc=private', '--user', '10001:10001', '--read-only',
-    ...(cli.engine === 'podman' ? ['--read-only-tmpfs=false'] : []),
-    '--cap-drop', 'ALL', '--security-opt=no-new-privileges', '--pids-limit=512', '--memory=4g',
-    '--tmpfs=/home:rw,mode=1777,size=512m', '--tmpfs=/tmp:rw,mode=1777,size=256m', '-w', '/tmp', record.image]);
+  const id = await createContainer(cli, record, cid);
   if (!fullID.test(id) || readFileSync(cid, 'utf8').trim() !== id) throw Error('Engine cidfile mismatch');
   const state = await inspect(cli, { ...record, id });
   if (!['created', 'configured'].includes(state?.Status)) throw Error('Unexpected new container state');
   write(dir, { ...record, id });
+}
+
+async function createContainer(cli, record, cid) {
+  const proxy = !cid;
+  const target = spec(record, proxy);
+  const mount = 'type=volume,src=' + target.volume + ',dst=' + socketDir + (proxy ? '' : ',readonly');
+  return cli.run(['create', '--pull=never', '--name', target.name, '--label', 'pstack.agy=' + record.gen,
+    ...(proxy ? ['--rm', '--stop-timeout=1', '--entrypoint', target.entrypoint[0]] : ['--cidfile', cid]),
+    ...(target.volume ? ['--mount', mount] : []), ...target.env.flatMap(item => ['--env', item]),
+    '--network=' + target.network, '--ipc=private', '--user', '10001:10001', '--read-only',
+    ...(cli.engine === 'podman' ? ['--read-only-tmpfs=false'] : []),
+    '--cap-drop', 'ALL', '--security-opt=no-new-privileges', '--pids-limit=512', '--memory=4g',
+    '--tmpfs=/home:rw,mode=1777,size=512m', '--tmpfs=/tmp:rw,mode=1777,size=256m', '-w', '/tmp', record.image, ...target.cmd]);
+}
+
+async function manageProxy(cli, record, start) {
+  const target = spec(record, true);
+  let id = await cli.run(['ps', '-a', '--no-trunc', '--filter', 'name=^/?' + target.name + '$', '--format', '{{.ID}}']);
+  if (!id && !start) return;
+  if (!id) id = await createContainer(cli, record);
+  if (!fullID.test(id)) throw Error('Invalid proxy identity');
+  const proxy = { ...record, id };
+  const state = await inspect(cli, proxy, true);
+  if (!state) throw Error('Missing agy proxy');
+  if (state.Running !== start) {
+    await cli.run([start ? 'start' : 'stop', id]);
+    if (start && !(await inspect(cli, proxy, true))?.Running) throw Error('Proxy failed to start');
+  }
 }
 
 async function delegate(profile, engine) {
@@ -374,10 +432,15 @@ if (process.argv[1] === self && process.argv[2] === '--prepare') {
 
 async function choose(profile, engine, mayStart, check) {
   let stopped;
-  for (const candidate of engine === 'auto' ? engines : [engine]) {
+  const registered = (engine === 'auto' ? engines : [engine]).flatMap(candidate => {
     const dir = directory(profile, candidate, false);
     const record = dir && read(dir);
-    if (!record) continue;
+    return record ? [{ candidate, dir, record }] : [];
+  });
+  if (new Set(registered.map(({ record }) => record.egress)).size > 1) {
+    throw new AgentError('permission-unsupported', 'Egress differs across engines. Specify --agy-engine explicitly.');
+  }
+  for (const { candidate, dir, record } of registered) {
     const cli = await local(candidate, record.connection);
     check();
     if (await online(cli)) return { cli, dir };
@@ -406,6 +469,7 @@ export async function withEngine(profile, engine, callback, options = {}) {
       throw new AgentError('permission-unsupported', 'Stop this agy container before rebuilding it.');
     }
     if (create && !state?.Running) {
+      if (current.egress === 'allowlist' && current.gen) await manageProxy(cli, current, false);
       const next = await refreshImage(cli, dir, profile, current, action === 'rebuild', check);
       check();
       if (next.image !== current.image) {
@@ -431,6 +495,19 @@ export async function withEngine(profile, engine, callback, options = {}) {
       if (state?.Running !== create) throw Error('Unexpected agy container state');
     }
     check();
+    if (record.egress === 'allowlist' && record.gen) {
+      if (action === 'stop') await manageProxy(cli, record, false);
+      if (create) {
+        await manageProxy(cli, record, true);
+        try {
+          await cli.run(['exec', id, '/usr/bin/python3', '-I', proxyScript, 'check']);
+        } catch {
+          await manageProxy(cli, record, false);
+          throw new AgentError('transport-unavailable', 'Egress proxy unavailable. Stop the guest and rebuild with the bundled image.');
+        }
+      }
+    }
+    check();
     const files = action === 'status' ? readdirSync(dir) : [];
     const recovery = action === 'status' ? {
       pending: !record.id && record.gen ? name(record.gen) : null,
@@ -439,7 +516,7 @@ export async function withEngine(profile, engine, callback, options = {}) {
       reaping: files.filter(file => removing.test(file)).map(file => name(file.slice(0, 32))).sort(),
     } : undefined;
     return callback({ ...cli, image: record.image, version: record.version, versioned: record.versioned,
-      id, running: !!state?.Running, recovery });
+      id, egress: record.egress, running: !!state?.Running, recovery });
   }, check);
 }
 

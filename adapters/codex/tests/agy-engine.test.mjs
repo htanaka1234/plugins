@@ -79,7 +79,8 @@ async function coldStart(t, engine, arch, other) {
   assert.equal((await refresh()).id, record.id);
   assert.equal(builds, 0);
   installed = '1.9.0';
-  const updated = await refresh();
+  const updated = await refresh({ ...record, egress: 'allowlist' });
+  assert.equal(updated.egress, 'allowlist');
   assert.equal(updated.image, image);
   assert.equal(updated.id, undefined);
   assert.equal(builds, 1);
@@ -138,6 +139,36 @@ test('same-name and same-label substitutes cannot receive credentials', () => {
   const c = fixture();
   c.Config.Labels['pstack.agy'] = '0'.repeat(32);
   assert.throws(() => verifyContainer(c, record));
+});
+
+test('offline guests reject unexpected networks and allowlist requires a generation-specific read-only socket', () => {
+  const c = fixture();
+  const offline = { ...record, egress: 'none' };
+  const filtered = { ...record, egress: 'allowlist' };
+  assert.throws(() => verifyContainer(c, offline));
+  assert.throws(() => verifyContainer(c, filtered));
+  assert.throws(() => verifyContainer(c, { ...record, egress: 'unknown' }));
+  c.HostConfig.NetworkMode = 'none';
+  verifyContainer(c, offline);
+  c.NetworkSettings = { Networks: { none: {}, extra: {} } };
+  assert.throws(() => verifyContainer(c, offline));
+  delete c.NetworkSettings.Networks.extra;
+  c.Config.Env = ['PSTACK_AGY_EGRESS=allowlist', 'GODEBUG=tlsechgrease=0', 'HTTPS_PROXY=http://127.0.0.1:3128',
+    'https_proxy=http://127.0.0.1:3128', 'NO_PROXY=localhost,127.0.0.1', 'no_proxy=localhost,127.0.0.1'];
+  assert.throws(() => verifyContainer(c, filtered));
+  c.Mounts = [{ Type: 'volume', Name: 'pstack-agy-' + record.gen + '-socket', Destination: '/opt/pstack/socket', RW: false }];
+  verifyContainer(c, filtered);
+  assert.throws(() => verifyContainer({ ...c, Config: { ...c.Config,
+    Env: c.Config.Env.filter(item => !item.startsWith('GODEBUG=')) } }, filtered));
+  c.HostConfig.Binds = [c.Mounts[0].Name + ':/opt/pstack/socket:ro,rprivate,nosuid,nodev,rbind'];
+  verifyContainer(c, filtered);
+  c.HostConfig.Binds.push('/etc:/mnt');
+  assert.throws(() => verifyContainer(c, filtered));
+  delete c.HostConfig.Binds;
+  assert.throws(() => verifyContainer(c, offline));
+  for (const change of [{ RW: true }, { Name: 'foreign' }, { Destination: '/home' }, { Type: 'bind' }]) {
+    assert.throws(() => verifyContainer({ ...c, Mounts: [{ ...c.Mounts[0], ...change }] }, filtered));
+  }
 });
 
 test('unsafe effective settings are rejected before container start', () => {
