@@ -778,6 +778,7 @@
         "adapters/codex/runtime/agy-container.mjs",
         "adapters/codex/runtime/agy-engine.mjs",
         "adapters/codex/runtime/agy-guest/Dockerfile",
+        "adapters/codex/runtime/agy-guest/egress.py",
         "adapters/codex/runtime/agy-guest/guard.pl",
         "adapters/codex/runtime/agy-guest/guest",
         "adapters/codex/runtime/agy-guest/install-agy.py",
