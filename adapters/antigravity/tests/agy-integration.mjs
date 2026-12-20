@@ -28,7 +28,7 @@ function jsonLines(text) {
   return text.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
 }
 
-function run(cwd, prompt, { sessionHook = false } = {}) {
+function run(cwd, prompt, { sessionHook = false, mode = "plan" } = {}) {
   const env = { ...process.env };
   if (sessionHook) {
     assert.doesNotMatch(prompt, /poteto-mode/i, "SessionStart must route without a skill hint");
@@ -37,7 +37,7 @@ function run(cwd, prompt, { sessionHook = false } = {}) {
     env.PSTACK_SESSION_HOOK = "off";
   }
   const cli = spawnSync("agy", [
-    "--no-server", "--mode", "plan", "--print-timeout", "240s", "--output-format", "stream-json",
+    "--no-server", "--mode", mode, "--print-timeout", "240s", "--output-format", "stream-json",
     "-p", prompt,
   ], {
     cwd, env,
@@ -62,22 +62,23 @@ function run(cwd, prompt, { sessionHook = false } = {}) {
 
 const installed = join(homedir(), ".gemini/config/plugins/pstack");
 const mode = "skills/poteto-mode";
-const routingFiles = ["docs/harness/antigravity.md", `${mode}/SKILL.md`, `${mode}/playbooks/investigation.md`];
+const routingFiles = ["docs/harness/antigravity.md", `${mode}/SKILL.md`];
+const playbook = name => `${mode}/playbooks/${name}.md`;
 
-function checkInstallation() {
+function checkInstallation(task = "investigation") {
   assert.ok(!existsSync(join(installed, "agents")), "unexpected installed custom agents");
-  for (const path of ["hooks.json", "hooks/session-start.mjs", ...routingFiles]) {
+  for (const path of ["hooks.json", "hooks/session-start.mjs", ...routingFiles, playbook(task)]) {
     assert.ok(existsSync(join(installed, path)) && readFileSync(join(installed, path)).equals(readFileSync(join(harness, path))),
       `Update the installed pstack plugin before testing: ${path}`);
   }
 }
 
-function checkRouting(cwd, { parent, steps }, enabled, firstAction) {
+function checkRouting(cwd, { parent, steps }, enabled, firstAction, task = "investigation") {
   const log = join(homedir(), ".gemini/antigravity-cli/brain", parent, ".system_generated/logs/transcript.jsonl");
   const messages = jsonLines(readFileSync(log, "utf8")).filter(row => row.type === "SYSTEM_MESSAGE");
   const hook = messages.find(row => row.content.includes("SessionStart") && row.content.includes(`${mode}/SKILL.md`));
   assert.equal(Boolean(hook), enabled, `Unexpected SessionStart injection in ${parent}`);
-  const route = routingFiles.map(file => join(installed, file));
+  const route = [...routingFiles, playbook(task)].map(file => join(installed, file));
   const paths = steps.map(step => step.tool_name === "read_file" ? resolve(cwd, step.tool_info.parameters.Path) : step.tool_name);
   const actions = paths.filter(path => path === firstAction || route.includes(path));
   assert.deepEqual([...new Set(actions)], enabled ? [...route, firstAction] : [firstAction], parent);
@@ -106,9 +107,12 @@ function checkDelegation(t, sessionHook) {
   if (sessionHook) checkInstallation();
   const cwd = sessionHook ? scratch(t) : workspace(t);
   const root = sessionHook ? installed : join(cwd, ".agents");
-  const expected = { self: token(), research: token() };
-  for (const [name, code] of Object.entries(expected)) {
-    writeFileSync(join(cwd, name + ".txt"), `verification code = ${code}\n`);
+  const expected = {};
+  for (const name of ["self", "research"]) {
+    const file = join(cwd, name + ".txt");
+    const code = token();
+    writeFileSync(file, `verification code = ${code}\n`);
+    expected[name] = { file, code };
   }
   const request = sessionHook
     ? "Investigate the verification codes in two independent build reports. This is a read-only engineering investigation. "
@@ -121,8 +125,11 @@ function checkDelegation(t, sessionHook) {
     "Do not read the input files yourself. Wait for both completion messages, then report the types, IDs and codes. " +
     "No define_subagent, custom agents, nested delegation, shell, external searches or writes. Report any error without substitutions.",
     { sessionHook });
-  const { steps, response, parent } = session;
-  const messages = sessionHook ? checkRouting(cwd, session, true, "invoke_subagent") : [];
+  const messages = sessionHook ? checkRouting(cwd, session, true, "invoke_subagent") : undefined;
+  verifyDelegation(t, cwd, root, session, expected, messages);
+}
+
+function verifyDelegation(t, cwd, root, { steps, response, parent }, expected, messages) {
   const children = steps.filter(step => step.tool_name === "invoke_subagent")
     .flatMap(step => (step.subagent_info?.subagents ?? []).map(child => ({ ...child, dispatch: step.step_index })));
   assert.deepEqual(children.map(child => child.type_name).sort(), ["research", "self"],
@@ -138,20 +145,39 @@ function checkDelegation(t, sessionHook) {
   }
   for (const child of children) {
     const name = child.type_name;
-    const code = expected[name];
+    const { code, file, output } = expected[name];
     assert.ok(child.conversation_id && child.conversation_id !== parent, name);
     assert.ok(!child.initial_prompt.includes(code), `${name} received the answer in its prompt`);
     const transcript = fileURLToPath(child.log_uri);
-    const calls = jsonLines(readFileSync(transcript, "utf8")).flatMap(row => row.tool_calls ?? []);
-    assert.ok(calls.every(call => ["read_file", "send_message", "update_steps"].includes(call.name)), name);
-    const read = calls.findIndex(call => call.name === "read_file" &&
-      resolve(cwd, JSON.parse(call.args.Path)) === join(cwd, name + ".txt"));
-    assert.ok(read >= 0, `${name} did not read its file`);
-    assert.ok(calls.slice(read + 1).some(call => call.name === "send_message" &&
+    const rows = jsonLines(readFileSync(transcript, "utf8"));
+    assert.ok(!rows.some(row => ["ERROR", "CANCELED"].includes(row.status)), `${name} failed in ${child.conversation_id}`);
+    // Calls in one planner step may run in parallel.
+    const calls = rows.flatMap(row => (row.tool_calls ?? []).map(call => ({ ...call, step: row.step_index })));
+    const allowed = ["read_file", "send_message", "update_steps"];
+    if (output) allowed.push("write_file");
+    for (const call of calls) {
+      assert.ok(allowed.includes(call.name), `${name} used unexpected tool ${call.name}`);
+      if (call.name === "read_file") {
+        const path = resolve(cwd, JSON.parse(call.args.Path));
+        assert.ok(path === file || path === output || path.startsWith(root + sep), `${name} read ${path}`);
+      }
+    }
+    const read = calls.find(call => call.name === "read_file" && resolve(cwd, JSON.parse(call.args.Path)) === file);
+    assert.ok(read, `${name} did not read ${file}`);
+    let completed = read.step;
+    if (output) {
+      const writes = calls.filter(call => call.name === "write_file");
+      assert.equal(writes.length, 1, name);
+      assert.equal(resolve(cwd, JSON.parse(writes[0].args.Path)), output);
+      completed = writes[0].step;
+      assert.ok(completed > read.step, `${name} must read the build ID before writing`);
+      assert.deepEqual(JSON.parse(readFileSync(output, "utf8")), { build: code });
+    }
+    assert.ok(calls.some(call => call.step > completed && call.name === "send_message" &&
       JSON.parse(call.args.Recipient) === parent && JSON.parse(call.args.Message).includes(code)),
       `${name} did not send its code to ${parent}`);
     assert.ok(response.includes(code), `parent did not report the ${name} code`);
-    if (sessionHook) {
+    if (messages) {
       assert.ok(messages.some(row => row.step_index > child.dispatch &&
         row.content.includes(`sender=${child.conversation_id} `) && row.content.includes(code)),
         `Session ${parent} did not receive the ${name} message`);
@@ -162,6 +188,28 @@ function checkDelegation(t, sessionHook) {
 
 test("SessionStart delegates a plain investigation to self and research", live, t => checkDelegation(t, true));
 test("poteto-mode collects independent self and research results", live, t => checkDelegation(t, false));
+
+test("SessionStart selects agents by task without naming either type", live, t => {
+  checkInstallation("feature");
+  const cwd = scratch(t);
+  const expected = {
+    research: { code: token(), file: join(cwd, "RELEASE.md") },
+    self: { code: token(), file: join(cwd, "BUILD"), output: join(cwd, "manifest.json") },
+  };
+  writeFileSync(expected.research.file, `Release ID: ${expected.research.code}\n`);
+  writeFileSync(expected.self.file, expected.self.code + "\n");
+  const prompt = "Implement a release metadata feature with two independent tasks in parallel. Delegate one task per worker. " +
+    "First, inspect RELEASE.md using file reading only and report the release ID. No edits for this task. " +
+    "Second, read BUILD and create manifest.json containing only a build property with that string value. Report the build ID. " +
+    "Only workers may access the project files. Each must send its ID to the parent via send_message after completing its task. " +
+    "Wait for both and report both exact IDs. Inherit the workspace and model, skip user settings. " +
+    "No other writes, shell commands, network, nested delegation, commits or publishing.";
+  assert.doesNotMatch(prompt, /self|research|TypeName/i);
+  const session = run(cwd, prompt, { sessionHook: true, mode: "accept-edits" });
+  t.diagnostic(`Automatic selection session: ${session.parent}`);
+  const messages = checkRouting(cwd, session, true, "invoke_subagent", "feature");
+  verifyDelegation(t, cwd, installed, session, expected, messages);
+});
 
 test("poteto-mode rereads instructions beyond the 24,000-byte loader limit", live, t => {
   const cwd = workspace(t);
