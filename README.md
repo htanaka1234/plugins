@@ -2,7 +2,45 @@
 
 Official Cursor plugins for popular developer tools, frameworks, and SaaS products. Each plugin is a standalone directory at the repository root with its own `.cursor-plugin/plugin.json` manifest.
 
-This fork also packages [pstack for Codex](harness/pstack/codex/README.md), with installation instructions and workflow examples. In the Codex desktop app, open a new chat, type `$` in the message box, select `pstack:poteto-mode` from the suggestions, and send the message.
+## pstack for Codex, Claude Code and Antigravity
+
+**No repository clone required.** This fork ships all three plugins and the shared runtime in one [standalone release](https://github.com/htanaka1234/plugins/releases/tag/pstack-v0.15.52). You can install just the CLI you use.
+
+### Download and install
+
+Install Node.js 22 or later and put your chosen CLI on `PATH` (`codex`, `claude` or `agy`, with native `.exe` files on Windows). Close running CLI sessions before installing or updating.
+
+1. Download **[pstack.tar.gz](https://github.com/htanaka1234/plugins/releases/download/pstack-v0.15.52/pstack.tar.gz)** and [pstack.tar.gz.sha256](https://github.com/htanaka1234/plugins/releases/download/pstack-v0.15.52/pstack.tar.gz.sha256) into the same directory. GitHub's automatic **Source code** downloads contain the entire monorepo.
+2. In that directory, compare the SHA-256 with the value in the [release notes](https://github.com/htanaka1234/plugins/releases/tag/pstack-v0.15.52). Use `Get-FileHash .\pstack.tar.gz -Algorithm SHA256` in PowerShell, `shasum -a 256 pstack.tar.gz` on macOS or `sha256sum -c pstack.tar.gz.sha256` on Linux. Stop if the hashes differ.
+3. Extract into a new directory and enter it.
+
+```sh
+mkdir pstack-0.15.52
+tar -xzf pstack.tar.gz -C pstack-0.15.52
+cd pstack-0.15.52
+```
+
+Run the install command for your CLI, or run `node install.mjs --host codex,claude-code,antigravity` once for all three.
+
+| CLI | Install from the extracted directory | Start from your project directory | Select in the session |
+| --- | --- | --- | --- |
+| Codex | `node install.mjs --host codex` | `node "$HOME/.pstack-cli/current/install.mjs" --run codex` | `$pstack:poteto-mode` |
+| Claude Code | `node install.mjs --host claude-code` | `node "$HOME/.pstack-cli/current/install.mjs" --run claude-code` | `/pstack:poteto-mode` |
+| Antigravity | `node install.mjs --host antigravity` | `node "$HOME/.pstack-cli/current/install.mjs" --run antigravity` | `/poteto-mode` |
+
+### Use pstack in a project
+
+Open a terminal in your project and run the **Start** command above in PowerShell, Bash or Zsh. The launcher sets `PSTACK_RUNTIME` for that session and loads the plugin for Claude Code. Codex uses a local marketplace and Antigravity uses its plugin registry. Select the skill shown in the last column, then describe your task, for example `Find why the parser drops the last row and add a regression test.`
+
+To check plugin discovery without sending a model prompt, append `-- plugin list --json --marketplace pstack-codex` to the Codex launch command, `-- plugin details pstack` for Claude Code or `-- plugin list --json` for Antigravity. Look for `pstack` in the output.
+
+### Update or roll back
+
+Close the CLIs, download the new `pstack.tar.gz` and checksum from [Releases](https://github.com/htanaka1234/plugins/releases), verify them against that release's notes, and extract into a fresh directory. From there, repeat your **Install** command. Previously selected hosts stay enabled. An identical install returns `unchanged`. Restart from your project using the same launcher.
+
+Keep `~/.pstack-cli` intact. If you used `--prefix`, use that same path for installs and rollback, and start the CLI using the `launcher` path printed by the installer. To restore a previous installation after an update, run `node install.mjs --rollback` from the extracted directory.
+
+See the [installer and optional container guide](adapters/cli/README.md) for details. For [Codex desktop](harness/pstack/codex/README.md), open a new chat, type `$`, and select `pstack:poteto-mode` from the suggestions.
 
 The [Windows Desktop compatibility report](adapters/codex/docs/desktop-compatibility-report.md) records which workflows passed on the installed plugin and which required host approval. The [acceptance procedure](adapters/codex/docs/desktop-acceptance-test.md) includes an independent bug-fix fixture and a cache integrity check.
 
