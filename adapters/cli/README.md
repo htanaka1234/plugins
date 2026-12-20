@@ -36,7 +36,7 @@ Maintainers can build an archive from a committed checkout with `node scripts/pa
 
 ### Prepare an optional Antigravity container
 
-Use a trusted local Docker or Podman engine running Linux amd64 with Landlock ABI 6 or newer. Unlock the OS credential store first. Use a new profile name for each engine. The container is optional and separate from the Antigravity host plugin.
+Use a trusted local Docker or Podman engine running Linux amd64 or arm64 with Landlock ABI 6 or newer. Unlock the OS credential store first. Use a new profile name for each engine. The container is optional and separate from the Antigravity host plugin.
 
 ```sh
 node install.mjs --host claude-code --agy-container reviews --engine docker

@@ -19,7 +19,7 @@ test('offline guest round-trips scoped files and rejects unexpected output', { s
     $guest run $job 15 --version >/dev/null
     cd "$HOME/jobs/$job/work"
     test "$(cat src/a)" = a
-    test -x c
+    test "$(stat -c %a c)" = 700
     test ! -e .git
     printf edit > src/a
     printf new > b

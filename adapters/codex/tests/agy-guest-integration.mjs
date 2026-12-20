@@ -49,6 +49,7 @@ test('guest boots, isolates a job and collects only approved edits', async (t) =
   });
   const checks = [];
   await diagnoseImage({ engine: 'docker', run: args => docker(args) }, image, (name, status, detail) => {
+    t.diagnostic(`${name}: ${detail}`);
     assert.equal(status, 'ready', detail);
     checks.push(name);
   });

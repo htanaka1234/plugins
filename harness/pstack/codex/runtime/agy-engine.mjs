@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { build, refreshImage } from './agy-release.mjs';
+import { build, engineArch, inspectImage, refreshImage } from './agy-release.mjs';
 import { AgentError } from './agent-config.mjs';
 
 const windows = process.platform === 'win32';
@@ -155,17 +155,16 @@ function validateImageName(image) {
 
 export async function diagnoseImage(cli, image, record) {
   const prefix = 'agy-' + cli.engine;
-  let info;
+  let info, arch;
   try {
     validateImageName(image);
-    [info] = JSON.parse(await cli.run(['image', 'inspect', image]));
-    if (!/^(sha256:)?[a-f0-9]{64}$/.test(info.Id) ||
-        JSON.stringify(info.Config.Entrypoint) !== '["/opt/pstack/guest","boot"]') throw Error();
+    arch = await engineArch(cli);
+    info = await inspectImage(cli, image);
   } catch {
-    return record(prefix + '-image', 'prepare', 'Check the local agy image and guest entrypoint.');
+    return record(prefix + '-image', 'prepare', 'Check the Linux amd64 or arm64 engine, local agy image and guest entrypoint.');
   }
   const platform = info.Os + '/' + info.Architecture;
-  if (platform !== 'linux/amd64') return record(prefix + '-image', 'prepare', platform + ' detected. Rebuild for linux/amd64.');
+  if (platform !== 'linux/' + arch) return record(prefix + '-image', 'prepare', platform + ' detected. Rebuild for linux/' + arch + '.');
   record(prefix + '-image', 'ready', platform);
   let abi;
   try {
@@ -218,9 +217,8 @@ export async function setupEngine(profile, engine, image) {
     const existing = read(dir);
     const cli = await local(engine, existing?.connection);
     if (!await online(cli)) await start(cli);
-    const [info] = JSON.parse(await cli.run(['image', 'inspect', image]));
-    if (info.Os !== 'linux' || !/^(sha256:)?[a-f0-9]{64}$/.test(info.Id) ||
-        JSON.stringify(info.Config.Entrypoint) !== '["/opt/pstack/guest","boot"]') throw Error('Invalid Linux agy image');
+    const info = await inspectImage(cli, image);
+    if (info.Os !== 'linux' || info.Architecture !== await engineArch(cli)) throw Error('Invalid agy image for this engine');
     if (existing && existing.image !== info.Id) throw Error('Image already pinned. Use a new profile');
     if (!existing) write(dir, { image: info.Id, connection: cli.args[0] === '--connection' ? cli.args[1] : undefined });
     return { engine, image: info.Id };

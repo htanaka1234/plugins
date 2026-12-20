@@ -772,7 +772,7 @@
     {
       "kind": "runtime",
       "classification": "Conditional",
-      "reason": "Opt-in Antigravity reviews and workers require a trusted local image, Linux amd64 with Landlock ABI 6+, an unlocked OS credential store and an authorized account.",
+      "reason": "Opt-in Antigravity reviews and workers require a trusted local image, Linux amd64 or arm64 with Landlock ABI 6+, an unlocked OS credential store and an authorized account.",
       "acceptance": "Check consent, tool inventory and workspace before sending. Exercise concurrent reviews after restart and recreation on Docker and Podman. Confirm no automatic host fallback or resume ticket.",
       "paths": [
         "adapters/codex/runtime/agy-container.mjs",

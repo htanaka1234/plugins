@@ -11,7 +11,13 @@ from pathlib import Path
 release = json.loads(Path("/opt/pstack-release.json").read_text())
 url = release["url"]
 digest = release["sha512"]
-if not re.fullmatch(r"https://storage\.googleapis\.com/antigravity-public/antigravity-cli/[\w.-]+/linux-x64/cli_linux_x64\.tar\.gz", url):
+archive_path = {
+    "amd64": "linux-x64/cli_linux_x64.tar.gz",
+    "arm64": "linux-arm/cli_linux_arm64.tar.gz",
+}.get(os.getenv("TARGETARCH"))
+if not archive_path or not re.fullmatch(
+    r"https://storage\.googleapis\.com/antigravity-public/antigravity-cli/[\w.-]+/" + re.escape(archive_path), url
+):
     raise SystemExit("Unexpected agy release URL")
 if os.getenv("EXPECTED_SHA512") and os.environ["EXPECTED_SHA512"] != digest:
     raise SystemExit("Release changed during the build")

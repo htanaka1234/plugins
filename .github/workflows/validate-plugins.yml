@@ -18,6 +18,28 @@ on:
       - ".github/workflows/validate-plugins.yml"
 
 jobs:
+  agy-landlock-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify native arm64 runner and Docker engine
+        run: |
+          uname -a
+          test "$(uname -m)" = aarch64
+          platform=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
+          echo "Docker server: $platform"
+          test "$platform" = linux/arm64
+      - name: Verify Landlock isolation in the arm64 guest
+        run: node --test adapters/codex/tests/agy-guest-integration.mjs
+
   validate:
     runs-on: ubuntu-latest
     steps:

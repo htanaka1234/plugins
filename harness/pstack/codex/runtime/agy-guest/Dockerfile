@@ -1,5 +1,7 @@
 FROM docker.io/library/debian:bookworm-slim AS guest
-RUN test "$(dpkg --print-architecture)" = amd64 \
+ARG TARGETARCH
+RUN test "$(dpkg --print-architecture)" = "$TARGETARCH" \
+ && (test "$TARGETARCH" = amd64 || test "$TARGETARCH" = arm64) \
  && apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       perl-base python3 ca-certificates dbus gnome-keyring libsecret-tools curl \
@@ -13,7 +15,7 @@ ENTRYPOINT ["/opt/pstack/guest","boot"]
 
 FROM guest
 USER root
-ADD https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json /opt/pstack-release.json
+ADD https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${TARGETARCH}.json /opt/pstack-release.json
 ARG EXPECTED_SHA512
 COPY install-agy.py /opt/install-agy.py
 RUN python3 -I /opt/install-agy.py

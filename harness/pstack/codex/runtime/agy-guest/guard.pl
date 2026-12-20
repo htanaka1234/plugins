@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-# Landlock v6+ on Linux amd64. Isolate abstract UNIX sockets and signals as
+# Landlock v6+ on Linux. Isolate abstract UNIX sockets and signals as
 # well as filesystem access. The auth seed is readable, never writable.
 my $lane = shift;
 die unless $lane =~ /\A[a-f0-9]{32}\z/;
