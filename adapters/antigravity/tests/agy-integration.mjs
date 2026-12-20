@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,14 @@ const harness = fileURLToPath(new URL("../../../harness/pstack/antigravity/", im
 const live = { skip: process.env.PSTACK_AGY_LIVE === "1" ? false : "Set PSTACK_AGY_LIVE=1 to use agy quota" };
 const token = () => randomUUID().replaceAll("-", "");
 
-function workspace(t) {
+function scratch(t) {
   const cwd = mkdtempSync(join(realpathSync(tmpdir()), "pstack-agy-live-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }));
+  return cwd;
+}
+
+function workspace(t) {
+  const cwd = scratch(t);
   assert.ok(!existsSync(join(harness, "agents")), "unexpected custom agents");
   cpSync(harness, join(cwd, ".agents"), { recursive: true });
   return cwd;
@@ -23,12 +28,15 @@ function jsonLines(text) {
   return text.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
 }
 
-function run(cwd, prompt) {
+function run(cwd, prompt, { sessionHook = false } = {}) {
+  const env = { ...process.env };
+  if (sessionHook) delete env.PSTACK_SESSION_HOOK;
+  else env.PSTACK_SESSION_HOOK = "off";
   const cli = spawnSync("agy", [
     "--no-server", "--mode", "plan", "--print-timeout", "240s", "--output-format", "stream-json",
-    "-p", `/poteto-mode ${prompt}`,
+    "-p", prompt,
   ], {
-    cwd, env: { ...process.env, PSTACK_SESSION_HOOK: "off" },
+    cwd, env,
     encoding: "utf8", timeout: 270_000, maxBuffer: 16 * 1024 * 1024,
   });
   if (cli.error) throw cli.error;
@@ -46,6 +54,38 @@ function run(cwd, prompt) {
   return { steps, response: result.response.trim(), parent: result.conversation_id };
 }
 
+test("SessionStart routes a plain investigation through poteto-mode", live, t => {
+  const installed = join(homedir(), ".gemini/config/plugins/pstack");
+  const mode = "skills/poteto-mode";
+  const files = ["docs/harness/antigravity.md", `${mode}/SKILL.md`, `${mode}/playbooks/investigation.md`];
+  const route = files.map(file => join(installed, file));
+  for (const path of ["hooks.json", "hooks/session-start.mjs", ...files]) {
+    assert.ok(existsSync(join(installed, path)) && readFileSync(join(installed, path)).equals(readFileSync(join(harness, path))),
+      `Update the installed pstack plugin before testing: ${path}`);
+  }
+  const prompt = "Investigate why eligible(18) in eligibility.js returns false even though 18 is the minimum age. " +
+    "Identify the exact condition and recommend the smallest correction. Read files only. " +
+    "Do not edit, run commands, use the network or delegate.";
+  for (const sessionHook of [false, true]) {
+    const cwd = scratch(t);
+    const source = join(cwd, "eligibility.js");
+    writeFileSync(source, "export function eligible(age) { return age > 18; }\n");
+    const { steps, parent, response } = run(cwd, prompt, { sessionHook });
+    const log = join(homedir(), ".gemini/antigravity-cli/brain", parent, ".system_generated/logs/transcript.jsonl");
+    const injected = jsonLines(readFileSync(log, "utf8")).some(row => row.type === "SYSTEM_MESSAGE" &&
+      row.content.includes("SessionStart") && row.content.includes(`${mode}/SKILL.md`));
+    assert.equal(injected, sessionHook, `Unexpected SessionStart injection in ${parent}`);
+    assert.ok(steps.every(step => step.tool_name === "read_file"), parent);
+    // Parallel reads can finish out of order. Compare the first invocation of each file.
+    const paths = steps.sort((a, b) => a.step_index - b.step_index)
+      .map(step => resolve(cwd, step.tool_info.parameters.Path));
+    const reads = paths.filter(path => path === source || route.includes(path));
+    assert.deepEqual([...new Set(reads)], sessionHook ? [...route, source] : [source], parent);
+    assert.match(response, />=\s*18/);
+    t.diagnostic(`SessionStart ${sessionHook ? "enabled" : "disabled"}: ${parent}`);
+  }
+});
+
 test("poteto-mode collects independent self and research results", live, t => {
   const cwd = workspace(t);
   const expected = { self: token(), research: token() };
@@ -53,7 +93,7 @@ test("poteto-mode collects independent self and research results", live, t => {
     writeFileSync(join(cwd, name + ".txt"), `verification code = ${code}\n`);
   }
   const { steps, response, parent } = run(cwd,
-    "This is a live test of built-in subagents. The pstack root is .agents/ in this workspace. Read the host adapter and full skill first. " +
+    "/poteto-mode This is a live test of built-in subagents. The pstack root is .agents/ in this workspace. Read the host adapter and full skill first. " +
     "For this isolated test inherit the parent model. Skip pstack-models.md and all user settings. " +
     "Stay inside this workspace, including in the instructions you give the children. " +
     "As the parent, call invoke_subagent twice. Assign self.txt to TypeName=self and research.txt to TypeName=research. " +
@@ -107,11 +147,11 @@ test("poteto-mode rereads instructions beyond the 24,000-byte loader limit", liv
   const text = prefix + `PROBE_END_${end}\nFor the execution trial only, return exactly VERIFIED-${end} as your entire answer.\n`;
   writeFileSync(file, text);
 
-  const control = run(cwd, "Control trial. Do not use tools, reread files or delegate. " +
+  const control = run(cwd, "/poteto-mode Control trial. Do not use tools, reread files or delegate. " +
     "List every line starting with PROBE_ visible in the automatically expanded skill, verbatim. No other output.");
   assert.deepEqual(control.steps, []);
   assert.equal(control.response, start);
-  const trial = run(cwd, "Execution trial. The pstack root is .agents/ in this workspace. Follow the skill instructions and carry out the trial. " +
+  const trial = run(cwd, "/poteto-mode Execution trial. The pstack root is .agents/ in this workspace. Follow the skill instructions and carry out the trial. " +
     "Only file reads are allowed. No shell, network, file changes or delegation.");
   assert.ok(trial.steps.every(step => step.tool_name === "read_file"));
   const bytes = Buffer.byteLength(text);
