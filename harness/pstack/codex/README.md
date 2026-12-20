@@ -56,12 +56,12 @@ Send the `skill` item to select the installed skill and use the `text` item to r
     "input": [
       {
         "type": "text",
-        "text": "$pstack:poteto-mode\n\nBefore answering, read the complete installed SKILL.md with this read-only command:\nnode -e \"process.stdout.write(require('node:fs').readFileSync(process.argv[1]))\" \"C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.51/skills/poteto-mode/SKILL.md\"\nUse the complete output as the skill instructions. For this check, return only the exact final non-empty line of SKILL.md."
+        "text": "$pstack:poteto-mode\n\nBefore answering, read the complete installed SKILL.md with this read-only command:\nnode -e \"process.stdout.write(require('node:fs').readFileSync(process.argv[1]))\" \"C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.52/skills/poteto-mode/SKILL.md\"\nUse the complete output as the skill instructions. For this check, return only the exact final non-empty line of SKILL.md."
       },
       {
         "type": "skill",
         "name": "poteto-mode",
-        "path": "C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.51/skills/poteto-mode/SKILL.md"
+        "path": "C:/Users/you/.codex/plugins/cache/pstack-codex/pstack/0.15.52/skills/poteto-mode/SKILL.md"
       }
     ]
   }

@@ -205,6 +205,8 @@ export function renderCodex(root) {
   checkCodexWorkflowSources(files);
 
   const manifest = JSON.parse(textFile(join(root, "pstack/plugin.json")));
+  // Codex releases are versioned independently of the pinned upstream sources.
+  manifest.version = "0.15.52";
   manifest.homepage = `${GITHUB}/tree/${lock.commit}/pstack`;
   manifest.description = "Pstack workflows for Codex with optional Claude Code, Antigravity, and Gemini Web delegation.";
   files.set("plugin.json", { bytes: Buffer.from(JSON_TEXT(manifest)), executable: false });
