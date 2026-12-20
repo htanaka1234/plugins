@@ -43,7 +43,7 @@ jobs:
           git fetch --no-tags https://github.com/cursor/plugins.git refs/heads/main:refs/remotes/upstream/main
           node scripts/pstack-eval/release/sync.mjs "$MODE"
       - if: steps.sync.outputs.head != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pstack-sync-${{ github.run_id }}
           path: dist/sync/
@@ -67,8 +67,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
-      - uses: actions/download-artifact@v4
+          node-version: ${{ runner.os == 'Windows' && '24' || '22' }}
+      - uses: actions/download-artifact@v8
         with:
           name: pstack-sync-${{ github.run_id }}
           path: dist/sync
@@ -82,15 +82,20 @@ jobs:
         run: |
           node scripts/pstack-eval/release/publish.mjs "$VERIFY_MODE"
           git checkout --detach "$HEAD_SHA"
-      - name: Verify generation and the standalone archive
+      - name: Verify generation
         shell: bash
         run: |
           node scripts/generate-pstack-harness-trees.mjs --check
           node scripts/generate-pstack-antigravity.mjs --check
           node scripts/generate-pstack-codex.mjs --check
-          node scripts/pstack-eval/release/verify.mjs dist/sync/pstack.tar.gz
-          node --test scripts/test/pstack-*.test.mjs
-          node --experimental-strip-types --test "adapters/codex/tests/*.test.mjs"
+      - name: Check the standalone archive with native tar
+        run: node scripts/pstack-eval/release/verify.mjs dist/sync/pstack.tar.gz
+      - name: Test distribution and installation
+        run: node --test "scripts/test/pstack-*.test.mjs"
+      - name: Test the Codex adapter
+        env:
+          NODE_OPTIONS: --experimental-strip-types
+        run: node --test "adapters/codex/tests/*.test.mjs"
       - name: Rebuild and verify the release bytes
         if: runner.os == 'Linux'
         run: |
@@ -120,7 +125,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pstack-sync-${{ github.run_id }}
           path: dist/sync
