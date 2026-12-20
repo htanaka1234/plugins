@@ -4,10 +4,38 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { reapUnregistered, setupEngine, stateDir, verifyContainer, withEngine } from '../runtime/agy-engine.mjs';
+import { diagnoseImage, reapUnregistered, setupEngine, stateDir, verifyContainer, withEngine } from '../runtime/agy-engine.mjs';
 import { refreshImage } from '../runtime/agy-release.mjs';
 
 const record = { id: 'a'.repeat(64), image: 'sha256:' + 'b'.repeat(64), gen: '1'.repeat(32) };
+
+test('doctor requires Linux amd64 and Landlock ABI 6 in the inspected image', async () => {
+  const info = { Id: record.image, Os: 'linux', Architecture: 'arm64', Config: { Entrypoint: ['/opt/pstack/guest', 'boot'] } };
+  let abi, run;
+  const cli = { engine: 'docker', async run(args) {
+    if (args[0] === 'image') return JSON.stringify([info]);
+    run = args;
+    return abi;
+  } };
+  const check = async () => {
+    const checks = [];
+    await diagnoseImage(cli, 'local:latest', (id, status, detail) => checks.push({ id, status, detail }));
+    return checks.at(-1);
+  };
+  assert.match((await check()).detail, /arm64/);
+  assert.equal(run, undefined);
+  info.Architecture = 'amd64';
+  for (abi of ['-1', '5', '', 'invalid']) {
+    const result = await check();
+    assert.equal(result.id, 'agy-docker-landlock');
+    assert.equal(result.status, 'prepare');
+  }
+  abi = '6';
+  assert.equal((await check()).status, 'ready');
+  assert.ok(run.includes(record.image));
+  assert.ok(run.includes('--network=none'));
+  assert.ok(run.includes('--pull=never'));
+});
 
 test('cold start checks the release, rebuilds on change and verifies the resulting immutable image', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-release-'));

@@ -33,6 +33,10 @@ jobs:
       - name: Validate plugin definitions
         run: node scripts/validate-plugins.mjs
 
+      - name: Exercise the Antigravity guest in Docker
+        timeout-minutes: 10
+        run: node --test adapters/codex/tests/agy-guest-integration.mjs
+
       - name: Test the new plugin auto-merge check
         run: node --test scripts/test/*.test.mjs
 

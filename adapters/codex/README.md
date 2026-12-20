@@ -303,6 +303,10 @@ node runtime/pstack.mjs agy-container status --profile personal --engine docker
 
 For Podman, replace `docker` with `podman` in all four commands. Register and log in once per engine. A manually supplied replacement image needs a new profile and login. Status reports the live seed state, which does not prove that Google will accept the credential. The `recovery` field lists pending creation, missing registration targets, unresolved generations and removals awaiting confirmation (`reaping`). Neither status nor stop performs cleanup.
 
+To check a registered profile, run `node runtime/doctor.mjs --agy-container personal --agy-engine docker`. Before registration, use `--agy-image localhost/pstack-agy:latest` instead of `--agy-container personal`. Omit `--agy-engine` to check both Docker and Podman. Use only trusted local images.
+
+The doctor checks the running engine and Linux amd64 image, then queries Landlock in a temporary container with networking disabled. The engine kernel must support ABI 6 or later. The credential check uses dummy data with DPAPI or creates, reads and removes a temporary key in Keychain or Secret Service. These optional checks leave stopped engines offline and do not verify Google login.
+
 Enable `providers.agy.enabled` for the target repository. Supply a task and a JSON scope file containing approved relative paths (or `[]` for a prompt-only review). Run from the target checkout with the absolute path to the installed runner.
 
 ```sh
@@ -372,12 +376,12 @@ Provide a brief and an explicit file scope, including `[]` when sharing no sourc
 
 | Capability | Codex | Claude Code | Antigravity (experimental) |
 | --- | --- | --- | --- |
-| Independent review | Read-only Codex sandbox | Tool-free review of approved input | Tested initialization stopped before task dispatch |
-| Implementation | Git worktree and Codex workspace-write sandbox | Scoped checkout with restricted file tools | Tested initialization stopped before task dispatch |
-| Shell and worker network | Native shell, network by explicit opt-in | File tools only | The adapter rejects an advertised shell tool before dispatch |
-| Session continuation | `continue.mjs` checkpoints | Saved run and Claude session ID | Live resume unverified |
+| Independent review | Read-only Codex sandbox | Tool-free review of approved input | Container review and Arena judging of approved input |
+| Implementation | Git worktree and Codex workspace-write sandbox | Scoped checkout with restricted file tools | Container workers return validated patches for approved files |
+| Shell and worker network | Native shell, network by explicit opt-in | File tools only | Host rejects advertised shell tools. Container requests tool denial and allows outbound network access. |
+| Session continuation | `continue.mjs` checkpoints | Saved run and Claude session ID | Container resume unavailable |
 | Model and effort | Codex selection | Flag support checked on the installed CLI | CLI flags and model catalog can be checked before dispatch |
-| Authentication diagnosis | Codex login status | Claude auth status | Initialization can report authentication errors |
+| Authentication diagnosis | Codex login status | Claude auth status | Container doctor checks the OS store. Status reports the login seed. |
 
 To add a provider, add its identifier and config routes in `runtime/agent-config.mjs`, then implement its CLI probe and turn protocol in `runtime/agent-providers.mjs`. Use the existing scoped workspace, normalized result, deadline, and call budget in `runtime/agent-run.mjs`. Extend the mock CLI tests and update the capability inventory. Only expose permissions and metadata that the new provider can verify.
 

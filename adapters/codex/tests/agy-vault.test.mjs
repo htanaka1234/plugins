@@ -5,9 +5,38 @@ import { mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadAuth, saveAuth } from '../runtime/agy-vault.mjs';
+import { loadAuth, probeCredentialStore, saveAuth } from '../runtime/agy-vault.mjs';
 
 const binding = 'profile-a|docker|test-image';
+
+test('doctor exercises DPAPI without a saved login', { skip: process.platform !== 'win32' }, () => {
+  assert.match(probeCredentialStore(), /DPAPI/);
+});
+
+test('doctor removes only its temporary key even if lookup fails',
+  { skip: !['darwin', 'linux'].includes(process.platform) }, t => {
+    let key, id, removed, fail = false;
+    t.mock.method(childProcess, 'spawnSync', (file, args, { input }) => {
+      if (input) {
+        key = input.match(/[a-f0-9]{64}/)[0];
+        id = [input, ...args].join(' ').match(/\b[a-f0-9]{32}\b/)[0];
+        return { status: 0 };
+      }
+      if (['clear', 'delete-generic-password'].includes(args[0])) {
+        removed = args.includes(id);
+        return { status: 0 };
+      }
+      return { status: fail ? 1 : 0, stdout: Buffer.from(key), stderr: 'sensitive' };
+    });
+    assert.doesNotMatch(probeCredentialStore(), /[a-f0-9]{64}/);
+    assert.ok(removed);
+    removed = false;
+    fail = true;
+    assert.throws(probeCredentialStore, /installed and unlocked/);
+    assert.ok(removed);
+    childProcess.spawnSync.mock.mockImplementation(() => ({ status: 1, stderr: 'sensitive' }));
+    assert.throws(probeCredentialStore, /installed and unlocked.*confirm removal/);
+  });
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'pstack-vault-'));

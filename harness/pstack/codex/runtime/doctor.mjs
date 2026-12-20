@@ -12,9 +12,11 @@ import { runManagedProcess } from "./process.mjs";
 import { bunCommand, watchPrReadiness } from "./watch-pr.mjs";
 import { commitAt, listWorktrees, projectRoot, resolveStateDirectory } from "./worktree.mjs";
 import { externalProviders, probeExternal } from "./agent-providers.mjs";
+import { diagnoseEngine, stateDir as agyStateDir } from "./agy-engine.mjs";
+import { probeCredentialStore } from "./agy-vault.mjs";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
-const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--provider claude|agy] [--json]";
+const usage = "Usage: node runtime/doctor.mjs [--cwd <project>] [--state-dir <path>] [--watch-pr-state-dir <path>] [--provider claude|agy] [--agy-container <profile> | --agy-image <trusted-local-image>] [--agy-engine auto|docker|podman] [--json]";
 
 function nearestDirectory(path) {
   let parent = path;
@@ -41,7 +43,7 @@ function modelAvailabilityDetail({ model, status, category }) {
   return `Could not verify configured model ${model} with agy models (${category}).`;
 }
 
-async function check({ cwd, stateDir, watchPrStateDir, providers }) {
+async function check({ cwd, stateDir, watchPrStateDir, providers, profile, image, engine }) {
   const checks = [];
   const record = (id, status, detail, required = false) => checks.push({ id, status, detail, required });
   const probe = (id, required, action) => {
@@ -212,6 +214,14 @@ async function check({ cwd, stateDir, watchPrStateDir, providers }) {
     }
   }));
   checks.push(...diagnostics.map((entry) => ({ ...entry, required: false })));
+  if (profile || image) {
+    probe("agy-credential-store", false, probeCredentialStore);
+    const target = config.providers?.agy?.container;
+    for (const name of engine === "auto" ? ["docker", "podman"] : [engine]) {
+      const registration = target?.profile === profile && target?.engine === name ? target.registration : undefined;
+      await diagnoseEngine(name, { profile: registration ?? profile, image }, record);
+    }
+  }
   record("cross-vendor", "prepare", "Enable and authorize external providers. A completed batch records observed model vendors.");
   record("cursor-services", "unsupported", "Cursor transcript access, Automations, Cloud Agents, and routines require separate adapters.");
   return checks;
@@ -220,6 +230,7 @@ async function check({ cwd, stateDir, watchPrStateDir, providers }) {
 try {
   const { values } = parseArgs({ options: { cwd: { type: "string" }, "state-dir": { type: "string" },
     "watch-pr-state-dir": { type: "string" },
+    "agy-container": { type: "string" }, "agy-image": { type: "string" }, "agy-engine": { type: "string" },
     provider: { type: "string", multiple: true },
     json: { type: "boolean" }, help: { type: "boolean", short: "h" } } });
   if (values.help) console.log(usage);
@@ -229,7 +240,13 @@ try {
     const watchPrStateDir = values["watch-pr-state-dir"] && resolve(values["watch-pr-state-dir"]);
     const providers = values.provider ?? [];
     if (providers.some((provider) => !externalProviders.includes(provider))) throw new Error("--provider must be claude or agy.");
-    const checks = await check({ cwd, stateDir, watchPrStateDir, providers });
+    const profile = values["agy-container"];
+    const image = values["agy-image"];
+    const engine = values["agy-engine"] ?? "auto";
+    if (profile !== undefined) agyStateDir(profile, "docker");
+    if (!["auto", "docker", "podman"].includes(engine) || (image !== undefined && (!image || profile)) ||
+        (values["agy-engine"] !== undefined && !profile && !image)) throw new Error("Specify one agy target and a supported engine.");
+    const checks = await check({ cwd, stateDir, watchPrStateDir, providers, profile, image, engine });
     if (values.json) console.log(JSON.stringify({ cwd, checks }, null, 2));
     else for (const { id, status, detail } of checks) console.log(`${status.padEnd(11)} ${id}: ${detail}`);
     if (checks.some(({ required, status }) => required && status !== "ready")) process.exitCode = 1;

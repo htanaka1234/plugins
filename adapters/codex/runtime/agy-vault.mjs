@@ -53,6 +53,34 @@ function keyFor(id, create) {
   return Buffer.from(hex, 'hex');
 }
 
+export function probeCredentialStore() {
+  if (process.platform === 'win32') {
+    const data = randomBytes(32);
+    const context = randomBytes(16);
+    const sealed = dpapi(data, context, 'Protect');
+    if (!dpapi(sealed, context, 'Unprotect').equals(data)) throw Error('DPAPI round trip failed.');
+    return 'DPAPI CurrentUser round trip succeeded.';
+  }
+  const id = randomBytes(16).toString('hex');
+  const mac = process.platform === 'darwin';
+  const store = mac ? 'Keychain' : 'Secret Service (secret-tool)';
+  if (!mac && process.platform !== 'linux') throw Error('Unsupported credential store.');
+  const failures = [];
+  try {
+    keyFor(id, true).fill(0);
+  } catch {
+    failures.push(`Check that ${store} is installed and unlocked.`);
+  }
+  try {
+    if (mac) invoke('/usr/bin/security', ['delete-generic-password', '-a', id, '-s', service]);
+    else invoke('/usr/bin/secret-tool', ['clear', 'application', service, 'id', id]);
+  } catch {
+    failures.push(`Could not confirm removal of the ${store} test item ${id}.`);
+  }
+  if (failures.length) throw Error(failures.join(' '));
+  return `${store} stored, retrieved and removed a test key.`;
+}
+
 // Unix envelope: key identifier (16), nonce (12), authentication tag (16), ciphertext.
 function transform(data, context, encrypt, previous) {
   if (process.platform === 'win32') return dpapi(data, context, encrypt ? 'Protect' : 'Unprotect');

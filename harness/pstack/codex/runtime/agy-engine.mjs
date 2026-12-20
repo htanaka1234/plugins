@@ -149,8 +149,63 @@ function write(dir, record) {
   renameSync(tmp, join(dir, 'engine.json'));
 }
 
-export async function setupEngine(profile, engine, image) {
+function validateImageName(image) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(image) || typeof image !== 'string') throw Error('Specify a local agy image');
+}
+
+export async function diagnoseImage(cli, image, record) {
+  const prefix = 'agy-' + cli.engine;
+  let info;
+  try {
+    validateImageName(image);
+    [info] = JSON.parse(await cli.run(['image', 'inspect', image]));
+    if (!/^(sha256:)?[a-f0-9]{64}$/.test(info.Id) ||
+        JSON.stringify(info.Config.Entrypoint) !== '["/opt/pstack/guest","boot"]') throw Error();
+  } catch {
+    return record(prefix + '-image', 'prepare', 'Check the local agy image and guest entrypoint.');
+  }
+  const platform = info.Os + '/' + info.Architecture;
+  if (platform !== 'linux/amd64') return record(prefix + '-image', 'prepare', platform + ' detected. Rebuild for linux/amd64.');
+  record(prefix + '-image', 'ready', platform);
+  let abi;
+  try {
+    abi = await cli.run(['run', '--rm', '--pull=never', '--network=none', '--read-only', '--cap-drop=ALL',
+      '--security-opt=no-new-privileges', '--user=10001:10001', '--entrypoint=/usr/bin/perl',
+      info.Id, '-e', 'print syscall(444,0,0,1)'], undefined, 10000);
+  } catch {
+    return record(prefix + '-landlock', 'prepare', 'Could not run the Landlock probe in the guest image.');
+  }
+  const ready = /^\d+$/.test(abi) && Number(abi) >= 6;
+  const version = /^\d+$/.test(abi) ? 'ABI ' + abi : 'ABI unavailable';
+  record(prefix + '-landlock', ready ? 'ready' : 'prepare',
+    ready ? version : version + '. Check the engine kernel and syscall policy. Landlock ABI 6 or later is required.');
+}
+
+export async function diagnoseEngine(engine, { profile, image }, record) {
+  const prefix = 'agy-' + engine;
+  let registration;
+  if (profile) {
+    try {
+      const dir = directory(profile, engine, false);
+      if (dir) registration = read(dir);
+    } catch {
+      return record(prefix + '-profile', 'prepare', 'Check the profile registration and directory permissions.');
+    }
+  }
+  let cli;
+  try {
+    cli = await local(engine, registration?.connection);
+    if (!await online(cli)) throw Error();
+  } catch {
+    return record(prefix, 'prepare', 'Install and start the local ' + engine + ' engine and check its connection.');
+  }
+  record(prefix, 'ready', 'Local engine is running.');
+  if (profile && !registration) return record(prefix + '-profile', 'prepare', 'Register this profile with agy-container setup.');
+  await diagnoseImage(cli, registration?.image ?? image, record);
+}
+
+export async function setupEngine(profile, engine, image) {
+  validateImageName(image);
   return locked('engine', async () => {
     const dir = directory(profile, engine, true);
     const existing = read(dir);

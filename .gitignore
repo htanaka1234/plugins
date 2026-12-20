@@ -24,6 +24,7 @@ __pycache__/
 venv/
 
 # Local plugin settings
+.codex-attachments/
 *.local.md
 *.local.json
 

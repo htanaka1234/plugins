@@ -1,16 +1,20 @@
-FROM docker.io/library/debian:bookworm-slim
+FROM docker.io/library/debian:bookworm-slim AS guest
 RUN test "$(dpkg --print-architecture)" = amd64 \
  && apt-get update -qq \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       perl-base python3 ca-certificates dbus gnome-keyring libsecret-tools curl \
  && dbus-uuidgen --ensure && useradd -m -u 10001 tester
-ADD https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json /opt/pstack-release.json
-ARG EXPECTED_SHA512
-COPY install-agy.py /opt/install-agy.py
-RUN python3 -I /opt/install-agy.py
 COPY guest guard.pl pstack-terminal.md pstack-worker.md work-copy.py /opt/pstack/
 RUN sed -i 's/\r$//' /opt/pstack/* && chmod 0555 /opt/pstack/guest
 ENV HOME=/home/tester XDG_RUNTIME_DIR=/home/tester/run DBUS_SESSION_BUS_ADDRESS=unix:path=/home/tester/run/bus
 USER 10001:10001
 WORKDIR /tmp
 ENTRYPOINT ["/opt/pstack/guest","boot"]
+
+FROM guest
+USER root
+ADD https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json /opt/pstack-release.json
+ARG EXPECTED_SHA512
+COPY install-agy.py /opt/install-agy.py
+RUN python3 -I /opt/install-agy.py
+USER 10001:10001
