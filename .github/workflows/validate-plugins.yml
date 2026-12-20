@@ -10,7 +10,7 @@ on:
       - ".claude-plugin/marketplace.json"
       - ".agents/plugins/marketplace.json"
       - "**/plugin.json"
-      - "adapters/codex/**"
+      - "adapters/**"
       - "schemas/**"
       - "pstack/**"
       - "harness/**"
@@ -37,11 +37,14 @@ jobs:
         timeout-minutes: 10
         run: node --test adapters/codex/tests/agy-guest-integration.mjs
 
-      - name: Test the new plugin auto-merge check
+      - name: Test repository scripts
         run: node --test scripts/test/*.test.mjs
 
       - name: Check generated Claude Code harness
         run: node scripts/generate-pstack-harness-trees.mjs --check
+
+      - name: Check generated Antigravity harness
+        run: node scripts/generate-pstack-antigravity.mjs --check
 
       - name: Test pstack skill scripts
         run: node --disable-warning=ExperimentalWarning --test pstack/skills/*/scripts/test/*.test.ts

@@ -1,9 +1,9 @@
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { file, relativePath, walk } from "./pstack-harness-files.mjs";
 
-export function syncHarnessTree(out, tree, entries, { check, command, readme }) {
-  const allowed = new Set(["README.md", "claude-code", "codex"]);
+export function syncHarnessTree(out, tree, entries, { check, command, readme, absentDirs = [] }) {
+  const allowed = new Set(["README.md", "antigravity", "claude-code", "codex"]);
   const unexpected = existsSync(out) ? readdirSync(out).filter((name) => !allowed.has(name)) : [];
   if (unexpected.length > 0) {
     for (const name of unexpected.slice(0, 20)) console.log(`Unexpected file or directory: harness/pstack/${name}`);
@@ -34,7 +34,9 @@ export function syncHarnessTree(out, tree, entries, { check, command, readme }) 
     return !want || !have || !want.bytes.equals(have.bytes)
       || (process.platform !== "win32" && want.executable !== have.executable);
   });
+  const staleDirs = absentDirs.filter((name) => lstatSync(join(directory, name), { throwIfNoEntry: false })?.isDirectory());
   if (check) {
+    for (const name of staleDirs) drifted.push(`${tree}/${name}/`);
     if (drifted.length === 0) {
       console.log(`harness/pstack/${tree} is up to date.`);
       return true;
@@ -55,5 +57,6 @@ export function syncHarnessTree(out, tree, entries, { check, command, readme }) 
     writeFileSync(destination, entry.bytes);
     if (process.platform !== "win32") chmodSync(destination, entry.executable ? 0o755 : 0o644);
   }
+  for (const name of staleDirs) rmdirSync(join(directory, name));
   return true;
 }
