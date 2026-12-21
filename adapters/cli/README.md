@@ -50,7 +50,7 @@ Sign in through the interactive terminal. Enter the authorization code there onl
 
 ### Upgrade an existing agy guest
 
-When upgrading to 0.15.54, a failed `agy-container start` can leave the old container running without restoring credentials. Check `status`, wait for all jobs to finish, then run `stop` before `rebuild` with the same profile and engine. Follow the [guest upgrade steps](../codex/README.md#upgrade-an-existing-guest) from the updated installation's `current/harness/pstack/codex` directory.
+When upgrading to 0.15.54, a failed `agy-container start` can leave the old container running without restoring credentials. Check `status`, wait for all jobs to finish, then run `stop` before `rebuild` with the same profile and engine. Follow the [guest upgrade steps](https://github.com/htanaka1234/plugins/blob/main/adapters/codex/README.md#upgrade-an-existing-guest) from the updated installation's `current/harness/pstack/codex` directory.
 
 ## Set up the runtime
 
