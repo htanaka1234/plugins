@@ -1404,3 +1404,23 @@ Docker・Podman とも Linux amd64、Landlock ABI 7。両方で互換性スモ�
 初回は Windows サンドボックスで Git の checkout フィルターが起動できず 1 件失敗した。同じテストを含む全体をサンドボックス外で再実行した結果を記載した。実機検査には既存の agy 1.6.1 のイメージに候補のゲストコードを載せた一時イメージを使用した。新規ダウンロードを伴うビルド、arm64、公開先での動作は今回の検査に含めていない。
 
 本番への移行時は、実行中のジョブを完了させてから同じ登録名とエンジンで旧イメージを停止し、再ビルドする。送信済みか不明なタスクは自動再送しない。候補のアーカイブは検証用コミットを参照するため、公開時は正式なコミットから改めて生成・検証する。
+
+## 2026-12-21　0.15.54 のネイティブ arm64 とクリーンビルド
+
+[GitHub Actions 実行 50816495748](https://github.com/htanaka1234/plugins/actions/runs/50816495748) で前節の未検証項目を確認した。対象は検証専用ブランチ `codex/agy-01554-clean-arm64` の [ca93e86d](https://github.com/htanaka1234/plugins/commit/ca93e86d421c180b2cdc752cb35b451fb6a3192d)。[検証用ワークフロー](https://github.com/htanaka1234/plugins/blob/ca93e86d421c180b2cdc752cb35b451fb6a3192d/.github/workflows/agy-clean-verify.yml) はこのブランチへの push だけで起動し、ドキュメントだけの変更を除外した。権限は contents の読み取りのみ。
+
+各ランナーで CPU を照合し、生成物とリリース検査に合格した配布アーカイブからゲスト用ディレクトリを展開した。両方で pstack 0.15.54+ca93e86d421c は 9,608,448 バイト、SHA-256 は `f0d94f23b7ce38c5b9f30ef40b10ee21580c85c1e36912c26ae604fb1f5c74e7` で一致した。前節のローカル版とは検証用コミットが異なる。
+
+各 CPU 用の公式マニフェストから承認済み agy 1.6.1 の SHA-512 を取得し、Docker の `--pull --no-cache` で Debian ベースから再構築した。依存パッケージと CLI を新規取得し、ビルド中にマニフェストとアーカイブの SHA-512 および CLI の実行版を確認した。各 CPU で Docker が作成した同一イメージを Podman に転送した。Podman での独立ビルドは行っていない。
+
+| ネイティブランナー | Landlock | Docker | Podman | 保存した検証結果 |
+| --- | --- | --- | --- | --- |
+| [ubuntu-24.04-arm・aarch64](https://github.com/htanaka1234/plugins/actions/runs/50816495748/job/156827749782) | ABI 8 | スモーク合格、23/23 | スモーク合格、23/23 | [arm64 ZIP](https://github.com/htanaka1234/plugins/actions/runs/50816495748/artifacts/17445400937) |
+| [ubuntu-24.04・x86_64](https://github.com/htanaka1234/plugins/actions/runs/50816495748/job/156827749225) | ABI 8 | スモーク合格、23/23 | スモーク合格、23/23 | [amd64 ZIP](https://github.com/htanaka1234/plugins/actions/runs/50816495748/artifacts/17445785034) |
+
+4 条件で計 92 件、失敗・スキップなし。両 ZIP を取得し、GitHub 記録の SHA-256 と照合した。machine、package.json、release.json、image、offline.log の 5 ファイルでランナー、コミット、配布物、CLI 版、エンジン別のイメージ ID と合格数を確認した。成果物の保存期間は 14 日。以下に Docker イメージの SHA-256 を記録する。
+
+- arm64　`c35e4502ed994bb8d238b4667350c8f311563dd77911852e8e296f801dee09cf`
+- amd64　`83b831751a881bf7a2eb2513f38308aa73d60ab816cde1a23452cdca60d9b1c2`
+
+ネットワークを使うビルドとオフライン検査を分離し、検査にはダミー認証と合成入力を使用した。実アカウントの認証後の挙動と実推論は対象外。候補の本体修正は不要だった。承認版の変更、main へのマージ、リリース公開は行っていない。
