@@ -31,7 +31,8 @@ export function writeSummary(dir, report) {
   }
   if (report.failure) lines.push('', '失敗箇所の確認が必要です。分類 ' + report.failure);
   if (report.temporaryTag) lines.push('', '一時タグの残存を確認してください。 `' + report.temporaryTag + '`');
-  lines.push('', '登録、保存済み認証、承認版は変更していません。認証後の動作と外部推論は検証対象外です。', '');
+  lines.push('', '認証後の初期化は模擬 CLI で検査します。実アカウントでの認証後の動作と外部推論は検証対象外です。',
+    '登録、保存済み認証、承認版は変更していません。', '');
   writeFileSync(join(dir, 'report.md'), lines.join('\n'), { flag: 'wx' });
 }
 
