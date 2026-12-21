@@ -1,12 +1,15 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { AgentError } from './agent-config.mjs';
 import { findCredential, redactSecrets } from './agent-providers.mjs';
 import { commitAt, git, gitEnvironment } from './worktree.mjs';
 
-const maxScopeBytes = 512 * 1024;
-const maxFileBytes = 128 * 1024;
+const defaults = Object.freeze({ paths: 64, fileBytes: 128 * 1024, totalBytes: 512 * 1024, packetBytes: 1024 * 1024 });
+export const medium = Object.freeze({ policy: 'medium-v1', paths: 128, fileBytes: 256 * 1024,
+  totalBytes: 1024 * 1024, packetBytes: 2 * 1024 * 1024 });
 const deviceName = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)/i;
 const credentialNames = [
   /^\.env(?:rc$|[._-]|$)|^id_(?:rsa|dsa|ed25519|ecdsa)(?:\.|$)/i,
@@ -33,12 +36,12 @@ function pathProblem(name) {
   return null;
 }
 
-export function readScope(path) {
+export function readScope(path, limits = defaults) {
   if (!path) throw reject('Specify an explicit --scope-file for shared source (use [] for a task without source files).');
   if (lstatSync(path).size > 64 * 1024) throw reject('The scope manifest is too large.');
   const names = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
-  if (!Array.isArray(names) || names.length > 64) {
-    throw reject('The scope must be a JSON array of at most 64 paths.');
+  if (!Array.isArray(names) || names.length > limits.paths) {
+    throw reject(`The scope must be a JSON array of at most ${limits.paths} paths.`);
   }
   for (const [index, name] of names.entries()) {
     const problem = pathProblem(name);
@@ -76,8 +79,8 @@ function checkCredentials(content, name) {
   }
 }
 
-function checkedText(bytes, name) {
-  if (bytes.length > maxFileBytes) throw reject(`Scoped file ${JSON.stringify(name)} exceeds 128 KiB.`);
+function checkedText(bytes, name, limits) {
+  if (bytes.length > limits.fileBytes) throw reject(`Scoped file ${JSON.stringify(name)} exceeds ${limits.fileBytes / 1024} KiB.`);
   let content;
   try {
     content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -89,7 +92,7 @@ function checkedText(bytes, name) {
   return content;
 }
 
-function gitBlob(repo, entry, name) {
+function gitBlob(repo, entry, name, limits = defaults) {
   if (!entry) return null;
   const [mode, typeOrOid, oidOrStage] = entry.slice(0, entry.indexOf('\t')).split(' ');
   const oid = typeOrOid === 'blob' ? oidOrStage : typeOrOid;
@@ -98,32 +101,75 @@ function gitBlob(repo, entry, name) {
   }
   const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' };
   const length = Number(git(repo, ['cat-file', '-s', oid], { env }).trim());
-  if (length > maxFileBytes) throw reject(`Scoped Git blob ${JSON.stringify(name)} exceeds 128 KiB.`);
-  return { mode, content: checkedText(git(repo, ['cat-file', 'blob', oid], { encoding: 'buffer', env }), name) };
+  if (length > limits.fileBytes) throw reject(`Scoped Git blob ${JSON.stringify(name)} exceeds ${limits.fileBytes / 1024} KiB.`);
+  return { mode, content: checkedText(git(repo, ['cat-file', 'blob', oid], { encoding: 'buffer', env }), name, limits) };
 }
 
-function readWorkingFile(repo, path, expectedMode) {
+// A worker reads one committed tree. Check every literal path and size before
+// asking Git for any content, then consume the binary response in request order.
+function workerEntries(repo, base, paths, limits) {
+  if (!paths.length) return [];
+  const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' };
+  const listing = git(repo, ['--literal-pathspecs', 'ls-tree', '-z', '-l', base, '--', ...paths],
+    { env, encoding: 'buffer', maxBuffer: 256 * 1024 });
+  const files = new Map();
+  let total = 0;
+  for (const row of new TextDecoder('utf-8', { fatal: true }).decode(listing).split('\0')) {
+    if (!row) continue;
+    const match = /^(100644|100755) blob ([a-f0-9]{40}|[a-f0-9]{64}) +(\d+)\t([\s\S]+)$/.exec(row);
+    if (!match || !paths.includes(match[4]) || files.has(match[4])) {
+      throw reject('Scoped Git tree contains an unexpected or non-regular entry.');
+    }
+    const [, mode, oid, length, path] = match;
+    const size = Number(length);
+    if (size > limits.fileBytes) throw reject(`Scoped Git blob ${JSON.stringify(path)} exceeds ${limits.fileBytes / 1024} KiB.`);
+    total += size;
+    if (total > limits.totalBytes) throw reject(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`);
+    files.set(path, { mode, oid, size });
+  }
+  const input = paths.map(path => files.get(path)).filter(Boolean).map(file => file.oid + '\n').join('');
+  const data = input ? git(repo, ['cat-file', '--batch'], {
+    env, input: Buffer.from(input), encoding: 'buffer', maxBuffer: total + 16 * 1024,
+  }) : Buffer.alloc(0);
+  let offset = 0;
+  const entries = paths.map(path => {
+    const file = files.get(path);
+    if (!file) return { path, head: null };
+    const header = Buffer.from(`${file.oid} blob ${file.size}\n`);
+    const start = offset + header.length;
+    const end = start + file.size;
+    if (!data.subarray(offset, start).equals(header) || data[end] !== 10) {
+      throw reject('Unexpected Git blob header or length.');
+    }
+    offset = end + 1;
+    return { path, head: { mode: file.mode, content: checkedText(data.subarray(start, end), path, limits) } };
+  });
+  if (offset !== data.length) throw reject('Unexpected trailing Git blob data.');
+  return entries;
+}
+
+function readWorkingFile(repo, path, expectedMode, limits = defaults) {
   const file = regularFile(repo, path);
   if (!file) return null;
-  if (file.size > maxFileBytes) throw reject(`Scoped file ${JSON.stringify(path)} exceeds 128 KiB.`);
+  if (file.size > limits.fileBytes) throw reject(`Scoped file ${JSON.stringify(path)} exceeds ${limits.fileBytes / 1024} KiB.`);
   const executable = process.platform === 'win32' ? expectedMode === '100755' : file.executable;
-  return { mode: executable ? '100755' : '100644', content: checkedText(readFileSync(file.path), path) };
+  return { mode: executable ? '100755' : '100644', content: checkedText(readFileSync(file.path), path, limits) };
 }
 
 function hash(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-export function captureScope(repo, base, paths, kind, sourceHead = kind === 'review' ? commitAt(repo, 'HEAD') : base) {
+export function captureScope(repo, base, paths, kind, sourceHead = kind === 'review' ? commitAt(repo, 'HEAD') : base, limits = defaults) {
+  const scopeStart = performance.now();
   const headRef = kind === 'worker' ? base : sourceHead;
   if (kind === 'worker') {
     const control = paths.find((name) => name.split('/').some((part) => workerControl.test(part)));
     if (control !== undefined) throw reject(`Scope entry ${JSON.stringify(control)} violates the worker control path rule.`);
   }
-  const treeFile = (ref, path) => gitBlob(repo, git(repo, ['--literal-pathspecs', 'ls-tree', '-z', ref, '--', path]).split('\0')[0], path);
-  const entries = paths.map((path) => {
+  const treeFile = (ref, path) => gitBlob(repo, git(repo, ['--literal-pathspecs', 'ls-tree', '-z', ref, '--', path]).split('\0')[0], path, limits);
+  const entries = kind === 'worker' ? workerEntries(repo, headRef, paths, limits) : paths.map((path) => {
     const head = treeFile(headRef, path);
-    if (kind === 'worker') return { path, head };
     const indexed = git(repo, ['--literal-pathspecs', 'ls-files', '--stage', '-z', '--', path]).split('\0').filter(Boolean);
     if (indexed.length > 1 || indexed[0] && !/ 0\t/.test(indexed[0])) {
       throw reject(`Scoped Git entry ${JSON.stringify(path)} is unmerged.`);
@@ -133,14 +179,17 @@ export function captureScope(repo, base, paths, kind, sourceHead = kind === 'rev
       current: readWorkingFile(repo, path, index?.mode ?? head?.mode) };
   });
   if (entries.reduce((size, entry) => size + ['base', 'head', 'index', 'current']
-    .reduce((sum, key) => sum + Buffer.byteLength(entry[key]?.content ?? ''), 0), 0) > maxScopeBytes) {
-    throw reject('The combined shared context exceeds 512 KiB.');
+    .reduce((sum, key) => sum + Buffer.byteLength(entry[key]?.content ?? ''), 0), 0) > limits.totalBytes) {
+    throw reject(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`);
   }
-  return { id: hash({ base, sourceHead: headRef, entries }), sourceHead: headRef, entries };
+  const id = hash({ base, sourceHead: headRef, entries, ...(limits.policy && { limits }) });
+  return { id, sourceHead: headRef, entries, ...(kind === 'worker' && { scopeStart, scopeEnd: performance.now() }) };
 }
 
-function isolatedGit(cwd, args, options = {}) {
-  return git(cwd, [`--git-dir=${join(cwd, '..', 'workspace.git')}`, `--work-tree=${cwd}`,
+const execGit = promisify(execFile);
+
+function isolatedGit(cwd, args, run = git) {
+  return run(cwd, [`--git-dir=${join(cwd, '..', 'workspace.git')}`, `--work-tree=${cwd}`,
     '-c', 'core.autocrlf=false', '-c', 'core.hooksPath=../disabled-hooks',
     '-c', 'core.attributesFile=../empty-attributes', ...args], {
     env: {
@@ -148,41 +197,48 @@ function isolatedGit(cwd, args, options = {}) {
       GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(cwd, '..', 'empty-config'),
       GIT_ATTR_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
     },
-    ...options,
   });
 }
 
-export function seedScopeWorkspace(cwd, scope, kind) {
+// Each job owns its Git directory and index. Yield between commands so the
+// batch scheduler can prepare other admitted jobs without sharing either.
+async function seedGit(cwd, args, { env }) {
+  const { stdout } = await execGit('git', args, { cwd, env, windowsHide: true });
+  return stdout;
+}
+
+export async function seedScopeWorkspace(cwd, scope, kind) {
   mkdirSync(cwd, { mode: 0o700 });
   if (kind === 'review') return null;
   mkdirSync(join(cwd, '..', 'disabled-hooks'), { mode: 0o700 });
-  isolatedGit(cwd, ['init', '--quiet', '--template=']);
+  const seed = args => isolatedGit(cwd, args, seedGit);
+  await seed(['init', '--quiet', '--template=']);
   for (const { path, head } of scope.entries) {
     if (!head) continue;
     const target = join(cwd, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, head.content, { flag: 'wx', mode: head.mode === '100755' ? 0o700 : 0o600 });
   }
-  isolatedGit(cwd, ['add', '--all', '--']);
+  await seed(['add', '--all', '--']);
   if (process.platform === 'win32') {
     const executable = scope.entries.filter(({ head }) => head?.mode === '100755').map(({ path }) => path);
-    if (executable.length) isolatedGit(cwd, ['update-index', '--chmod=+x', '--', ...executable]);
+    if (executable.length) await seed(['update-index', '--chmod=+x', '--', ...executable]);
   }
-  isolatedGit(cwd, ['-c', 'user.name=Pstack', '-c', 'user.email=pstack@localhost',
+  await seed(['-c', 'user.name=Pstack', '-c', 'user.email=pstack@localhost',
     'commit', '--quiet', '--no-gpg-sign', '--allow-empty', '-m', 'Scoped agent baseline']);
-  return isolatedGit(cwd, ['rev-parse', 'HEAD']).trim();
+  return (await seed(['rev-parse', 'HEAD'])).trim();
 }
 
-export function importWorkerFiles(cwd, entries, files) {
-  if (!Array.isArray(files) || files.length !== entries.length) throw reject('Incomplete guest workspace.');
+export function importWorkerFiles(cwd, entries, files, limits = defaults) {
+  if (!Array.isArray(files) || files.length !== entries.length || files.length > limits.paths) throw reject('Incomplete guest workspace.');
   let total = 0;
   const contents = files.map((value, index) => {
     if (value === null) return null;
     if (typeof value !== 'string') throw reject('Invalid guest file.');
     const bytes = Buffer.from(value, 'base64');
     total += bytes.length;
-    if (bytes.toString('base64') !== value || total > maxScopeBytes) throw reject('Invalid or oversized guest workspace.');
-    return checkedText(bytes, entries[index].path);
+    if (bytes.toString('base64') !== value || total > limits.totalBytes) throw reject('Invalid or oversized guest workspace.');
+    return checkedText(bytes, entries[index].path, limits);
   });
   for (const [index, { path, head }] of entries.entries()) {
     const content = contents[index];
@@ -196,7 +252,7 @@ export function importWorkerFiles(cwd, entries, files) {
   }
 }
 
-export function scopedDiff(cwd, baseline, names, output, controls = []) {
+export function scopedDiff(cwd, baseline, names, output, controls = [], limits = defaults) {
   const known = [...names, ...controls];
   function check(directory, prefix = '') {
     for (const item of readdirSync(directory, { withFileTypes: true })) {
@@ -213,7 +269,7 @@ export function scopedDiff(cwd, baseline, names, output, controls = []) {
     }
   }
   check(cwd);
-  for (const name of names) readWorkingFile(cwd, name);
+  for (const name of names) readWorkingFile(cwd, name, undefined, limits);
   const present = names.filter((name) => lstatSync(join(cwd, name), { throwIfNoEntry: false }));
   if (present.length) isolatedGit(cwd, ['--literal-pathspecs', 'add', '--intent-to-add', '--all', '--', ...present]);
   const changedFiles = isolatedGit(cwd, ['diff', '--no-renames', '--name-only', '-z', baseline, '--']).split('\0').filter(Boolean);

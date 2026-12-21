@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { build, engineArch, inspectImage, refreshImage } from './agy-release.mjs';
+import { build, engineArch, imageVersion, inspectImage, refreshImage, requireGuestVersion } from './agy-release.mjs';
 import { AgentError } from './agent-config.mjs';
 
 const windows = process.platform === 'win32';
@@ -95,17 +95,18 @@ function client(engine) {
   if (!exe) throw Error('Missing local ' + engine + ' executable');
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(DOCKER|CONTAINER|PODMAN|CONTAINERS|NODE_OPTIONS|NODE_PATH|SSH_AUTH_SOCK)/i.test(k)));
   const args = docker ? ['--context', linux ? 'default' : 'desktop-linux'] : linux ? ['--remote=false'] : [];
-  const invoke = (argv, input, timeout = 20000) => new Promise((resolve, reject) => {
-    const p = execFile(exe, argv, { env, cwd: homedir(), windowsHide: true, timeout, maxBuffer: 2 ** 20 },
+  const invoke = (argv, input, timeout = 20000, maxBuffer = 2 ** 20) => new Promise((resolve, reject) => {
+    const p = execFile(exe, argv, { env, cwd: homedir(), windowsHide: true, timeout, maxBuffer },
       (err, stdout) => err ? reject(Error(engine + ' ' + argv[args.length] + ' failed')) : resolve(stdout.trim()));
     p.stdin.on('error', () => {});
     p.stdin.end(input);
   });
-  const run = (argv, input, timeout) => invoke([...args, ...argv], input, timeout);
+  const run = (argv, input, timeout, maxBuffer) => invoke([...args, ...argv], input, timeout, maxBuffer);
   return { engine, command: exe, env, args, run, invoke };
 }
 
-async function local(engine, connection) {
+export async function local(engine, connection) {
+  if (!engines.includes(engine)) throw Error('Invalid agy engine');
   const cli = client(engine);
   if (engine === 'docker') {
     const host = await cli.run(['context', 'inspect', cli.args[1], '--format', '{{.Endpoints.docker.Host}}']);
@@ -461,10 +462,14 @@ export async function withEngine(profile, engine, callback, options = {}) {
   };
   const create = action !== 'status' && action !== 'stop';
   return locked('engine', async () => {
+    if (options.timeline) options.timeline.lockAcquired = performance.now();
     const { cli, dir } = await choose(profile, engine, create, check);
     check();
     const current = read(dir);
     let state = current.id && await inspect(cli, current);
+    if (create && state?.Running) {
+      requireGuestVersion(current.version ?? await imageVersion(cli, current.image));
+    }
     if (state?.Running && action === 'rebuild') {
       throw new AgentError('permission-unsupported', 'Stop this agy container before rebuilding it.');
     }

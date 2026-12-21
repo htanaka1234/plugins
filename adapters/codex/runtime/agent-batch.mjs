@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { AgentError, assertExternalAuthorization, configuredRole, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
 import { dispatchRun, makeCallBudget } from './agent-run.mjs';
-import { captureScope, readScope } from './agent-scope.mjs';
+import { captureScope, medium, readScope } from './agent-scope.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
 import { markdown } from './codex-session.mjs';
 import { readState, withRunLock, writeState } from './continuation-state.mjs';
@@ -166,6 +166,41 @@ function addParallelCompanions(plan, config) {
   }
 }
 
+// Reserve the worst case for both directions before any worker is dispatched.
+// Completed workers keep their reservations when a batch is recovered.
+function mediumBatch(options, plan, scopePaths, budget) {
+  if (options.agyWorkerLimits !== 'medium' || !options.agyContainer || !['docker', 'podman'].includes(options.agyEngine)) {
+    throw new AgentError('permission-unsupported', 'A medium batch requires an agy container with a pinned docker or podman engine.');
+  }
+  const maxPaths = 2 * medium.paths;
+  const maxBytes = 2 * medium.totalBytes;
+  const paths = new Set();
+  let reservedBytes = 0;
+  for (const task of plan.tasks) {
+    if (task.kind !== 'worker' || task.companion) {
+      throw new AgentError('permission-unsupported', 'Medium batches only support agy container workers.');
+    }
+    const names = scopePaths.get(task.id);
+    if (!names?.length) throw new AgentError('scope-rejected', 'Every medium worker needs a nonempty scope.');
+    for (const name of names) {
+      const key = name.normalize('NFC').toLowerCase();
+      if (paths.has(key)) throw new AgentError('scope-rejected', 'Medium worker write scopes overlap.');
+      paths.add(key);
+    }
+    reservedBytes += Math.min(medium.totalBytes, names.length * medium.fileBytes);
+  }
+  for (const path of paths) {
+    for (let i = path.indexOf('/'); i !== -1; i = path.indexOf('/', i + 1)) {
+      if (paths.has(path.slice(0, i))) throw new AgentError('scope-rejected', 'Medium worker file and directory paths overlap.');
+    }
+  }
+  if (paths.size > maxPaths) throw new AgentError('budget', 'Medium batch exceeds 256 paths.');
+  if (reservedBytes > maxBytes) throw new AgentError('budget', 'Medium batch reservations exceed 2 MiB per direction.');
+  if (plan.tasks.length > budget.maxCalls) throw new AgentError('budget', 'Medium batch exceeds the configured call budget.');
+  return { policy: 'medium-batch-v1', worker: { profile: options.agyContainer, ...medium }, engine: options.agyEngine,
+    maxPaths, maxBytes, paths: paths.size, reservedBytes, concurrency: Math.min(2, budget.concurrency, budget.perProvider.agy) };
+}
+
 export async function runBatch(options, context) {
   const plan = planAt(realpathSync(options.plan));
   const repo = projectRoot(resolve(options.cwd ?? '.'));
@@ -190,20 +225,59 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
   const batchHead = commitAt(repo, 'HEAD');
   const host = [hostname(), process.platform, process.env.WSL_DISTRO_NAME ?? null];
   const briefs = new Map(plan.tasks.map(({ id, taskFile }) => [id, markdown(taskFile)]));
-  const scopePaths = new Map(plan.tasks.filter(({ scopeFile }) => scopeFile).map(({ id, scopeFile }) => [id, readScope(scopeFile)]));
+  const expanded = options.agyWorkerLimits !== undefined;
+  const scopePaths = new Map(plan.tasks.filter(({ scopeFile }) => scopeFile)
+    .map(({ id, scopeFile }) => [id, readScope(scopeFile, expanded ? medium : undefined)]));
+  const limits = expanded ? mediumBatch(options, plan, scopePaths, budget) : undefined;
   const identity = [plan, config, [...briefs], [...scopePaths]];
   if (options.agyContainer !== undefined) identity.push(['agy-container-v1', options.agyContainer, options.agyEngine ?? 'auto']);
-  const signature = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  const bases = new Map();
+  if (limits) {
+    for (const task of plan.tasks) bases.set(task.id, task.base ? commitAt(repo, task.base) : batchHead);
+    identity.push(limits, [...bases]);
+  }
   const recovered = options.resumeBatch ? readState(file) : null;
+  // Old batches only recorded the aggregate count. Keep their conservative
+  // dispatching semantics; never infer which in-flight job spent a call.
+  const tracked = limits && (!recovered || Object.hasOwn(recovered, 'reservedTaskIds'));
+  if (tracked) identity.push('per-task-reservations-v1');
+  const signature = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  if (limits && options.resumeBatch && (!recovered || JSON.stringify(recovered.batchLimits) !== JSON.stringify(limits) ||
+      !Array.isArray(recovered.tasks) || recovered.tasks.length !== plan.tasks.length ||
+      plan.tasks.some(({ id }, i) => recovered.tasks[i]?.taskId !== id))) {
+    throw new AgentError('session-unavailable', 'The saved medium batch policy or task inventory changed.');
+  }
   if (recovered && (recovered.id !== parentRunId || recovered.repo !== repo || recovered.sourceHead !== batchHead ||
       recovered.signature !== signature || JSON.stringify(recovered.host) !== JSON.stringify(host) ||
       !Number.isInteger(recovered.calls) || recovered.calls < 0 || recovered.calls > budget.maxCalls ||
       !Number.isFinite(recovered.deadlineAt) || !Array.isArray(recovered.tasks))) {
     throw new AgentError('session-unavailable', 'The batch host, scope, task, checkout or budget identity changed.');
   }
+  const savedIds = tracked && recovered ? recovered.reservedTaskIds : [];
+  const reserved = new Set(Array.isArray(savedIds) ? savedIds : []);
+  if (tracked && recovered) {
+    const inconsistent = recovered.tasks.some(task => {
+      const spent = reserved.has(task.taskId);
+      const exposed = task.guestWorkspace || task.mayHaveRun || task.dispatchPhase === 'sent';
+      if (['queued', 'preparing'].includes(task.status)) return spent || exposed;
+      return !spent && (exposed || ['complete', 'dispatching'].includes(task.status));
+    });
+    if (!Array.isArray(savedIds) || savedIds.length !== recovered.calls || reserved.size !== recovered.calls ||
+        savedIds.some(id => !bases.has(id)) || inconsistent) {
+      throw new AgentError('session-unavailable', 'The batch call reservations and task states disagree.');
+    }
+  }
   const deadlineAt = recovered?.deadlineAt ?? Date.now() + budget.timeoutSeconds * 1000;
   const deadline = performance.now() + (deadlineAt - Date.now());
-  const calls = makeCallBudget(budget.maxCalls, recovered?.calls ?? 0, () => persist());
+  const outcomes = new Map((recovered?.tasks ?? []).map((task) => [task.taskId, task]));
+  const calls = makeCallBudget(budget.maxCalls, recovered?.calls ?? 0, taskId => {
+    if (tracked) {
+      // Publish the task and its call count together before any guest transfer.
+      reserved.add(taskId);
+      outcomes.get(taskId).status = 'dispatching';
+    }
+    persist();
+  });
   const controller = new AbortController();
   const abort = () => controller.abort();
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -211,7 +285,6 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
   const live = new Map();
   const pending = [];
   const counts = new Map();
-  const outcomes = new Map((recovered?.tasks ?? []).map((task) => [task.taskId, task]));
   const scopes = new Map();
   const reviewSnapshots = new Map();
   const swarmPaths = new Set();
@@ -241,7 +314,8 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
     const panels = plan.tasks.filter((task) => task.panelIndex !== undefined);
     const missing = panels.filter(({ id }) => outcomes.get(id)?.status !== 'complete').map(({ id }) => id);
     const result = { id: parentRunId, workflow: plan.workflow, repo, sourceHead: batchHead, status, result: file,
-      calls: calls.count, host, deadlineAt, signature, crossVendor, missingPanelTasks: missing, tasks: evidence };
+      calls: calls.count, host, deadlineAt, signature, ...(limits && { batchLimits: limits }),
+      ...(tracked && { reservedTaskIds: [...reserved] }), crossVendor, missingPanelTasks: missing, tasks: evidence };
     writeState(file, result);
     return result;
   }
@@ -253,6 +327,10 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
       const previous = outcomes.get(task.id);
       try {
         const selection = resolveAgent(config, request);
+        if (limits && (selection.provider !== 'agy' || selection.role === 'judge' ||
+            request.excludeProviders?.length || request.excludeVendors?.length)) {
+          throw new AgentError('permission-unsupported', 'Medium batches only support agy container workers.');
+        }
         if (selection.provider !== 'agy') {
           delete request.agyContainer;
           delete request.agyEngine;
@@ -260,7 +338,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
         assertJudgeSelection(request, selection);
         const paths = scopePaths.get(task.id) ?? null;
         if (selection.provider !== 'codex' && !paths) throw new AgentError('scope-rejected', 'Specify an approved scope for this external task.');
-        const base = request.base ? commitAt(repo, request.base) : batchHead;
+        const base = bases.get(task.id) ?? (request.base ? commitAt(repo, request.base) : batchHead);
         request.base = base;
         if (sharedReview && request.role !== 'judge') {
           const key = JSON.stringify({ kind: request.kind, paths, base });
@@ -274,7 +352,7 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           arenaBrief ??= brief;
           if (arenaBrief !== brief) throw new AgentError('snapshot-mismatch', 'Arena candidates must receive the same task file content.');
         }
-        if (plan.workflow === 'swarm' && request.kind === 'worker' && !request.companion) {
+        if (!limits && plan.workflow === 'swarm' && request.kind === 'worker' && !request.companion) {
           if (!paths?.length) throw new AgentError('scope-rejected', 'Swarm workers require a nonempty approved write scope.');
           if (paths.some((file) => swarmPaths.has(file.toLowerCase()))) {
             throw new AgentError('scope-rejected', 'Swarm worker write scopes overlap.');
@@ -282,8 +360,11 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           for (const file of paths) swarmPaths.add(file.toLowerCase());
         }
         const key = JSON.stringify({ paths, base, kind: request.kind });
-        const terminal = previous && previous.status !== 'queued' &&
-          !(previous.status === 'interrupted' && previous.mayHaveRun === false);
+        // A guest can receive files before prompt dispatch. Never spend its reservation twice.
+        const retryable = (tracked && previous?.status === 'preparing') ||
+          (previous?.status === 'interrupted' && previous.mayHaveRun === false &&
+            !previous.guestWorkspace && !reserved.has(task.id));
+        const terminal = previous && previous.status !== 'queued' && !retryable;
         if (terminal && previous.status !== 'dispatching') continue;
         if (previous?.status === 'dispatching') {
           outcomes.set(task.id, { ...previous, status: 'blocked', mayHaveRun: true,
@@ -291,17 +372,21 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           continue;
         }
         if (selection.provider !== 'codex') assertExternalAuthorization(repo, request, config.providers[selection.provider]);
-        if (paths && !scopes.has(key)) scopes.set(key, captureScope(repo, base, paths, request.kind, batchHead));
+        if (paths && !scopes.has(key)) scopes.set(key, captureScope(repo, base, paths, request.kind, batchHead, limits?.worker));
         const scope = scopes.get(key);
         const snapshotId = scope?.id ?? null;
-        if (previous?.snapshotId && snapshotId !== previous.snapshotId) {
+        if (previous && (limits || previous.snapshotId) && snapshotId !== previous.snapshotId) {
           throw new AgentError('snapshot-mismatch', 'The approved snapshot changed since the previous batch attempt.');
         }
         outcomes.set(task.id, { taskId: task.id, provider: selection.provider, status: 'queued', snapshotId });
         pending.push({ request, selection, scope });
       } catch (error) {
+        if (limits) throw error;
         failed(request, error);
       }
+    }
+    if (limits && pending.length > budget.maxCalls - calls.count) {
+      throw new AgentError('budget', 'The remaining call budget cannot cover all pending medium workers.');
     }
     persist();
     while (pending.length || live.size) {
@@ -312,18 +397,22 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           outcomes.get(request.id).snapshotId = scope?.id ?? null;
         }
       }
-      while (live.size < budget.concurrency && pending.length) {
+      while (live.size < (limits?.concurrency ?? budget.concurrency) && pending.length) {
         const index = pending.findIndex(({ selection: { provider } }) => (counts.get(provider) ?? 0) < budget.perProvider[provider]);
         if (index < 0) break;
         const [{ request, selection, scope }] = pending.splice(index, 1);
         const provider = selection.provider;
         counts.set(provider, (counts.get(provider) ?? 0) + 1);
-        outcomes.set(request.id, { ...outcomes.get(request.id), status: 'dispatching' });
+        outcomes.set(request.id, { ...outcomes.get(request.id), status: tracked ? 'preparing' : 'dispatching' });
         persist();
         const call = dispatchRun(request, { ...context, repo, config, selection, deadline, abortSignal: controller.signal,
           callBudget: calls, approvedScope: scope }).then(
           (result) => outcomes.set(request.id, { ...result, snapshotId: scope?.id ?? null }),
-          (error) => failed(request, error),
+          (error) => {
+            if (!reserved.has(request.id)) return failed(request, error);
+            outcomes.set(request.id, { ...outcomes.get(request.id), status: 'blocked', mayHaveRun: true,
+              errorCategory: 'dispatch-uncertain', error: 'A reserved attempt failed before its result could be saved.' });
+          },
         ).finally(() => {
           counts.set(provider, counts.get(provider) - 1);
           live.delete(request.id);

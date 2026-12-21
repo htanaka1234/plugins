@@ -5,7 +5,7 @@ use warnings;
 my $lane = shift;
 die unless $lane =~ /\A[a-f0-9]{32}\z/;
 my $root="/home/tester/jobs/$lane";
-my $copy = @ARGV == 1 && $ARGV[0] =~ /\A--(seed-work|collect-work|check-work)\z/ ? $1 : undef;
+my $copy = @ARGV == 1 && $ARGV[0] =~ /\A--((?:seed-work|collect-work)(?:-medium-v1)?|check-work)\z/ ? $1 : undef;
 delete $ENV{DBUS_SESSION_BUS_ADDRESS};
 $ENV{HOME}=$root;
 $ENV{TMPDIR}="$root/tmp";

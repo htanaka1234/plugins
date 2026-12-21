@@ -205,15 +205,17 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
     return join(directory, name);
   }
   const access = ['--allow-external', '--external-access', 'scoped'];
-  async function invoke(command, args, extraEnv = {}, preload) {
+  async function invoke(command, args, extraEnv = {}, preload, onChild) {
     const entry = command === 'doctor' ? [join(plugin, 'runtime', 'doctor.mjs')] : [runner, command];
     const contract = [...(preload ? ['--import', pathToFileURL(preload).href] : []),
       ...entry, '--cwd', repo, '--state-dir', state, ...args];
     let stdio;
     try {
-      stdio = { ...await exec(process.execPath, contract, {
-        cwd: directory, env: { ...env, ...extraEnv }, timeout: 40_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true,
-      }), code: 0 };
+      const execution = exec(process.execPath, contract, {
+        cwd: directory, env: { ...env, ...extraEnv }, timeout: onChild ? 100_000 : 40_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true,
+      });
+      onChild?.(execution.child);
+      stdio = { ...await execution, code: 0 };
     } catch (error) {
       if (typeof error.code !== 'number' || error.killed) throw error;
       stdio = { stdout: error.stdout, stderr: error.stderr, code: error.code };
@@ -242,8 +244,8 @@ function fixture(t, { scenario = {}, config = {}, allowed = [tracked, untracked]
       kind: 'review', skill: 'interrogate', taskFile: relative(directory, task), scopeFile: relative(directory, scope), ...entry,
     })) }));
   }
-  function dispatchBatch(plan, { resumeBatch, preload, consent = true } = {}) {
-    return invoke('batch', ['--plan', plan, ...(consent ? access : []), ...(resumeBatch ? ['--resume-batch', resumeBatch] : [])], {}, preload);
+  function dispatchBatch(plan, { resumeBatch, preload, consent = true, options = [], onChild } = {}) {
+    return invoke('batch', ['--plan', plan, ...options, ...(consent ? access : []), ...(resumeBatch ? ['--resume-batch', resumeBatch] : [])], {}, preload, onChild);
   }
   function batch(workflow, tasks, options) {
     return dispatchBatch(batchPlan(workflow, tasks, options));
@@ -311,9 +313,7 @@ test('container pins egress at setup and keeps offline checks separate from logi
   assertFailure(await run('agy', { options: ['--agy-container', 'test'] }), 'permission-unsupported', false);
 });
 
-test('container checks guest init, isolates worker edits and issues no resume ticket', async t => {
-  const { run, file, receipts, repo, git, env, batchPlan, dispatchBatch } = fixture(t, { allowed: [tracked, secondTracked, untracked] });
-  const options = ['--agy-container', 'test', '--agy-engine', 'docker'];
+function mockContainer(file) {
   const log = file('guest.log', '');
   const helper = file('guest.mjs', `
     import { appendFileSync } from 'node:fs';
@@ -336,13 +336,14 @@ test('container checks guest init, isolates worker edits and issues no resume ti
     assert.deepEqual(settings.permissions.allow, worker ? ['read_file(' + cwd + ')', 'write_file(' + cwd + ')'] : []);
     if (worker) assert(settings.permissions.deny.includes('write_file(' + cwd + '/.agents)'));
     console.log(JSON.stringify({event:'init',conversation_id,init:{
-      model:mode==='unknown'?undefined:args.find(s=>s.startsWith('--model='))?.slice(8),
+      model:mode==='unknown'?undefined:mode==='wrong-model'?'other':args.find(s=>s.startsWith('--model='))?.slice(8),
       agent:'pstack-terminal',permission_mode:'request-review',tools:tools.reverse(),cwd:mode==='cwd'?cwd+'/..':cwd
     }}));
     for await (const line of createInterface({input:process.stdin})) {
       if (worker) assert(JSON.parse(line).message.content.includes(cwd));
       record(JSON.parse(line).event);
-      console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok',model:mode==='switch'?'claude-other':undefined}}));
+      console.log(JSON.stringify({event:'result',result:{conversation_id,status:'SUCCESS',response:'ok',
+        denied_actions:mode==='bad-denials'?{}:undefined,model:mode==='switch'?'claude-other':undefined}}));
     }
   `);
   file('配布 plugin/runtime/agy-engine.mjs', `
@@ -350,19 +351,35 @@ test('container checks guest init, isolates worker edits and issues no resume ti
     import assert from 'node:assert/strict';
     export function stateDir() {}
     export function setupEngine() {}
-    export async function withEngine(profile, engine, fn) {
+    export async function withEngine(profile, engine, fn, { timeline } = {}) {
+      if (timeline) timeline.lockAcquired = performance.now();
       assert.equal(profile, 'test');
       assert.equal(engine, 'docker');
       return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, id:'a'.repeat(64),
         async run(args, input) {
           const encode = text => Buffer.from(text).toString('base64');
-          if(args.includes('seed-work')) {
+          if(args.includes('worker-limits')) return process.env.GUEST_TEST === 'old' ? '' : 'medium-v1';
+          const entries = input && JSON.parse(input);
+          if(entries?.[0][0].startsWith('part/')) {
+            if (args.includes('seed-work-medium-v1')) {
+              appendFileSync(${JSON.stringify(log)}, 'seed ' + entries.length + '\\n');
+              if (entries[0][0] === 'part/crash') process.exit(79);
+              return;
+            }
+            assert(args.includes('collect-work-medium-v1'));
+            return JSON.stringify(entries.map(([name]) => encode(name)));
+          }
+          if(args.includes('seed-work') || args.includes('seed-work-medium-v1')) {
             assert.deepEqual(JSON.parse(input), [
               ['${secondTracked}', encode('initial second file\\n'), false],
               ['${tracked}', encode('initial selected content\\n'), false],
               ['${untracked}', null, false],
             ]);
             appendFileSync(${JSON.stringify(log)}, 'seed\\n');
+          }
+          if(args.includes('collect-work-medium-v1')) {
+            assert.equal(arguments[3], 2 ** 21);
+            return JSON.stringify([null, encode('x'.repeat(256 * 1024)), null]);
           }
           if(args.includes('collect-work')) {
             appendFileSync(${JSON.stringify(log)}, 'collect\\n');
@@ -371,11 +388,18 @@ test('container checks guest init, isolates worker edits and issues no resume ti
             return JSON.stringify([null, encode('編集済み\\n'), encode('new\\n')]);
           }
           if(args.includes('ready')) return 'ready';
-          if(args.includes('--version')) return '1.6.1';
+          if(args.includes('--version')) return process.env.GUEST_TEST === 'future' ? '99.0.0' : '1.6.1';
           if(args.includes('clean')) appendFileSync(${JSON.stringify(log)}, 'clean\\n');
         } });
     }
   `);
+  return log;
+}
+
+test('container checks guest init, isolates worker edits and issues no resume ticket', async t => {
+  const { run, file, receipts, repo, git, env, batchPlan, dispatchBatch } = fixture(t, { allowed: [tracked, secondTracked, untracked] });
+  const options = ['--agy-container', 'test', '--agy-engine', 'docker'];
+  const log = mockContainer(file);
   for (const mode of ['tools', 'cwd']) {
     assertFailure(await run('agy', { options, env: { GUEST_TEST: mode } }), 'permission-unsupported', false);
   }
@@ -388,6 +412,7 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   const worker = { options, kind: 'worker' };
   const edited = assertComplete(await run('agy', worker));
   assert.equal(edited.capabilities.policy, 'worker-v1');
+  assert.equal(edited.workerLimits, undefined);
   assert.equal(edited.guestWorkspace, 'collected');
   assert.deepEqual(edited.changedFiles, [secondTracked, tracked, untracked]);
   assert.equal(existsSync(join(runDirectory(edited), 'session.json')), false);
@@ -401,6 +426,20 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   assert.equal(readFileSync(join(integration, untracked), 'utf8'), 'new\n');
   assert.equal(existsSync(join(integration, secondTracked)), false);
   assert.ok(readFileSync(log, 'utf8').endsWith('seed\nuser\ncollect\nclean\n'));
+  const expanded = { kind: 'worker', options: [...options, '--agy-worker-limits', 'medium'] };
+  const large = assertComplete(await run('agy', expanded));
+  assert.equal(large.workerLimits.policy, 'medium-v1');
+  assert.equal(large.workerLimits.profile, 'test');
+  assert.equal(large.capabilities.policy, 'worker-v1');
+  assert.notEqual(large.snapshot.id, edited.snapshot.id);
+  assert.equal(large.guestWorkspace, 'collected');
+  assert.ok(readFileSync(large.artifacts.diff, 'utf8').includes('x'.repeat(256 * 1024)));
+  const old = assertFailure(await run('agy', { ...expanded, env: { GUEST_TEST: 'old' } }), 'unsupported-version', false);
+  assert.equal(old.guestWorkspace, undefined);
+  assertFailure(await run('agy', { ...expanded, consent: false }), 'external-consent-required', false);
+  assertFailure(await run('agy', { options: expanded.options }), 'permission-unsupported');
+  assertFailure(await run('agy', { kind: 'worker', options: ['--agy-worker-limits', 'medium'] }), 'permission-unsupported');
+  assertFailure(await run('agy', { kind: 'worker', options: [...options, '--agy-worker-limits', 'huge'] }), 'permission-unsupported');
   for (const mode of ['partial', 'bad']) {
     const failed = assertFailure(await run('agy', { ...worker, env: { GUEST_TEST: mode } }), 'scope-rejected', true);
     assert.equal(failed.artifacts.diff, null);
@@ -418,7 +457,14 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   assertFailure(await run('agy', { ...inherited, options: ['--agy-container', 'other'] }), 'external-consent-required');
   assertFailure(await run('agy', { ...inherited, options: ['--role', 'judge'] }), 'permission-unsupported');
   const judge = ['--role', 'judge', '--model', 'gemini-4-neon-xhigh', '--exclude-provider', 'claude', '--exclude-vendor', 'anthropic'];
-  assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: 'unknown' } }), 'model-unverified', true);
+  const beforeDrift = readFileSync(log, 'utf8');
+  for (const mode of ['unknown', 'wrong-model', 'future']) {
+    assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: mode } }),
+      mode === 'future' ? 'unsupported-version' : 'model-unverified', false);
+  }
+  assert.equal(readFileSync(log, 'utf8').slice(beforeDrift.length), 'clean\n'.repeat(3));
+  assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: 'bad-denials' } }), 'protocol', true);
+  assert.ok(readFileSync(log, 'utf8').endsWith('user\nclean\n'));
   assertFailure(await run('agy', { options: judge, env: { GUEST_TEST: 'switch' } }), 'vendor-unverified', true);
   writeFileSync(join(env.CODEX_HOME, 'pstack.json'), JSON.stringify({ providers: { agy }, roleModels: {
     'arena-cross-judge-pool': [{ model: 'gpt-author' }, { provider: 'agy', model: 'gemini-4-neon', effort: 'xhigh' },
@@ -430,6 +476,469 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   assert.deepEqual(verdict.tasks.map(t => [t.panelIndex, t.permission, t.actualModel, t.modelSource, t.actualVendor]),
     [[1, 'agy-container', 'gemini-4-neon-xhigh', 'container-init', 'google']]);
   assert.deepEqual(receipts(), []);
+});
+
+const batchOptions = ['--agy-container', 'test', '--agy-engine', 'docker', '--agy-worker-limits', 'medium'];
+
+// Opt-in. No real CLI, account, network, host mounts or production registration.
+const faultImage = process.env.PSTACK_TEST_AGY_FAULT_IMAGE;
+const supervisionFaults = ['both', 'both-live', 'both-mismatch', 'both-no-launcher',
+  'both-no-launcher-unmarked', 'both-no-launcher-mismatch', 'both-no-launcher-marker',
+  'supervisor', 'guardian', 'supervisor-live'];
+for (const fault of [...supervisionFaults, 'orphan', 'before', 'after', 'timeout', 'exit']) {
+  test('offline parallel batch recovery: ' + fault, { skip: !faultImage }, async t => {
+    const engine = process.env.PSTACK_TEST_AGY_ENGINE;
+    assert.ok(['docker', 'podman'].includes(engine));
+    const cli = (...args) => execFileSync(engine, args, { windowsHide: true, encoding: 'utf8', timeout: 30000 }).trim();
+    const id = cli('run', '-d', '--rm', '--pull=never', '--network=none', '--read-only',
+      ...(engine === 'podman' ? ['--read-only-tmpfs=false'] : []),
+      '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=512',
+      '--tmpfs=/home:rw,mode=1777,size=512m', '--tmpfs=/tmp:rw,mode=1777,size=256m', faultImage);
+    assert.match(id, /^[a-f0-9]{64}$/);
+    // Stop orphaned execs before fixture cleanup removes their cwd on Windows.
+    t.after(() => cli('rm', '-f', id));
+    const { file, repo, git, batchPlan, dispatchBatch, state, runner, env } = fixture(t, {
+      config: { budget: { concurrency: 2, maxCalls: 3, perProvider: { agy: 2 } } },
+    });
+    const guest = script => cli('exec', id, '/bin/sh', '-ec', script);
+    guest('echo fixture | /opt/pstack/guest restore');
+    const received = () => guest('cat /tmp/*.receipt /home/tester/jobs/*/received 2>/dev/null || :')
+      .split(/\s+/).filter(Boolean).sort();
+
+    // Substitute discovery only in this throwaway plugin. All probes, copies
+    // and turns use real engine execs against the same pinned offline guest.
+    const gate = join(dirname(repo), 'pause-login');
+    if (fault === 'before') writeFileSync(gate, '');
+    file('配布 plugin/runtime/agy-engine.mjs', `
+      import { execFile } from 'node:child_process';
+      import { existsSync, appendFileSync } from 'node:fs';
+      export function stateDir() { throw Error('No vault'); }
+      export function setupEngine() { throw Error('No setup'); }
+      export function withEngine(profile, engine, fn) {
+        const id = ${JSON.stringify(id)};
+        const env = { ...process.env, HOME: ${JSON.stringify(process.env.HOME)}, USERPROFILE: ${JSON.stringify(process.env.USERPROFILE)} };
+        const gate = ${JSON.stringify(gate)};
+        function run(args, input, timeout = 15000) {
+          if (args.includes('login') && existsSync(gate)) {
+            appendFileSync(gate, 'x');
+            return new Promise(() => setTimeout(() => process.exit(75), 25000));
+          }
+          if (['clean', 'retire'].includes(args[3])) {
+            args = ['exec', id, '/bin/sh', '-ec',
+              'p=/home/tester/jobs/$2/received; if test -f "$p"; then cp "$p" /tmp/$2.receipt; fi; exec /opt/pstack/guest "$@"', 'archive', ...args.slice(3)];
+          }
+          return new Promise((resolve, reject) => {
+            const p = execFile(engine, args, { env, timeout, windowsHide: true },
+              (error, out) => error ? reject(error) : resolve(out.trim()));
+            p.stdin.on('error', () => {});
+            p.stdin.end(input);
+          });
+        }
+        return fn({ id, engine, running: true, command: engine, args: [], env, run });
+      }
+    `);
+    const independent = fault === 'orphan' || supervisionFaults.includes(fault);
+    const unmarked = fault.endsWith('-unmarked');
+    const ids = independent ? [unmarked ? 'unmarked' : 'orphan', 'survivor'] : fault === 'after' ? ['hold-a', 'hold-b', 'queued']
+      : [fault === 'timeout' ? 'hold-timeout' : fault, 'peer'];
+    const tasks = ids.map(id => {
+      writeFileSync(join(repo, id + '.txt'), 'original\n');
+      file(id + '.json', JSON.stringify([id + '.txt']));
+      return { id, scopeFile: id + '.json', kind: 'worker', provider: 'agy', model: 'gemini-4-neon-low',
+        timeoutSeconds: id === 'hold-timeout' ? 12 : independent ? 80 : 30 };
+    });
+    const paths = ids.map(id => id + '.txt');
+    git('add', '--', ...paths);
+    git('commit', '-m', 'offline inputs', '--', ...paths);
+    const plan = batchPlan('swarm', tasks);
+    const options = batchOptions.map(x => x === 'docker' ? engine : x);
+    const manage = async (action, ...extra) => JSON.parse((await exec(process.execPath,
+      [runner, 'agy-container', action, '--profile', 'test', '--engine', engine, ...extra],
+      { cwd: repo, env, windowsHide: true, timeout: 20000 })).stdout);
+    const list = async () => (await manage('jobs')).jobs;
+    const reap = job => manage('reap', '--job', job);
+    if (independent) {
+      const children = [];
+      const runs = tasks.map(task => {
+        const single = file(task.id + '-plan.json', readFileSync(batchPlan('swarm', [task])));
+        return dispatchBatch(single, { options, onChild: p => children.push(p) }).catch(error => error);
+      });
+      try {
+        const proc = JSON.parse(guest(`python3 -I -c '
+import json, time
+from pathlib import Path
+for _ in range(200):
+    rows = { (d/"received").read_text().strip(): [d.name, int((d/"leader").read_text()), int((d/"grandchild").read_text())]
+             for d in Path("/home/tester/jobs").iterdir() if (d/"grandchild").exists() and (d/"leader").exists() }
+    if len(rows) == 2:
+        print(json.dumps(rows))
+        break
+    time.sleep(0.1)
+else:
+    raise RuntimeError("two workers did not start")
+'`));
+        const [a, leader, detached] = proc[ids[0]];
+        const [b, peer, peerDetached] = proc.survivor;
+        assert.equal((await list()).filter(x => x.status === 'active' && x.busy).length, 2);
+        const hostAlive = fault.endsWith('-live');
+        const mismatch = fault.endsWith('-mismatch');
+        const markerChanged = fault.endsWith('-marker');
+        if (!hostAlive) {
+          assert.ok(children[0].kill('SIGKILL'));
+          assert.ok(await runs[0] instanceof Error);
+        }
+        let supervisors = [];
+        if (supervisionFaults.includes(fault)) {
+          // The detached grandchild has been adopted by the primary subreaper.
+          // Pin all three processes and verify the job before signalling.
+          supervisors = JSON.parse(guest(`python3 -I -c '
+import os, signal, time
+from pathlib import Path
+def parent(pid):
+    return int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+def pin(pid):
+    fd = os.pidfd_open(pid)
+    cmd = Path(f"/proc/{pid}/cmdline").read_bytes().split(bytes(1))
+    assert cmd[2:5] == [b"/opt/pstack/jobs.py", b"execute", b"${a}"], cmd
+    return fd
+primary = parent(${detached})
+backup = parent(primary)
+launcher = parent(backup)
+assert parent(parent(${leader})) == primary
+assert launcher > 1
+p, g, root = pin(primary), pin(backup), pin(launcher)
+fault = "${fault}"
+def wait_until(predicate):
+    for _ in range(300):
+        if predicate():
+            return
+        time.sleep(0.01)
+    raise RuntimeError("fault boundary not reached")
+if fault.startswith("both"):
+    # Keep the launcher out of the race until both supervisors are gone.
+    for pid, fd in [(launcher, root), (primary, p)]:
+        signal.pidfd_send_signal(fd, signal.SIGSTOP)
+        wait_until(lambda: Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "T")
+    signal.pidfd_send_signal(g, signal.SIGKILL)
+    signal.pidfd_send_signal(p, signal.SIGKILL)
+    wait_until(lambda: parent(${detached}) == launcher and parent(parent(${leader})) == launcher)
+    if fault.endswith("-mismatch"):
+        work = Path("/home/tester/jobs/${a}")
+        work.rename(work.with_suffix(".saved"))
+        work.mkdir()
+        (work/"unrelated").touch()
+    signal.pidfd_send_signal(root, signal.SIGKILL if fault.startswith("both-no-launcher") else signal.SIGCONT)
+    if fault.endswith("-marker"):
+        marker = Path("/home/tester/leases/${a}/member")
+        marker.rename(marker.with_suffix(".saved"))
+        # A substituted marker for the live peer must never authorize a signal.
+        os.link("/home/tester/leases/${b}/member", marker)
+else:
+    signal.pidfd_send_signal(g if fault == "guardian" else p, signal.SIGKILL)
+print([primary, backup, launcher])
+'`));
+        }
+        if (hostAlive) {
+          const failed = (await runs[0]).result.tasks[0];
+          assert.equal(failed.mayHaveRun, true);
+          assert.equal(failed.status, 'failed');
+          assert.equal(failed.exitCode, 137);
+          assert.equal(failed.artifacts.diff, null);
+        }
+        const unknown = 'f'.repeat(32);
+        guest('mkdir /home/tester/jobs/' + unknown);
+        const rows = await list();
+        const status = Object.fromEntries(rows.map(x => [x.job, x.status]));
+        assert.deepEqual(status, { ...(!hostAlive && { [a]: mismatch ? 'unverified' : 'orphan' }),
+          [b]: 'active', [unknown]: 'unverified' });
+        await assert.rejects(reap(b));
+        await assert.rejects(reap(unknown));
+        await assert.rejects(reap('../jobs'));
+        await assert.rejects(manage('reap', '--job', a, '--job', b));
+        if (mismatch || unmarked || markerChanged) {
+          if (unmarked) guest(`touch /home/tester/leases/${a}/ended-${'0'.repeat(32)}`);
+          await assert.rejects(reap(a), mismatch ? /verified orphan/ : /cleanup unconfirmed/);
+          const original = mismatch ? a + '.saved' : a;
+          if (original !== a) guest(`test -f /home/tester/jobs/${a}/unrelated`);
+          guest(`test -f /home/tester/leases/${a}/busy && test -f /home/tester/jobs/${original}/received &&
+            test ${unmarked ? '!' : ''} -d /proc/${leader} && test -d /proc/${detached}`);
+          if (unmarked) {
+            guest(`touch /home/tester/jobs/${a}/continue`);
+            assert.equal((await reap(a)).reaped, a);
+            guest(`test ! -e /proc/${detached} && test ! -e /home/tester/jobs/${a} &&
+              test ! -e /home/tester/leases/${a}`);
+          }
+        } else {
+          if (fault === 'both') {
+            const item = (await list()).find(x => x.job === a);
+            assert.ok(item.recovered && !item.busy);
+            guest(`test ! -e /proc/${leader} && test ! -e /proc/${detached} &&
+              test -f /home/tester/jobs/${a}/received`);
+          }
+          if (!hostAlive) {
+            const owner = guest('cat /home/tester/leases/' + a + '/owner');
+            assert.equal((await reap(a)).reaped, a);
+            await assert.rejects(reap(a));
+            assert.throws(() => guest(`/opt/pstack/guest execute ${a} ${owner} run 5 --version 2>/dev/null`));
+          }
+          guest(`test ! -e /proc/${leader} && test ! -e /proc/${detached} &&
+            test ! -e /home/tester/jobs/${a} && test ! -e /home/tester/leases/${a}`);
+        }
+        if (supervisors.length) guest(`for pid in ${supervisors.join(' ')}; do
+          if test -e /proc/$pid; then cat /proc/$pid/stat >&2; exit 1; fi
+        done`);
+        guest(`test -d /home/tester/jobs/${unknown} && test -d /proc/${peer} && test -d /proc/${peerDetached} &&
+          touch /home/tester/jobs/${b}/continue`);
+        const survivor = assertComplete(await runs[1]);
+        const [task] = survivor.tasks;
+        assert.equal(task.capabilities.guestJob, b);
+        assert.deepEqual(task.changedFiles, ['survivor.txt']);
+        git('apply', '--check', task.artifacts.diff);
+        const retained = mismatch || markerChanged;
+        assert.deepEqual((await list()).map(x => x.job), retained ? [a, unknown] : [unknown]);
+        guest(`test ! -e /proc/${peerDetached}`);
+        const outcome = retained ? 'retained' : unmarked ? 'refused until exit' : 'cleaned';
+        t.diagnostic(engine + ' ' + fault + ': ' + outcome + ', peer patch verified');
+      } finally {
+        for (const p of children) if (p.exitCode === null && !p.signalCode) p.kill('SIGKILL');
+        await Promise.all(runs);
+      }
+      return;
+    }
+    let prior;
+    if (fault === 'before' || fault === 'after') {
+      let child;
+      const running = dispatchBatch(plan, { options, onChild: p => { child = p; } }).catch(error => error);
+      const ready = () => fault === 'before' ? readFileSync(gate, 'utf8') === 'xx' : received().length === 2;
+      const until = Date.now() + 20000;
+      try {
+        while (child.exitCode === null && !ready() && Date.now() < until) await wait(200);
+        assert.ok(ready(), 'both workers must reach the requested fault boundary');
+        const directory = join(state, readdirSync(state).find(name => name.startsWith('batch-')));
+        prior = JSON.parse(readFileSync(join(directory, 'result.json'), 'utf8'));
+        assert.deepEqual(prior.tasks.map(x => x.status), fault === 'before'
+          ? ['preparing', 'preparing'] : ['dispatching', 'dispatching', 'queued']);
+        assert.equal(prior.calls, fault === 'before' ? 0 : 2);
+        const conflict = await dispatchBatch(plan, { options, resumeBatch: directory });
+        assert.notEqual(conflict.code, 0);
+        assert.deepEqual(JSON.parse(readFileSync(prior.result, 'utf8')), prior);
+      } finally {
+        if (child.exitCode === null) assert.ok(child.kill('SIGKILL'));
+        assert.ok(await running instanceof Error);
+      }
+      if (fault === 'before') rmSync(gate);
+      const orphans = await list();
+      assert.equal(orphans.length, 2);
+      for (const item of orphans) {
+        assert.equal(item.status, 'orphan');
+        assert.equal(item.workspace, true);
+        assert.equal(item.busy, fault === 'after');
+        assert.equal((await reap(item.job)).reaped, item.job);
+      }
+      assert.deepEqual(await list(), []);
+      assert.deepEqual(JSON.parse(readFileSync(prior.result, 'utf8')), prior);
+    } else {
+      prior = (await dispatchBatch(plan, { options })).result;
+      const [failed, peer] = prior.tasks;
+      assert.equal(failed.mayHaveRun, true, JSON.stringify(prior.tasks.map(x => [x.status, x.error])));
+      assert.equal(failed.artifacts.diff, null);
+      if (fault === 'timeout') assert.equal(failed.errorCategory, 'timeout');
+      else assert.equal(failed.exitCode, 73);
+      assert.equal(peer.status, 'complete');
+      assert.deepEqual(peer.changedFiles, ['peer.txt']);
+      git('apply', '--check', peer.artifacts.diff);
+    }
+    const resumeBatch = dirname(prior.result);
+    const resume = async () => (await dispatchBatch(plan, { options, resumeBatch })).result;
+    const restored = await resume();
+    assert.equal(restored.deadlineAt, prior.deadlineAt);
+    assert.equal(restored.calls, ids.length);
+    assert.deepEqual([...restored.reservedTaskIds].sort(), [...ids].sort());
+    if (fault === 'after') {
+      assert.ok(restored.tasks.slice(0, 2).every(x => x.errorCategory === 'dispatch-uncertain' && x.mayHaveRun));
+      assert.equal(restored.tasks[2].status, 'complete');
+    } else if (fault === 'before') assert.equal(restored.status, 'complete');
+    else assert.deepEqual(restored.tasks, prior.tasks);
+    const again = await resume();
+    assert.deepEqual(again.tasks, restored.tasks);
+    assert.deepEqual(again.reservedTaskIds, restored.reservedTaskIds);
+    assert.equal(again.calls, restored.calls);
+    assert.equal(again.deadlineAt, restored.deadlineAt);
+    assert.deepEqual(received(), [...ids].sort());
+    assert.deepEqual(await list(), []);
+    t.diagnostic(engine + ' ' + fault + ': ' + received().join(', ') + ' / calls=' + restored.calls);
+  });
+}
+
+test('medium batches reject conflicting paths, excess reservations and unsupported routes before dispatch', async t => {
+  const { file, batchPlan, dispatchBatch } = fixture(t, { config: { budget: { maxCalls: 3 } } });
+  const log = mockContainer(file);
+  const check = async (scopes, category, last = {}, options = batchOptions) => {
+    const tasks = scopes.map((paths, i) => {
+      const scopeFile = 'part' + i + '.json';
+      file(scopeFile, JSON.stringify(paths));
+      return { id: 'part' + i, provider: 'agy', kind: 'worker', scopeFile };
+    });
+    Object.assign(tasks.at(-1), last);
+    assertFailure(await dispatchBatch(batchPlan('refactoring', tasks), { options }), category);
+    assert.equal(readFileSync(log, 'utf8'), '');
+  };
+  await check([['part/a'], ['PART/A']], 'scope-rejected');
+  await check([['part/é'], ['part/e\u0301']], 'scope-rejected');
+  await check([['part/a'], ['AGENTS.md']], 'scope-rejected');
+  await check([['part/a/b'], ['part/A']], 'scope-rejected');
+  await check([['part/a'], []], 'scope-rejected');
+  await check([['part/a'], ['part/b']], 'permission-unsupported', { kind: 'review' });
+  await check([['part/a'], ['part/b']], 'permission-unsupported', { provider: 'claude' });
+  await check([['part/a']], 'permission-unsupported', {}, ['--agy-worker-limits', 'medium']);
+  await check([['part/a']], 'permission-unsupported', {}, [...batchOptions.slice(0, -1), 'large']);
+  await check([['a'], ['b'], ['c'], ['d']], 'budget');
+  await check([['a','b','c','d'], ['e','f','g','h'], ['i']], 'budget');
+  await check(['a', 'b', 'c'].map(dir => Array.from({ length: 86 }, (_, i) => dir + '/' + i)), 'budget');
+});
+
+test('medium batch freezes approved scopes and preserves completed work and budgets on recovery', async t => {
+  const { file, batchPlan, dispatchBatch, git } = fixture(t, {
+    config: { budget: { concurrency: 4, perProvider: { agy: 4 } } },
+  });
+  const log = mockContainer(file);
+  const tasks = ['east', 'west'].map(id => {
+    const scopeFile = id + '.json';
+    file(scopeFile, JSON.stringify(Array.from({ length: 66 }, (_, i) => 'part/' + id + '/' + i)));
+    return { id, provider: 'agy', kind: 'worker', scopeFile, base: 'bench-base' };
+  });
+  git('branch', 'bench-base');
+  const plan = batchPlan('swarm', tasks);
+  const options = batchOptions;
+  assertFailure(await dispatchBatch(plan, { options: options.slice(0, 4) }), 'scope-rejected');
+  assertFailure(await dispatchBatch(plan, { options, consent: false }), 'external-consent-required');
+  const first = assertComplete(await dispatchBatch(plan, { options }));
+  assert.equal(first.calls, 2);
+  assert.equal(first.batchLimits.paths, 132);
+  assert.equal(first.batchLimits.reservedBytes, 2 ** 21);
+  assert.equal(first.batchLimits.concurrency, 2);
+  const timelines = [];
+  for (const task of first.tasks) {
+    assert.equal(task.workerLimits.policy, 'medium-v1');
+    assert.equal(task.snapshotId, task.snapshot.id);
+    assert.equal(task.changedFiles.length, 66);
+    const { timeline } = JSON.parse(readFileSync(task.artifacts.diagnostic, 'utf8'));
+    timelines.push(timeline);
+    const marks = ['scopeStart', 'scopeEnd', 'prepareStart', 'seedStart', 'seedEnd', 'guestStart',
+      'lockStart', 'lockAcquired', 'engineReady', 'lockEnd', 'loginStart', 'loginEnd', 'transferStart', 'transferEnd',
+      'dispatch', 'turnEnd', 'collectEnd', 'diffStart', 'diffEnd'].map(key => timeline[key]);
+    assert.ok(marks.every(Number.isFinite));
+    assert.deepEqual(marks, [...marks].sort((a, b) => a - b));
+    assert.ok(task.changedFiles.every(path => path.startsWith('part/' + task.taskId + '/')));
+  }
+  assert.notEqual(first.tasks[0].worktree, first.tasks[1].worktree);
+  assert.ok(Math.max(...timelines.map(t => t.scopeEnd)) <= Math.min(...timelines.map(t => t.seedStart)));
+  assert.ok(Math.max(...timelines.map(t => t.seedStart)) < Math.min(...timelines.map(t => t.seedEnd)));
+  git('apply', '--check', ...first.tasks.map(task => task.artifacts.diff));
+  const resumeBatch = dirname(first.result);
+  const again = assertComplete(await dispatchBatch(plan, { options, resumeBatch }));
+  assert.equal(again.deadlineAt, first.deadlineAt);
+  assert.equal(again.calls, 2);
+  assert.deepEqual(again.tasks.map(task => task.id), first.tasks.map(task => task.id));
+  assert.equal(readFileSync(log, 'utf8').match(/seed 66/g).length, 2);
+  assertFailure(await dispatchBatch(plan, { options: options.map(x => x === 'docker' ? 'podman' : x), resumeBatch }), 'session-unavailable');
+  git('branch', 'other-base');
+  tasks[0].base = 'other-base';
+  assertFailure(await dispatchBatch(batchPlan('swarm', tasks), { options, resumeBatch }), 'session-unavailable');
+  tasks[0].base = 'bench-base';
+  batchPlan('swarm', tasks);
+  const moved = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'move temporary ref').trim();
+  git('branch', '-f', 'bench-base', moved);
+  assertFailure(await dispatchBatch(plan, { options, resumeBatch }), 'session-unavailable');
+  assert.equal(readFileSync(log, 'utf8').match(/seed 66/g).length, 2);
+});
+
+test('a locked workspace index prevents only that worker from reaching the guest', async t => {
+  const { file, batchPlan, dispatchBatch, git, repo } = fixture(t, {
+    config: { budget: { concurrency: 2, perProvider: { agy: 2 } } },
+  });
+  const log = mockContainer(file);
+  mkdirSync(join(repo, 'part'));
+  const tasks = ['locked', 'free'].map(id => {
+    writeFileSync(join(repo, 'part', id), 'before\n');
+    file(id + '.json', JSON.stringify(['part/' + id]));
+    return { id, scopeFile: id + '.json', kind: 'worker', provider: 'agy' };
+  });
+  git('add', 'part');
+  git('commit', '-m', 'two independent inputs', '--', 'part');
+  const preload = file('lock-index.mjs', `
+    import fs from 'node:fs';
+    import { join, dirname } from 'node:path';
+    import { syncBuiltinESMExports } from 'node:module';
+    const write = fs.writeFileSync;
+    fs.writeFileSync = (path, ...args) => {
+      if (String(path).endsWith(join('workspace', 'part', 'locked'))) {
+        write(join(dirname(path), '..', '..', 'workspace.git', 'index.lock'), '', { flag: 'wx' });
+      }
+      return write(path, ...args);
+    };
+    syncBuiltinESMExports();
+  `);
+  const { result } = await dispatchBatch(batchPlan('swarm', tasks), { preload, options: batchOptions });
+  const [locked, free] = result.tasks;
+  assert.equal(locked.status, 'failed');
+  assert.equal(locked.mayHaveRun, false);
+  assert.equal(locked.guestWorkspace, undefined);
+  assert.equal(result.calls, 1);
+  assert.equal(readFileSync(log, 'utf8').match(/seed 1/g).length, 1);
+  assert.equal(free.status, 'complete');
+  assert.deepEqual(free.changedFiles, ['part/free']);
+  git('apply', '--check', free.artifacts.diff);
+});
+
+test('medium batch recovery keeps a reserved call uncertain and runs only the queued worker', async t => {
+  const { file, batchPlan, dispatchBatch, state } = fixture(t, {
+    config: { budget: { concurrency: 1, maxCalls: 3 } },
+  });
+  const log = mockContainer(file);
+  const tasks = ['done', 'crash', 'queued'].map(id => {
+    const scopeFile = id + '.json';
+    file(scopeFile, JSON.stringify(['part/' + id]));
+    return { id, scopeFile, kind: 'worker', provider: 'agy' };
+  });
+  const plan = batchPlan('refactoring', tasks);
+  const options = batchOptions;
+  assert.equal((await dispatchBatch(plan, { options })).code, 79);
+  const resumeBatch = join(state, readdirSync(state).find(name => name.startsWith('batch-')));
+  const saved = JSON.parse(readFileSync(join(resumeBatch, 'result.json'), 'utf8'));
+  assert.deepEqual(saved.tasks.map(t => t.status), ['complete', 'dispatching', 'queued']);
+  assert.equal(saved.calls, 2);
+  assert.deepEqual(saved.reservedTaskIds, ['done', 'crash']);
+  assert.equal(saved.batchLimits.concurrency, 1);
+  for (const update of [
+    { calls: 1 },
+    { reservedTaskIds: undefined },
+    { reservedTaskIds: ['done', 'done'] },
+    { reservedTaskIds: ['done', 'unknown'] },
+    { reservedTaskIds: ['done', 'queued'] },
+    { tasks: saved.tasks.map(t => t.taskId === 'crash' ? { ...t, status: 'preparing' } : t) },
+    { tasks: saved.tasks.map(t => t.taskId === 'queued' ? { ...t, guestWorkspace: 'seeding' } : t) },
+  ]) {
+    writeFileSync(saved.result, JSON.stringify({ ...saved, ...update }));
+    assertFailure(await dispatchBatch(plan, { options, resumeBatch }), 'session-unavailable');
+  }
+  writeFileSync(saved.result, JSON.stringify(saved));
+  assert.equal(readFileSync(log, 'utf8').match(/seed 1/g).length, 2);
+  assertFailure(await dispatchBatch(plan, { options: options.slice(0, 4), resumeBatch }), 'session-unavailable');
+  file('queued.json', JSON.stringify(['part/other']));
+  assertFailure(await dispatchBatch(plan, { options, resumeBatch }), 'session-unavailable');
+  file('queued.json', JSON.stringify(['part/queued']));
+  const { result } = await dispatchBatch(plan, { options, resumeBatch });
+  assert.equal(result.status, 'blocked');
+  assert.equal(result.calls, 3);
+  assert.equal(result.deadlineAt, saved.deadlineAt);
+  assert.deepEqual(result.batchLimits, saved.batchLimits);
+  assert.equal(result.tasks[0].id, saved.tasks[0].id);
+  assert.equal(result.tasks[1].errorCategory, 'dispatch-uncertain');
+  assert.equal(result.tasks[1].mayHaveRun, true);
+  assert.equal(result.tasks[2].status, 'complete');
+  assert.equal(result.tasks[2].snapshot.id, saved.tasks[2].snapshotId);
+  assert.equal(readFileSync(log, 'utf8').match(/seed 1/g).length, 3);
 });
 
 function fakeClaudeTransport(file, mode) {
