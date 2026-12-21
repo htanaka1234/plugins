@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { diagnoseImage } from '../runtime/agy-engine.mjs';
+import { diagnoseImage, setupEngine, stateDir } from '../runtime/agy-engine.mjs';
 
+const engine = process.env.PSTACK_TEST_AGY_ENGINE ?? 'docker';
+assert.ok(['docker', 'podman'].includes(engine));
 const context = new URL('../runtime/agy-guest/', import.meta.url);
 const dockerfile = readFileSync(new URL('Dockerfile', context), 'utf8') + `
 FROM guest
-COPY --chmod=755 <<'EOF' /usr/local/bin/agy
-#!/usr/bin/python3
+COPY --chmod=755 fake-agy /usr/local/bin/agy
+`;
+const fake = `#!/usr/bin/python3
 import sys
 from pathlib import Path
 
@@ -29,11 +33,10 @@ if action == 'edit':
     file.write_text('after')
 elif action == 'extra':
     Path('unapproved').touch()
-EOF
 `;
 
-function docker(args, input, status = 0) {
-  const result = spawnSync('docker', args, { input, encoding: 'utf8', timeout: 300_000 });
+function run(args, input, status = 0) {
+  const result = spawnSync(engine, args, { input, encoding: 'utf8', timeout: 300_000 });
   if (result.error) throw result.error;
   assert.equal(result.status, status, `${args.join(' ')}\n${result.stderr}`);
   return status ? result.stderr : result.stdout.trim();
@@ -41,28 +44,43 @@ function docker(args, input, status = 0) {
 
 test('guest boots, isolates a job and collects only approved edits', async (t) => {
   const image = 'pstack-guest-test:' + randomUUID();
-  docker(['build', '-t', image, '-f', '-', fileURLToPath(context)], dockerfile);
+  if (engine === 'podman' && process.platform === 'linux') {
+    assert.equal(run(['info', '--format', '{{.Host.Security.Rootless}}']), 'true');
+  }
+  const arch = run(engine === 'docker' ? ['version', '--format', '{{.Server.Arch}}']
+    : ['info', '--format', '{{.Host.Arch}}']);
+  const dir = mkdtempSync(join(tmpdir(), 'pstack-guest-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(context, dir, { recursive: true });
+  writeFileSync(join(dir, 'Dockerfile'), dockerfile);
+  writeFileSync(join(dir, 'fake-agy'), fake);
+  run(['build', '--build-arg', 'TARGETARCH=' + arch, '-t', image, dir]);
   let id;
   t.after(() => {
-    if (id) docker(['rm', '-f', id]);
-    docker(['image', 'rm', image]);
+    if (id) run(['rm', '-f', id]);
+    run(['image', 'rm', image]);
   });
+  const profile = 'guest-' + randomUUID().slice(0, 12);
+  const profileDir = dirname(stateDir(profile, engine));
+  assert.ok(!existsSync(profileDir));
+  t.after(() => rmSync(profileDir, { recursive: true, force: true }));
+  assert.equal((await setupEngine(profile, engine, image)).egress, 'allowlist');
   const checks = [];
-  await diagnoseImage({ engine: 'docker', run: args => docker(args) }, image, (name, status, detail) => {
+  await diagnoseImage({ engine, run: args => run(args) }, image, (name, status, detail) => {
     t.diagnostic(`${name}: ${detail}`);
     assert.equal(status, 'ready', detail);
     checks.push(name);
   });
-  assert.deepEqual(checks, ['agy-docker-image', 'agy-docker-landlock']);
-  id = docker(['run', '-d', '--network=none', '--read-only', '--cap-drop=ALL',
+  assert.deepEqual(checks, [`agy-${engine}-image`, `agy-${engine}-landlock`]);
+  id = run(['run', '-d', '--network=none', '--read-only', '--cap-drop=ALL',
     '--security-opt=no-new-privileges', '--tmpfs=/home:rw,mode=1777,size=512m',
     '--tmpfs=/tmp:rw,mode=1777,size=256m', image]);
   const job = randomUUID().replaceAll('-', '');
-  const guest = (args, input, status) => docker(['exec', '-i', id, '/opt/pstack/guest', ...args], input, status);
+  const guest = (args, input, status) => run(['exec', '-i', id, '/opt/pstack/guest', ...args], input, status);
   assert.equal(guest(['ready']), 'empty');
   guest(['restore'], 'dummy');
   assert.equal(guest(['ready']), 'ready');
-  docker(['exec', id, 'cat', '/home/tester/seed/boot']);
+  run(['exec', id, 'cat', '/home/tester/seed/boot']);
   assert.equal(guest(['run', job, '10', 'probe']), 'boot denied');
 
   const encode = value => Buffer.from(value).toString('base64');

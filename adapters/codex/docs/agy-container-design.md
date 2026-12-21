@@ -161,8 +161,35 @@ node --test --test-name-pattern "guest compatibility|container checks guest init
 
 ## ゲストの外向き通信
 
-登録時に通信モードを固定する。ホストによるリリース確認とビルド時の通信はこの制限の対象外。
+新規登録の既定は `allowlist`。再登録時に `--egress` を省略すると元の設定を維持する。`egress` がない旧登録は `bridge` として扱う。通信モードを変えるには別のプロファイルを作る。ホストによるリリース確認とビルド時の通信はこの制限の対象外。
 
-- `bridge` は既定で、宛先を制限しない。
+- `bridge` は宛先を制限しない。新規登録で使うには `--egress bridge` を指定する。
 - `allowlist` はゲストの直接接続を遮断し、Unix ソケット経由で[専用プロキシ](../runtime/agy-guest/egress.py)に中継する。許可したホストの TCP 443 に限り、CONNECT の宛先と TLS の SNI を照合する。障害時も直接接続に切り替えない。暗号化された HTTP ヘッダー、パス、本文は検査できず、許可先へのコードや認証情報の送信は可能。
 - `none` はループバックだけを許し、ログインとタスク実行を拒否する。
+
+`allowlist` は利用資格の確認に使う `/oauth2/v2/userinfo` のために `www.googleapis.com` 全体を許可する。同じホストの別のパスも通る。この制約は登録結果の `egressNote` にも表示する。
+
+## ホスト別の動作確認
+
+[ゲスト試験](../tests/agy-guest-integration.mjs)は模擬 CLI とダミー認証を使う。新規登録、ゲスト起動、認証シードの復元、Landlock による範囲外の読み取り拒否、編集の回収と未許可ファイルの拒否を検査する。
+
+| 環境 | 確認結果 | 未検証の項目 |
+| --- | --- | --- |
+| WSL2 Ubuntu x86_64 | Docker と rootless Podman 4.9.3 でゲスト試験と通信試験に合格。両方とも Landlock ABI 7 | ホストの Secret Service（`secret-tool` 未導入）、WSL 再起動後の復元 |
+| Linux ネイティブ | Ubuntu 24.04 の CI に Secret Service と rootless Podman の試験を追加 | CI の実行結果、ホスト再起動後の復元 |
+| macOS arm64 | CI に Keychain の保存・取得・削除と専用ランナーでの VM 再起動試験を追加 | Keychain、Docker Desktop と Podman VM の再起動後の復元はいずれも未実行 |
+
+WSL2 の[通信試験](../tests/agy-egress-integration.mjs)では公式 agy 1.6.1 を使用した。新規登録の既定値と旧登録の維持、許可先からの HTTPS 応答、直接接続・許可外ホスト・SNI 不一致の拒否、プロキシ停止時の遮断とコンテナ再起動後の復旧を確認した。Linux の CI では手動実行時にこの試験を rootless Podman で行う。
+
+WSL2 ではディストリビューション内で次のコマンドを実行する。通信試験には対象のエンジンでビルドしたイメージを指定する。
+
+```sh
+node --test adapters/codex/tests/agy-guest-integration.mjs
+PSTACK_TEST_AGY_ENGINE=podman node --test adapters/codex/tests/agy-guest-integration.mjs
+node adapters/codex/tests/agy-egress-integration.mjs docker "$DOCKER_IMAGE"
+node adapters/codex/tests/agy-egress-integration.mjs podman "$PODMAN_IMAGE"
+```
+
+[Validate plugins](../../../.github/workflows/validate-plugins.yml) の通常実行では VM を停止しない。再起動試験は `main` から手動実行し、`restart_macos_vm` を有効にする。各ジョブに `agy-disposable` ラベルを付けた使い捨ての Apple Silicon ランナーを用意する。Keychain を解除し、Docker Desktop と既定の Podman machine を起動しておく。ジョブ後はテスト用の鍵とコンテナを含めてランナーを破棄する。
+
+[再起動試験](../tests/agy-macos-restart.mjs)は承認済みバージョンの公式イメージを使い、VM の停止・起動後に `agy-container start` と同じ処理でダミーの認証シードを復元し、内容を照合する。上記の各環境で実アカウントの OAuth 再認証とモデル応答は未検証。

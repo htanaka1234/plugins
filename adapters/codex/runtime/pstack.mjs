@@ -18,6 +18,8 @@ import { makeHandoff, validateMaxBytes } from './handoff.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
+const allowlistNote = 'The allowlist permits all paths on www.googleapis.com for the /oauth2/v2/userinfo eligibility check. ' +
+  'The proxy cannot filter encrypted paths.';
 const usage = `Usage:
   node pstack.mjs role-models [--cwd <path> | --global] [--signal <name> ...]
   node pstack.mjs access [--cwd <path> | --global]
@@ -52,7 +54,9 @@ Run options:
 
 Manage a trusted local image and login outside the repository
   node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image> [--egress bridge|allowlist|none]
-  --egress defaults to bridge. Use none for offline checks only.
+  --egress defaults to allowlist for new registrations. Existing registrations keep their mode.
+  ${allowlistNote}
+  Use bridge for unrestricted outbound access or none for offline checks only.
   node pstack.mjs agy-container login|status|start|stop|rebuild|jobs --profile <name> --engine docker|podman
   node pstack.mjs agy-container reap --job <full-job-id> --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
@@ -267,6 +271,7 @@ async function main() {
       values.profile = target.registration;
     }
     const result = await manageContainer(action, values);
+    if (action === 'setup' && result.egress === 'allowlist') result.egressNote = allowlistNote;
     if (target?.registration === result.profile && target.engine === result.engine) {
       result.registration = result.profile;
       result.profile = target.profile;

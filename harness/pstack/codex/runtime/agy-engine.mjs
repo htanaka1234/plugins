@@ -214,12 +214,13 @@ export async function buildGuest(engine, dir) {
   return build(cli, dir);
 }
 
-export async function setupEngine(profile, engine, image, egress = 'bridge') {
-  if (!modes.includes(egress)) throw Error('Invalid egress mode');
+export async function setupEngine(profile, engine, image, requestedEgress) {
+  if (requestedEgress !== undefined && !modes.includes(requestedEgress)) throw Error('Invalid egress mode');
   validateImageName(image);
   return locked('engine', async () => {
     const dir = directory(profile, engine, true);
     const existing = read(dir);
+    const egress = requestedEgress ?? existing?.egress ?? 'allowlist';
     if (existing && existing.egress !== egress) {
       throw new AgentError('permission-unsupported', 'Egress is pinned. Use a new profile for a different mode.');
     }
@@ -258,6 +259,11 @@ export function verifyContainer(c, { id, image, gen, egress }, proxy = false) {
   const h = c.HostConfig;
   const config = c.Config;
   const empty = obj => !Object.keys(obj ?? {}).length;
+  // Podman 4 flattens Entrypoint. Check the executable and argument boundaries too.
+  const validEntrypoint = typeof config.Entrypoint === 'string'
+    ? !image.startsWith('sha256:') && config.Entrypoint === expected.entrypoint.join(' ') &&
+      c.Path === expected.entrypoint[0] && JSON.stringify(c.Args) === JSON.stringify([...expected.entrypoint.slice(1), ...expected.cmd])
+    : JSON.stringify(config.Entrypoint) === JSON.stringify(expected.entrypoint);
   // Podman expands ALL to the default capability set in inspect.
   const dropped = image.startsWith('sha256:') ? ['ALL'] : ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER',
     'CAP_FSETID', 'CAP_KILL', 'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
@@ -269,7 +275,7 @@ export function verifyContainer(c, { id, image, gen, egress }, proxy = false) {
     h.Binds[0].startsWith(expected.volume + ':' + socketDir + ':');
   if (!fullID.test(id) || c.Id !== id || c.Image !== image || c.Name.replace(/^\//, '') !== expected.name ||
       config.Labels?.['pstack.agy'] !== gen || config.User !== '10001:10001' || config.WorkingDir !== '/tmp' ||
-      JSON.stringify(config.Entrypoint) !== JSON.stringify(expected.entrypoint) ||
+      !validEntrypoint ||
       JSON.stringify(config.Cmd ?? []) !== JSON.stringify(expected.cmd) || !safeMount || !safeBinds ||
       !expected.env.every(item => config.Env?.includes(item)) ||
       !h.ReadonlyRootfs || h.Privileged !== false || h.PublishAllPorts || h.NetworkMode !== expected.network ||

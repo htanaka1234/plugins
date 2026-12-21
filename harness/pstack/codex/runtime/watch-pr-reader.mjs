@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 import { ChecksUnavailable, GhGitHubReader, WatcherQueryError, parsePullRequest } from './watch-pr/github.ts';
 import { readBeforeWatchDeadline, remainingWatchTime, watchDeadline } from './watch-pr-deadline.mjs';
 
 const exec = promisify(execFile);
 const fields = [
   'mergeable', 'mergeStateStatus', 'reviewDecision', 'headRefOid', 'headRefName',
-  'baseRefName', 'baseRefOid', 'state', 'mergedAt', 'isDraft',
+  'baseRefName', 'baseRefOid', 'state', 'mergedAt', 'isDraft', 'isCrossRepository',
 ];
 // Ask GraphQL directly so the SHA fields are available even on gh versions
 // whose `gh pr view --json` command does not expose baseRefOid.
@@ -46,7 +46,13 @@ async function readPullRequest(context) {
     throw new WatcherQueryError({ kind: 'json-parse', retryable: true, detail: 'The GitHub PR snapshot returned invalid JSON.' });
   }
   const snapshot = response?.data?.repository?.pullRequest;
-  return { ...parsePullRequest(snapshot, context), baseRefOid: snapshot.baseRefOid };
+  return { ...parsePullRequest(snapshot, context), baseRefOid: snapshot.baseRefOid, isCrossRepository: snapshot.isCrossRepository };
+}
+
+function reviewText(value) {
+  return value == null ? value : stripVTControlCharacters(value)
+    .replace(/[\r\n\t\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '');
 }
 
 // The upstream reader's check APIs read the moving PR rather than a supplied
@@ -67,22 +73,43 @@ export class VerifiedGitHubReader {
     return readBeforeWatchDeadline(() => this.delegate.currentPr(pr));
   }
 
-  openPullRequests(repository) {
-    return readBeforeWatchDeadline(() => this.delegate.openPullRequests(repository));
+  async openPullRequests(repository) {
+    const open = await readBeforeWatchDeadline(() => this.delegate.openPullRequests(repository));
+    return open.filter((pr) => pr.isCrossRepository === false);
   }
 
   async pullRequest(context) {
     const observed = await readBeforeWatchDeadline(() => this.readFacts(context));
+    if (typeof observed.isCrossRepository !== 'boolean') {
+      throw new WatcherQueryError({ kind: 'missing-key', retryable: true,
+        detail: `GitHub did not report a valid isCrossRepository flag for PR #${context.number}.` });
+    }
+    if (observed.isCrossRepository) {
+      throw new WatcherQueryError({ kind: 'cross-repository', retryable: false,
+        detail: `PR #${context.number} comes from a fork. watch-pr only monitors same-repository PRs.` });
+    }
     if (observed.state === 'OPEN' && (!observed.headRefOid || !observed.baseRefOid)) {
       throw new ChecksUnavailable(`GitHub did not report the head and base commits of PR #${context.number}.`);
     }
     this.#observed.set(context, observed);
-    const { baseRefOid: _, ...facts } = observed;
+    const { baseRefOid, isCrossRepository, ...facts } = observed;
     return facts;
   }
 
-  reviewThreadPage(context, after) {
-    return readBeforeWatchDeadline(() => this.delegate.reviewThreadPage(context, after));
+  async reviewThreadPage(context, after) {
+    const page = await readBeforeWatchDeadline(() => this.delegate.reviewThreadPage(context, after));
+    const threads = page.threads.map(({ id, firstComment, resolved }) => ({
+      id: reviewText(id),
+      resolved,
+      firstComment: firstComment && {
+        ...firstComment,
+        authorLogin: reviewText(firstComment.authorLogin),
+        body: reviewText(firstComment.body),
+        path: reviewText(firstComment.path),
+        createdAt: reviewText(firstComment.createdAt),
+      },
+    }));
+    return { ...page, threads };
   }
 
   async #confirm(context) {

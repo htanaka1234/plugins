@@ -290,7 +290,7 @@ test('container pins egress at setup and keeps offline checks separate from logi
   const { env, file, repo, run, runner } = fixture(t);
   file('配布 plugin/runtime/agy-engine.mjs', `
     export function stateDir() {}
-    export function setupEngine(profile, engine, image, egress) { return { image, egress }; }
+    export function setupEngine(profile, engine, image, egress = 'allowlist') { return { image, egress }; }
     export function withEngine(profile, engine, fn) {
       return fn({ egress: process.env.GUEST_TEST === 'legacy-exec' ? 'allowlist' : 'none',
         running: true, run: async () => 'empty' });
@@ -302,9 +302,21 @@ test('container pins egress at setup and keeps offline checks separate from logi
     return JSON.parse(stdout);
   };
   const setup = (...args) => manage('setup', '--image', 'local', ...args);
-  assert.equal((await setup()).egress, 'bridge');
-  assert.equal((await setup('--egress', 'allowlist')).egress, 'allowlist');
-  assert.equal((await setup('--egress=none')).egress, 'none');
+  const { stdout: help } = await exec(process.execPath, [runner, 'agy-container', 'setup', '--help'], { cwd: repo, env });
+  assert.match(help, /--egress defaults to allowlist/);
+  const filtered = await setup();
+  assert.equal(filtered.egress, 'allowlist');
+  assert.deepEqual(await setup('--egress', 'allowlist'), filtered);
+  for (const text of [help, filtered.egressNote]) {
+    assert.match(text, /all paths on www\.googleapis\.com/);
+    assert.match(text, /\/oauth2\/v2\/userinfo/);
+    assert.match(text, /encrypted paths/);
+  }
+  for (const mode of ['bridge', 'none']) {
+    const result = await setup('--egress=' + mode);
+    assert.equal(result.egress, mode);
+    assert.equal(result.egressNote, undefined);
+  }
   await assert.rejects(setup('--egress'), /--egress/);
   await assert.rejects(setup('--egress=invalid'), /bridge\|allowlist\|none/);
   await assert.rejects(setup('--egress=none', '--egress', 'bridge'), /only once/);

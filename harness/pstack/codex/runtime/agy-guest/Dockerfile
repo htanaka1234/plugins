@@ -16,6 +16,7 @@ ENTRYPOINT ["/opt/pstack/guest","boot"]
 
 FROM guest
 USER root
+ARG TARGETARCH
 ADD https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_${TARGETARCH}.json /opt/pstack-release.json
 ARG EXPECTED_SHA512
 COPY install-agy.py /opt/install-agy.py

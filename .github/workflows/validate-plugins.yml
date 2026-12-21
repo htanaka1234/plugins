@@ -2,6 +2,11 @@ name: Validate plugins
 
 on:
   workflow_dispatch:
+    inputs:
+      restart_macos_vm:
+        description: Restart engines on disposable Apple Silicon runners
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -18,6 +23,70 @@ on:
       - ".github/workflows/validate-plugins.yml"
 
 jobs:
+  agy-host:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Apple Silicon and Keychain
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          node --input-type=module -e "import { probeCredentialStore } from './adapters/codex/runtime/agy-vault.mjs'; console.log(probeCredentialStore())"
+      - name: Check Secret Service and rootless Podman
+        if: runner.os == 'Linux'
+        env:
+          PSTACK_TEST_AGY_ENGINE: podman
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y podman uidmap slirp4netns gnome-keyring libsecret-tools
+          dbus-run-session -- bash -e <<'SH'
+          printf '%s' "$(openssl rand -hex 32)" | gnome-keyring-daemon --unlock --components=secrets
+          node --input-type=module -e "import { probeCredentialStore } from './adapters/codex/runtime/agy-vault.mjs'; console.log(probeCredentialStore())"
+          SH
+          node --test adapters/codex/tests/agy-guest-integration.mjs
+      - name: Check Podman egress with the official guest
+        if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
+        run: |
+          image=$(node --input-type=module <<'JS'
+          import { buildGuest } from './adapters/codex/runtime/agy-engine.mjs';
+          import { tmpdir } from 'node:os';
+          console.log(await buildGuest('podman', tmpdir()));
+          JS
+          )
+          node adapters/codex/tests/agy-egress-integration.mjs podman "$image"
+
+  agy-macos-restart:
+    if: github.event_name == 'workflow_dispatch' && inputs.restart_macos_vm && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, agy-disposable]
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Keychain restore after a VM restart
+        run: node adapters/codex/tests/agy-macos-restart.mjs ${{ matrix.engine }}
+
   agy-landlock-arm64:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10

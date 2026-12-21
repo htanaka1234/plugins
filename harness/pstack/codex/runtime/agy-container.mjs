@@ -143,7 +143,7 @@ export async function manageContainer(action, { profile, engine, image, egress, 
       return withEngine(profile, engine, target => manageJobs(target, profile, job), { action: 'status' });
     }
     if (action === 'setup') {
-      const pinned = await setupEngine(profile, engine, image, egress ?? 'bridge');
+      const pinned = await setupEngine(profile, engine, image, egress);
       return { profile, engine, image: pinned.image, egress: pinned.egress };
     }
     return withEngine(profile, engine, async target => {

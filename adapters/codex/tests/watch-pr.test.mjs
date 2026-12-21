@@ -84,7 +84,7 @@ if (phase === stalled) {
   await delay(6_500);
   appendFileSync(heartbeat, 'continued');
 }
-const facts = { headRefOid: 'a'.repeat(40), baseRefOid: 'b'.repeat(40), headRefName: 'feature', baseRefName: 'main',
+const facts = { isCrossRepository: false, headRefOid: 'a'.repeat(40), baseRefOid: 'b'.repeat(40), headRefName: 'feature', baseRefName: 'main',
   state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: null, mergedAt: null, isDraft: false };
 const responses = {
   facts, reviews: { endCursor: null, threads: [] },
@@ -301,7 +301,7 @@ test('watch-pr setup prunes retired caches and quarantines while preserving an a
   await run(['--status-only']);
 });
 
-test('watch-pr retries checks that span a changed head or base and refreshes its snapshot', async (t) => {
+async function readerFixture(t) {
   const directory = scratch(t);
   const readerFile = join(directory, 'watch-pr-reader.mjs');
   cpSync(join(repoRoot, 'adapters/codex/runtime/watch-pr-reader.mjs'), readerFile);
@@ -309,10 +309,66 @@ test('watch-pr retries checks that span a changed head or base and refreshes its
   copyFixtureTree(join(repoRoot, 'pstack/skills/poteto-mode/scripts/watch-pr'), join(directory, 'watch-pr'));
   const { VerifiedGitHubReader } = await import(pathToFileURL(readerFile));
   const context = { owner: 'fixture', repo: 'app', number: 23 };
+  const load = (file) => import(pathToFileURL(join(directory, 'watch-pr', file)));
+  return { VerifiedGitHubReader, context, load };
+}
+
+test('watch-pr excludes fork children and blocks an explicit fork before fetching its reviews', async (t) => {
+  const { VerifiedGitHubReader, context, load } = await readerFixture(t);
+  const { discoverStack } = await load('github.ts');
+  const { runSimple } = await load('policy.ts');
+  const reader = new VerifiedGitHubReader({
+    readFacts: async () => ({ context, state: 'OPEN', headRefOid: 'a', baseRefOid: 'b', isCrossRepository: true }),
+    delegate: {
+      openPullRequests: async () => [
+        { number: 23, headRefName: 'feature', baseRefName: 'main', isCrossRepository: false },
+        { number: 24, headRefName: 'foreign', baseRefName: 'feature', isCrossRepository: true },
+        { number: 25, headRefName: 'local', baseRefName: 'feature', isCrossRepository: false },
+      ],
+      reviewThreadPage: () => assert.fail('read reviews from a fork'),
+    },
+  });
+  const stack = await discoverStack(reader, context);
+  assert.deepEqual(stack.map(({ number }) => number), [23, 25]);
+  const verdict = await runSimple({
+    contexts: [context], mode: 'single', statusOnly: true, options: { maxQueryErrors: 5 },
+    dependencies: { reader, clock: { now: () => 0, observedAt: () => new Date(0).toISOString() } },
+  });
+  assert.equal(verdict.exitCode, 7);
+  assert.equal(verdict.blocker.failure.retryable, false);
+  assert.match(verdict.blocker.failure.detail, /fork/i);
+  for (const isCrossRepository of [undefined, 'false']) {
+    const unknown = new VerifiedGitHubReader({ readFacts: async () => ({ state: 'CLOSED', isCrossRepository }) });
+    await assert.rejects(unknown.pullRequest(context), (error) => error.failure?.kind === 'missing-key');
+  }
+});
+
+test('watch-pr strips control characters from review text in JSON and pretty output', async (t) => {
+  const { VerifiedGitHubReader, context, load } = await readerFixture(t);
+  const { resolveReviewThreads } = await load('github.ts');
+  const { renderJson, renderPretty } = await load('render.ts');
+  const firstComment = { authorLogin: 'reviewer', path: 'src/\rname.ts', line: 3, createdAt: '2025-01-01',
+    body: '確認 \x1b[31mfix\x1b[0m\u202e\u200b\x00\x7f\x9b!\nREADY' };
+  const reader = new VerifiedGitHubReader({
+    delegate: { reviewThreadPage: async () => ({ endCursor: null, threads: [
+      { id: 't1', firstComment, resolved: false }, { id: 't2', firstComment: null, resolved: false },
+    ] }) },
+  });
+  const threads = await resolveReviewThreads(reader, context);
+  const verdict = { kind: 'BLOCKER', blocker: { kind: 'review-threads', pr: context, threads } };
+  const [first, second] = JSON.parse(renderJson(verdict)).blocker.threads;
+  assert.equal(first.firstComment.body, '確認 fix! READY');
+  assert.equal(first.firstComment.path, 'src/ name.ts');
+  assert.equal(second.firstComment, null);
+  assert.match(renderPretty(verdict), /src\/ name\.ts 3 reviewer .*確認 fix! READY\n/);
+});
+
+test('watch-pr retries checks that span a changed head or base and refreshes its snapshot', async (t) => {
+  const { VerifiedGitHubReader, context } = await readerFixture(t);
   const firstHead = 'a'.repeat(40);
   const laterHead = 'b'.repeat(40);
   let facts = {
-    context, headRefOid: firstHead, headRefName: 'feature', baseRefOid: 'c'.repeat(40), baseRefName: 'main',
+    context, isCrossRepository: false, headRefOid: firstHead, headRefName: 'feature', baseRefOid: 'c'.repeat(40), baseRefName: 'main',
     state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: null, mergedAt: null, isDraft: false,
   };
   const check = { kind: 'checks', checks: [{ kind: 'passed', name: 'build', reportedState: 'SUCCESS' }] };

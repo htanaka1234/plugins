@@ -143,6 +143,20 @@ test('same-name and same-label substitutes cannot receive credentials', () => {
   assert.throws(() => verifyContainer(c, record));
 });
 
+test('Podman 4 flattened entrypoints require matching executable and argument boundaries', () => {
+  const c = fixture();
+  c.Image = 'b'.repeat(64);
+  c.HostConfig.CapDrop = ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER', 'CAP_FSETID', 'CAP_KILL',
+    'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
+  c.Config.Entrypoint = '/opt/pstack/guest boot';
+  c.Path = '/opt/pstack/guest';
+  c.Args = ['boot'];
+  const pinned = { ...record, image: c.Image };
+  verifyContainer(c, pinned);
+  assert.throws(() => verifyContainer({ ...c, Path: c.Config.Entrypoint, Args: [] }, pinned));
+  assert.throws(() => verifyContainer({ ...c, Args: ['boot', 'extra'] }, pinned));
+});
+
 test('offline guests reject unexpected networks and allowlist requires a generation-specific read-only socket', () => {
   const c = fixture();
   const offline = { ...record, egress: 'none' };
