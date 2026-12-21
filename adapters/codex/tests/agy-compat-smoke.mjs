@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { diagnoseImage, local } from '../runtime/agy-engine.mjs';
 import { approvedGuestVersion, inspectImage } from '../runtime/agy-release.mjs';
 import { checkGuestHelp } from './agy-compat-help.mjs';
+import { checkGuestBehavior } from './agy-compat-behavior.mjs';
 
 const [, , engine, image, expected] = process.argv;
 if (process.argv.length !== 5 || !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(image)
@@ -25,6 +26,9 @@ assert.match(id, /^[a-f0-9]{64}$/);
 try {
   const guest = (args, input) => cli.run(['exec', '-i', id, '/opt/pstack/guest', ...args], input);
   assert.equal(await guest(['ready']), 'empty');
+  const help = await cli.run(['exec', id, '/bin/sh', '-c', 'exec /usr/local/bin/agy --no-server --help 2>&1']);
+  checkGuestHelp(help);
+  await checkGuestBehavior(cli, id);
   await guest(['restore'], 'dummy');
   assert.equal(await guest(['ready', 'jobs-v1']), 'ready jobs-v1');
   assert.equal(await guest(['worker-limits']), 'medium-v1');
@@ -32,9 +36,6 @@ try {
   const owner = process.pid + '.' + randomBytes(32).toString('hex');
   const version = await guest(['open', job, owner, 'run', '10', '--version']);
   assert.equal(version, expected);
-  // agy prints flag help to stderr. No shell input comes from the caller.
-  const help = await cli.run(['exec', id, '/bin/sh', '-c', 'exec /usr/local/bin/agy --no-server --help 2>&1']);
-  checkGuestHelp(help);
   await guest(['retire', job, owner]);
   assert.deepEqual(JSON.parse(await guest(['jobs'])), []);
   console.log(engine, Id, version, 'offline checks passed');
