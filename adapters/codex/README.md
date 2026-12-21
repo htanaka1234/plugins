@@ -386,7 +386,7 @@ New Windows installations store profiles under `%LOCALAPPDATA%\pstack-agy`. Othe
 
 #### Upgrade an existing guest
 
-**A failed `agy-container start` can leave the container running.** When upgrading from 0.15.53 to 0.15.54, the engine can start the old guest before the adapter checks for `exec-once-v1`. If that check fails, the adapter refuses to restore credentials. Rebuild the guest even if the agy CLI version has not changed.
+**A failed `agy-container start` can leave the container running.** If the guest was built before 0.15.54, the engine can start the old guest before the adapter checks for `exec-once-v1`. If that check fails, the adapter refuses to restore credentials. Rebuild the guest even if the agy CLI version has not changed.
 
 From the updated plugin root, check the registered profile. Replace `personal` with your profile name and use the same engine throughout. For Podman, replace `docker` with `podman` in every command.
 
