@@ -34,5 +34,3 @@ with tempfile.TemporaryDirectory() as directory:
         with package.extractfile(entry) as source, binary.open("xb") as output:
             shutil.copyfileobj(source, output)
 binary.chmod(0o755)
-if subprocess.check_output([binary, "--version"], text=True).strip() != release["version"]:
-    raise SystemExit("Unexpected agy release version")

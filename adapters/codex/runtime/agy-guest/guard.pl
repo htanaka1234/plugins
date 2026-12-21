@@ -1,11 +1,12 @@
 use strict;
 use warnings;
+use POSIX ();
 # Landlock v6+ on Linux. Isolate abstract UNIX sockets and signals as
 # well as filesystem access. The auth seed is readable, never writable.
 my $lane = shift;
 die unless $lane =~ /\A[a-f0-9]{32}\z/;
 my $root="/home/tester/jobs/$lane";
-my $copy = @ARGV == 1 && $ARGV[0] =~ /\A--(seed-work|collect-work|check-work)\z/ ? $1 : undef;
+my $copy = @ARGV == 1 && $ARGV[0] =~ /\A--((?:seed-work|collect-work)(?:-medium-v1)?|check-work)\z/ ? $1 : undef;
 delete $ENV{DBUS_SESSION_BUS_ADDRESS};
 $ENV{HOME}=$root;
 $ENV{TMPDIR}="$root/tmp";
@@ -25,7 +26,11 @@ sub allow {
  my $rule=pack("Q<l<",$rights,fileno($f));
  syscall(445,$fd,1,$rule,0)==0 or die "rule $path $!";
 }
-allow("/usr",13);
+# Read libraries and data, but only execute the trusted startup chain.
+allow("/usr",12);
+allow("/usr/bin/python3",1);
+allow((POSIX::uname())[4] eq "x86_64" ? "/lib64/ld-linux-x86-64.so.2" : "/lib/ld-linux-aarch64.so.1",1);
+allow("/opt/pstack/exec-once.py",4);
 allow("/etc",12);
 allow("/proc/self",12);
 allow("/proc/sys/kernel/osrelease",4);
@@ -38,11 +43,10 @@ if ($copy) {
  allow("/opt/pstack/pstack-terminal.md",4);
  allow("/opt/pstack/pstack-worker.md",4);
 } else {
+ allow("/usr/local/bin/agy",1);
  allow("/home/tester/seed/auth",4);
 }
 
 syscall(446,$fd,0)==0 or die "restrict $!";
-if ($copy) {
- exec "/usr/bin/python3", "-I", "/opt/pstack/work-copy.py", $copy or die "exec $!";
-}
-exec "/usr/local/bin/agy", "--no-server", @ARGV or die "exec $!";
+exec "/usr/bin/python3", "-IS", "/opt/pstack/exec-once.py",
+     ($copy ? ("copy", $copy) : ("agy", @ARGV)) or die "exec $!";

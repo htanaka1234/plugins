@@ -1,0 +1,9 @@
+ARG BASE
+FROM ${BASE}
+# Single-job diagnostic only. Keep the exec filters and executable paths intact.
+USER root
+RUN grep -Fxq ' allow("/usr/local/bin/agy",1);' /opt/pstack/guard.pl \
+ && sed -i '/^ allow("\/usr\/local\/bin\/agy",1);$/a\ allow("/dev/pts",6 | (1<<15));' /opt/pstack/guard.pl \
+ && grep -Fxq ' allow("/dev/pts",6 | (1<<15));' /opt/pstack/guard.pl
+COPY --chmod=0444 pstack-worker.md /opt/pstack/pstack-worker.md
+USER 10001:10001

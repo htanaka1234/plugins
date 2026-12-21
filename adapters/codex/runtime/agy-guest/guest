@@ -24,14 +24,13 @@ boot)
     if test "${PSTACK_AGY_EGRESS:-}" = allowlist; then
         python3 -I /opt/pstack/egress.py relay &
     fi
-    mkdir -p "$HOME/seed" "$HOME/jobs" "$XDG_RUNTIME_DIR" "$HOME/.local/share/keyrings"
+    mkdir -p "$HOME/seed" "$HOME/jobs" "$HOME/leases" "$XDG_RUNTIME_DIR" "$HOME/.local/share/keyrings"
     chmod 700 "$HOME"
     dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork --nopidfile
     head -c 48 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets >/dev/null
     printf ready | secret-tool store --label=probe test pstack
     test "$(secret-tool lookup test pstack)" = ready
-    touch "$HOME/seed/boot"
-    exec sleep infinity
+    exec python3 -I /opt/pstack/jobs.py init
     ;;
 esac
 for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -41,8 +40,20 @@ done
 test -e "$HOME/seed/boot"
 
 case "$1" in
+exec-policy)
+    test -r /opt/pstack/exec-once.py
+    echo exec-once-v1
+    ;;
+worker-limits)
+    echo medium-v1
+    ;;
 ready)
-    if test -s "$seed"; then echo ready; else echo empty; fi
+    if test ! -s "$seed"; then echo empty
+    elif test "${2:-}" = jobs-v1; then echo 'ready jobs-v1'
+    else echo ready; fi
+    ;;
+jobs|open|execute|retire)
+    exec python3 -I /opt/pstack/jobs.py "$@"
     ;;
 login)
     agy login --no-browser
@@ -56,30 +67,31 @@ restore)
     test ! -e "$seed"
     save_seed
     ;;
-clean|run|seed-work|collect-work)
+clean|initialize|run|seed-work|collect-work|seed-work-medium-v1|collect-work-medium-v1)
     case "$2" in *[!0-9a-f]*) exit 2;; esac
     test "${#2}" = 32
     job=$2
     dir=$HOME/jobs/$job
     if test "$1" = clean; then
+        test ! -e "$HOME/leases/$job"
         exec rm -rf -- "$dir"
     fi
     test -s "$seed"
     case "$3" in *[!0-9]*) exit 2;; esac
     test "$3" -gt 0
     seconds=$3
-    if test "$1" != run; then
+    if test "$1" != run && test "$1" != initialize; then
         test "$#" = 3
         exec timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" "--$1"
     fi
-    shift 3
-    if mkdir "$dir" 2>/dev/null; then
+    if test "$1" = initialize || mkdir "$dir" 2>/dev/null; then
         config=$dir/.gemini/antigravity-cli
         mkdir -p "$config" "$dir/work/.agents/agents" "$dir/tmp"
         ln -s "$seed" "$config/$token"
         touch "$config/$token-session"
         install -m 600 /opt/pstack/pstack-terminal.md "$dir/work/.agents/agents/"
     fi
+    shift 3
     if test -e "$dir/worker-scope" || test -L "$dir/worker-scope"; then
         timeout -k 3 "$seconds" perl /opt/pstack/guard.pl "$job" --check-work
     else

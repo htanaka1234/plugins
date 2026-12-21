@@ -780,6 +780,8 @@
         "adapters/codex/runtime/agy-guest/Dockerfile",
         "adapters/codex/runtime/agy-guest/egress.py",
         "adapters/codex/runtime/agy-guest/guard.pl",
+        "adapters/codex/runtime/agy-guest/exec-once.py",
+        "adapters/codex/runtime/agy-guest/jobs.py",
         "adapters/codex/runtime/agy-guest/guest",
         "adapters/codex/runtime/agy-guest/install-agy.py",
         "adapters/codex/runtime/agy-guest/pstack-terminal.md",
