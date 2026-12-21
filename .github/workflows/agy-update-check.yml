@@ -1,4 +1,4 @@
-name: Check agy simulated handshake controls
+name: Simulate incompatible agy handshake (expected failure)
 on:
   push:
     branches: [codex/agy-actions-check-20261221]
@@ -38,6 +38,11 @@ jobs:
               key = 'import { approvedGuestVersion, '
               assert src.count(key) == 1
               p.write_text(src.replace(key, "const approvedGuestVersion = '1.6.0';\nimport { "))
+          peer = p.parent / 'fixtures/agy-faults/agy.py'
+          src = peer.read_text()
+          key = 'scenario = target.stem'
+          assert src.count(key) == 1
+          peer.write_text(src.replace(key, key + ".removeprefix('peer-')"))
           PY
       - name: Detect release and check candidate
         env:
@@ -46,23 +51,25 @@ jobs:
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
           node adapters/codex/tests/agy-update-check.mjs "${args[@]}"
-      - name: Label simulation and verify manual review
+      - name: Label simulation and verify blocked update
+        if: always()
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
           p, = Path('dist/agy-updates').glob('*/report.json')
           r = json.loads(p.read_text())
-          r['simulation'] = 'test-only previous baseline 1.6.0'
+          r['simulation'] = 'baseline 1.6.0, incompatible mock init event, permission mode and tools'
           p.write_text(json.dumps(r, indent=2) + '\n')
           md = p.with_suffix('.md')
-          md.write_text('> 新版公開の模擬検証。承認版 1.6.0 はテスト用の比較基準です。\n\n' + md.read_text())
+          md.write_text('> 模擬検証。比較基準 1.6.0、模擬 CLI の初期化イベント・権限モード・ツール一覧を変更。\n\n' + md.read_text())
           assert r['approved'] == '1.6.0' and r['force'] is False
-          assert r['decision'] == 'review-required' and r['stage'] == 'complete'
-          assert r['exitCode'] == 2 and r['removed'] is True
+          assert r['decision'] == 'blocked' and r['stage'] == r['failure'] == 'suite'
+          assert r['exitCode'] == 1 and r['removed'] is True
           for name in ['docker','podman']:
               e = r['engines'][name]
-              assert e['smoke'] is True and e['offline'] is True
+              assert e['smoke'] is True and e['offline'] is False
+              assert '| ' + name + ' | 合格 | 失敗 |' in md.read_text()
           PY
           git diff --exit-code -- adapters/codex/runtime
       - name: Summarize release decision
