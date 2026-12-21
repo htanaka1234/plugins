@@ -32,6 +32,18 @@
       "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
     },
     "scope": { "type": "array", "items": { "type": "string" } },
+    "workerLimits": {
+      "type": "object",
+      "required": ["profile", "policy", "paths", "fileBytes", "totalBytes", "packetBytes"],
+      "properties": {
+        "profile": { "type": "string" },
+        "policy": { "const": "medium-v1" },
+        "paths": { "const": 128 },
+        "fileBytes": { "const": 262144 },
+        "totalBytes": { "const": 1048576 },
+        "packetBytes": { "const": 2097152 }
+      }
+    },
     "permission": { "type": "string" },
     "osReadOnly": { "type": "boolean" },
     "requestedProvider": { "enum": ["codex", "claude", "agy"] },

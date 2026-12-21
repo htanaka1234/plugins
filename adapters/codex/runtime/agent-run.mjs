@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { AgentError, assertExternalAuthorization, executionBudget, resolveAgent, withContainerDefault } from './agent-config.mjs';
 import { checkExternalTransport, executeExternalTurn, externalProviders, prepareProviderWorkspace, probeExternal } from './agent-providers.mjs';
-import { captureScope, importWorkerFiles, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
+import { captureScope, importWorkerFiles, medium, readScope, scopedDiff, scopedPrompt, seedScopeWorkspace } from './agent-scope.mjs';
 import { markdown, readPromptInstructions } from './codex-session.mjs';
 import { readConfig, stateDirectory } from './common.mjs';
 import { readState, withRunLock, writeState } from './continuation-state.mjs';
@@ -65,10 +65,10 @@ export function exitStatus(result) {
 export function makeCallBudget(maxCalls, initial = 0, onReserve) {
   let count = initial;
   return {
-    reserve() {
+    reserve(taskId) {
       if (count >= maxCalls) throw new AgentError('budget', 'The agent call budget is exhausted.');
       count++;
-      onReserve?.();
+      onReserve?.(taskId);
     },
     get count() { return count; },
   };
@@ -92,6 +92,9 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   };
   let baseline = resume?.baseline;
   const container = request.agyContainer !== undefined;
+  // Batch capture may precede the child run. All marks use the same process clock.
+  const timeline = container && request.kind === 'worker' ? { origin: performance.timeOrigin } : undefined;
+  const limits = request.agyWorkerLimits === 'medium' ? { profile: request.agyContainer, ...medium } : undefined;
   let release;
   const cwd = worktree;
   try {
@@ -109,13 +112,19 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
       (request.kind === 'review' ? approvedScope?.sourceHead : undefined) ?? commitAt(repo, 'HEAD');
     result.sourceHead = sourceHead;
     result.base = resume?.base ?? (request.base ? commitAt(repo, request.base) : sourceHead);
-    result.scope = resume?.scope ?? readScope(request.scopeFile);
+    result.scope = resume?.scope ?? approvedScope?.entries.map(entry => entry.path) ?? readScope(request.scopeFile, limits);
     if (request.kind === 'worker' && !result.scope.length) {
       throw new AgentError('scope-rejected', 'An editable task requires a nonempty approved source scope.');
     }
     const scope = resume ? { id: resume.snapshot.id, entries: [] }
-      : approvedScope ?? captureScope(repo, result.base, result.scope, request.kind, result.sourceHead);
+      : approvedScope ?? captureScope(repo, result.base, result.scope, request.kind, result.sourceHead, limits);
     result.snapshot = { id: scope.id };
+    if (timeline) {
+      timeline.scopeStart = scope.scopeStart;
+      timeline.scopeEnd = scope.scopeEnd;
+      timeline.prepareStart = performance.now();
+    }
+    if (limits) result.workerLimits = limits;
     const task = request.task ?? markdown(request.taskFile);
     if (!task.trim()) throw new AgentError('scope-rejected', 'The task file is empty.');
     result.taskSha256 = hash(task);
@@ -123,15 +132,18 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     const prompt = scopedPrompt({ task, taskFile: request.taskFile, scope: resume && request.kind === 'worker'
       ? { ...scope, entries: result.scope.map((path) => ({ path })) } : scope,
     kind: request.kind, role: selection.role, instructions, companion: request.companion });
-    if (!resume) baseline = seedScopeWorkspace(cwd, scope, request.companion ? 'review' : request.kind);
+    if (timeline) timeline.seedStart = performance.now();
+    if (!resume) baseline = await seedScopeWorkspace(cwd, scope, request.companion ? 'review' : request.kind);
+    if (timeline) timeline.seedEnd = performance.now();
     result.baseline = baseline;
     const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, !resume);
     if (baseline && resume) scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'before.diff'), controls);
     const target = providerSettings?.container;
     const profile = target?.profile === request.agyContainer && target?.engine === request.agyEngine
       ? target?.registration ?? request.agyContainer : request.agyContainer;
+    if (timeline) timeline.guestStart = performance.now();
     const probe = container
-      ? await (await import('./agy-container.mjs')).prepareContainer({ ...request, agyContainer: profile }, { selection, deadline, abortSignal })
+      ? await (await import('./agy-container.mjs')).prepareContainer({ ...request, agyContainer: profile }, { selection, deadline, abortSignal, limits, timeline })
       : await probeExternal(selection.provider, { cwd, selection, deadline, abortSignal });
     release = probe.release;
     result.cliVersion = probe.version;
@@ -142,11 +154,13 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
       const timeLeft = deadline - performance.now();
       if (abortSignal?.aborted) throw new AgentError('interrupted', 'The owning run was interrupted.');
       if (timeLeft <= 0) throw new AgentError('timeout', 'The agent deadline expired before dispatch.');
-      callBudget.reserve();
+      callBudget.reserve(request.id);
       if (probe.transfer) {
         result.guestWorkspace = 'seeding';
         writeState(result.artifacts.result, { ...result, status: 'running' });
+        timeline.transferStart = performance.now();
         await probe.transfer('seed-work', scope.entries);
+        timeline.transferEnd = performance.now();
         result.guestWorkspace = 'seeded';
       }
       Object.assign(result, await executeExternalTurn({
@@ -154,16 +168,21 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
         timeoutMs: deadline - performance.now(), abortSignal,
         onStart() { result.actualProvider = selection.provider; },
         onDispatch() {
+          if (abortSignal?.aborted) throw new AgentError('interrupted', 'The owning run was interrupted.');
+          if (performance.now() >= deadline) throw new AgentError('timeout', 'The agent deadline expired before dispatch.');
           beforeDispatch?.();
+          if (timeline) timeline.dispatch = performance.now();
           result.dispatchPhase = 'sent';
           result.mayHaveRun = true;
           writeState(result.artifacts.result, { ...result, status: 'running' });
         },
       }));
+      if (timeline) timeline.turnEnd = performance.now();
       result.exitCode = result.process.code;
       result.attempts.push({ errorCategory: result.errorCategory, dispatchPhase: result.dispatchPhase, exitCode: result.exitCode });
       if (probe.transfer && !result.errorCategory) {
-        importWorkerFiles(cwd, scope.entries, await probe.transfer('collect-work', scope.entries));
+        importWorkerFiles(cwd, scope.entries, await probe.transfer('collect-work', scope.entries), limits);
+        timeline.collectEnd = performance.now();
         result.guestWorkspace = 'collected';
       }
       if (container || request.companion || result.errorCategory !== 'transient' || result.mayHaveRun) break;
@@ -181,8 +200,10 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   }
   if (baseline && result.mayHaveRun && (!container || result.guestWorkspace === 'collected')) {
     try {
+      if (timeline) timeline.diffStart = performance.now();
       const controls = prepareProviderWorkspace(selection.provider, cwd, request.kind, false);
-      const evidence = scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'changes.diff'), controls);
+      const evidence = scopedDiff(cwd, baseline, result.scope, join(runDirectory, 'changes.diff'), controls, limits);
+      if (timeline) timeline.diffEnd = performance.now();
       result.changedFiles = evidence.changedFiles;
       result.artifacts.diff = evidence.diff;
     } catch (error) {
@@ -194,7 +215,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   inspectResult?.(request, result);
   result.finishedAt = new Date().toISOString();
   writeState(result.artifacts.diagnostic, {
-    process: result.process ?? null, attempts: result.attempts, errorCategory: result.errorCategory,
+    timeline, process: result.process ?? null, attempts: result.attempts, errorCategory: result.errorCategory,
     dispatchPhase: result.dispatchPhase, mayHaveRun: result.mayHaveRun,
   });
   writeState(result.artifacts.result, result);
@@ -218,6 +239,11 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
   if (selected.provider === 'agy') request = withContainerDefault(request, config);
   if (request.agyContainer !== undefined && selected.provider !== 'agy') {
     throw new AgentError('incompatible-provider', '--agy-container requires the agy provider.');
+  }
+  if (request.agyWorkerLimits !== undefined && (request.agyWorkerLimits !== 'medium' ||
+      request.agyContainer === undefined || request.kind !== 'worker' || request.companion ||
+      (request.parentRunId && !approvedScope))) {
+    throw new AgentError('permission-unsupported', '--agy-worker-limits medium requires an agy container worker.');
   }
   assertSelection?.(request, selected);
   const standaloneCodex = selected.provider === 'codex' && !config.budget && !request.parentRunId;

@@ -1,0 +1,70 @@
+name: Verify agy 0.15.54 clean builds
+on:
+  push:
+    branches: [codex/agy-01554-clean-arm64]
+    paths-ignore:
+      - 'adapters/codex/docs/**'
+permissions:
+  contents: read
+jobs:
+  clean:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, machine: x86_64}
+          - {runner: ubuntu-24.04-arm, arch: arm64, machine: aarch64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+      IMAGE: localhost/pstack-agy:clean-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify release payload and native runner
+        run: |
+          mkdir evidence
+          uname -m | tee evidence/machine
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          node -e "require('assert').equal(require('./adapters/cli/release.json').version,'0.15.54')"
+          node scripts/generate-pstack-codex.mjs --check
+          node scripts/package-pstack.mjs dist/rc | tee evidence/package.json
+          node scripts/pstack-eval/release/verify.mjs dist/rc/pstack.tar.gz
+          tar -xzf dist/rc/pstack.tar.gz -C dist/rc harness/pstack/codex/runtime/agy-guest
+          docker version
+          podman version
+      - name: Download approved CLI and build from packaged Dockerfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS' > evidence/release.json
+          import { discoverGuestRelease, requireGuestVersion } from './adapters/codex/runtime/agy-release.mjs';
+          const {release} = await discoverGuestRelease(process.env.ARCH);
+          requireGuestVersion(release.version);
+          console.log(JSON.stringify(release));
+          JS
+          cat evidence/release.json
+          digest=$(node -p "require('./evidence/release.json').sha512")
+          docker build --pull --no-cache --progress=plain --platform "linux/$ARCH" \
+            --build-arg TARGETARCH="$ARCH" --build-arg EXPECTED_SHA512="$digest" \
+            -t "$IMAGE" dist/rc/harness/pstack/codex/runtime/agy-guest
+          docker image inspect "$IMAGE" --format '{{.Architecture}} {{.Id}}' | tee evidence/image
+          test "$(cut -d' ' -f1 evidence/image)" = "$ARCH"
+      - name: Docker and Podman offline checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./evidence/release.json').version")
+          node adapters/codex/tests/agy-offline-suite.mjs "$IMAGE" "$version" 2>&1 | tee evidence/offline.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: agy-clean-${{ matrix.arch }}
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error

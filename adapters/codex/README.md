@@ -282,6 +282,8 @@ Fields inherit from global defaults, then the exact checkout entry, then the rep
 
 ### Antigravity container reviews and workers (opt-in preview)
 
+The development checkout documents the current architecture and threat model in Japanese in `adapters/codex/docs/agy-container-design.md`.
+
 To use an authenticated container by default, add `"container": {"profile": "personal", "engine": "docker"}` inside `providers.agy` in the user file. Use `docker` or `podman`. A checkout-specific entry under `repositories` in that file can select a different registered target. Project files cannot select a container. Inspect the resolved target with `access --cwd <repo>`. Remove the user setting to return to direct CLI execution after the host issue is resolved.
 
 The default applies to agy reviews and workers in both standalone runs and batches. Omit container flags to use it. Trusted `sharing: "scoped"` covers that exact profile and engine. Another target requires explicit authorization. With a default container selected, host session resume is blocked. A failed container never switches to the host.
@@ -335,13 +337,56 @@ node /path/to/runtime/pstack.mjs run --kind review --skill poteto-mode --provide
 node /path/to/runtime/pstack.mjs run --kind worker --skill poteto-mode --provider agy --agy-container personal --task-file edit.md --scope-file scope.json --allow-external --external-access scoped
 ```
 
-For workers, rebuild the image from this version and register a new profile if you have a review-only image. List every approved file in a nonempty scope, including paths the worker may create. The host copies UTF-8 files from the selected commit (`--base`, default `HEAD`) into the guest before CLI initialization. Local uncommitted changes stay private. The receipt's `guestWorkspace` field tracks the copy separately from prompt dispatch.
+#### Choose a worker scope and budget
 
-Workers can read and edit files. Run commands and tests on the host after reviewing the patch. On success, the host validates the returned files and writes `changes.diff` in the run directory if anything changed. Check `artifacts.diff` and `changedFiles` before applying it. Unexpected paths, links, executable-bit changes and oversized files fail collection. The limits are 128 KiB per file and 512 KiB total.
+List every approved file in a nonempty scope, including paths the worker may create. The host copies UTF-8 files from the selected commit (`--base`, default `HEAD`) into the guest before CLI initialization. Local uncommitted changes stay private. The receipt's `guestWorkspace` field tracks the copy separately from prompt dispatch.
+
+Workers can read and edit files. Run commands and tests on the host after reviewing the patch. On success, the host validates the returned files and writes `changes.diff` in the run directory if anything changed. Check `artifacts.diff` and `changedFiles` before applying it. Unexpected paths, links, executable-bit changes and oversized files fail collection. The guest allows the initial CLI launch and refuses additional program launches, including direct and shell commands.
+
+| Worker option | Paths | Per file | Total per direction |
+| --- | ---: | ---: | ---: |
+| Default | 64 | 128 KiB | 512 KiB |
+| `--agy-worker-limits medium` | 128 | 256 KiB | 1 MiB |
+
+Add the option to the worker command above to opt in. The scope file still has a 64 KiB limit. Include paths for new files in the count. The same UTF-8, credential, tool and external sharing checks apply. Reviews, host workers and session resume do not accept this option.
+
+The guest must support `medium-v1`. If the runner reports an unsupported image, use the manual rebuild below before retrying. The runner checks support before copying files. Inspect `workerLimits` in the receipt for the profile and effective limits. Omitting the flag keeps the original limits. Both profiles require a guest with `exec-once-v1`.
+
+For a batch consisting entirely of agy container workers, opt in once on the command line. Pin Docker or Podman with the flags below or use a trusted container default with a pinned engine. The plan cannot raise limits.
+
+```sh
+node /path/to/runtime/pstack.mjs batch --plan plan.json --agy-container personal --agy-engine docker --agy-worker-limits medium --allow-external --external-access scoped
+```
+
+Give each worker its own nonempty scope. After panel expansion, all write paths must be disjoint, including file and directory conflicts. The batch allows up to 256 paths, two concurrent workers and 2 MiB of file content in each direction. Lower configured concurrency and call limits still apply. Each task reserves 256 KiB per path up to 1 MiB, including new files. For example, two 66-path tasks fit. A third task would exceed the reservation even if its files were empty. Split larger plans into separate batches.
+
+Check `batchLimits` in the batch result for the effective limits and reservations. To recover, repeat the same command with `--resume-batch <batch-directory>`. Keep the plan, scope, base commits, engine, profile and limits unchanged. Recovery retains the original deadline, call count and reservations. Inspect tasks with uncertain dispatch or interrupted guest transfers before starting a new batch. Recovery does not resume a model conversation.
+
+New medium batches record `reservedTaskIds` with the call count before transferring files. Recovery can restart unreserved tasks left in `preparing`. It never replays a reserved task. If the parent dies while a task is `dispatching`, check the original guest and results before manually retrying. Stop the container only after other active jobs finish.
+
+#### Recover a guest job after a host crash
+
+Targeted cleanup requires the bundled job supervisor. Rebuilding cannot recover jobs left in an older guest. Run these commands from the original host account and PID namespace. Replace the example ID with the full `job` returned by `jobs`. A supervised run also records it in `capabilities.guestJob` after its probes succeed.
+
+```sh
+node runtime/pstack.mjs agy-container jobs --profile personal --engine docker
+node runtime/pstack.mjs agy-container reap --profile personal --engine docker --job <32-hex-job-id>
+node runtime/pstack.mjs agy-container jobs --profile personal --engine docker
+```
+
+Use `--engine podman` for Podman. Check the list first. Only an `orphan` whose host owner is gone can be reaped. The command stops that job's descendants and deletes its guest workspace, including any uncollected edits. It leaves host receipts and batch reservations intact. An `active` owner or an `unverified` record prevents cleanup.
+
+Rebuild the guest to enable recovery after both supervisors die. The guest launcher retains the job lock and can stop descendants the kernel hands back to it. In `jobs`, `recovered: true` means the launcher confirmed process cleanup after the backup supervisor was killed. The workspace can still contain uncollected edits. Review the job ID before using `reap`. Cleanup never retries the task.
+
+If the launcher also dies, `busy` stays set. In a rebuilt guest, `reap` can stop adopted processes that still hold the operation's private marker. Workspace deletion requires kernel confirmation that the entire operation has exited. If a descendant closed its marker, wait for it to exit and retry `reap`. A missing kernel record blocks removal, and a mismatched workspace appears as `unverified`. Keep the control files intact and wait for other work to finish before stopping the container. A rebuild cannot recover ownership of jobs left by an older image.
 
 For a one-off container selection, the same flags `--agy-container personal --allow-external --external-access scoped` apply to agy entries in a batch. Use `--agy-engine docker` or `--agy-engine podman` to pin the choice. Auto prefers a running registered Podman, then a running registered Docker. With both stopped, it tries the first registered engine in that order on Windows and macOS. A missing container is recreated from the pinned image. After a restart the first task restores the encrypted login from `<profile>/<engine>/auth.enc` under the private state directory. No host watcher is required.
 
 New Windows installations store profiles under `%LOCALAPPDATA%\pstack-agy`. Other platforms and existing Windows installations use `~/.pstack-agy`. The Windows sandbox can grant read access to folders directly under the home directory, which fails the private directory check. To migrate, close active pstack jobs, verify only your account has access, and move the entire `~/.pstack-agy` directory to `%LOCALAPPDATA%\pstack-agy` on the same volume. Do not merge profile directories. Verify the permissions and run `agy-container status` before dispatch.
+
+#### Upgrade an existing guest
+
+Before using an older profile, check its status and let active jobs finish. The adapter checks for `exec-once-v1` before interactive login or credential restoration. If the check fails, use the manual rebuild below with the same profile and engine, even if the CLI version has not changed. You can still check status and stop the container.
 
 On a cold start, pstack checks Google’s manifest for the engine architecture ([amd64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) or [arm64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_arm64.json)). It rebuilds the bundled Dockerfile when the version or recorded release checksum changes, or the image is missing. An already running container continues unchanged. Status and stop do not fetch updates. The build verifies the official archive’s SHA-512 and checks the binary version. Dispatch still requires the approved tool inventory. A failed release check blocks startup.
 
@@ -352,6 +397,22 @@ node runtime/pstack.mjs agy-container stop --profile personal --engine docker
 node runtime/pstack.mjs agy-container rebuild --profile personal --engine docker
 node runtime/pstack.mjs agy-container status --profile personal --engine docker
 ```
+
+The container runtime currently accepts agy 1.6.1. An unreviewed release blocks cold startup before a rebuild or login migration. A missing or mismatched explicitly requested model blocks prompt dispatch. An interruption after dispatch may consume quota even when the balance has not changed yet. Do not automatically resend the task.
+
+#### Check an agy release from a source checkout
+
+The update check uses disposable images. Run `node adapters/codex/tests/agy-update-check.mjs` from the repository root. It reads the official Linux manifest for the host architecture. A newer release triggers a separate build and the offline suite on both local engines. Start Docker and Podman first. Use `--force` to exercise the approved version too. Discovery and image preparation need network access. The tests use isolated guests without external inference.
+
+Each run writes `report.md` and `report.json` under a unique directory in `dist/agy-updates/`. A passing candidate is marked `review-required`. This check never changes the approved version, managed image tag, registration or saved login. The GitHub Actions workflow `Check agy container update` runs daily at 03:17 UTC on the default branch and supports manual runs. It publishes the decision in the job summary and keeps reports for 30 days.
+
+To test an existing local Docker guest image directly, run the following command with the image and expected version.
+
+```sh
+node adapters/codex/tests/agy-offline-suite.mjs localhost/pstack-agy:latest 1.6.1
+```
+
+The suite builds a temporary fault-injection image, transfers both images to Podman and runs the compatibility smoke and 23 offline tests on each engine. It uses disposable guests with networking disabled and dummy credentials. Three tests pair a valid worker with a mock CLI that changes the initialization event, permission mode or tool inventory. These tests verify rejection before dispatch. They cannot observe a new release's actual behavior after login. A smoke failure, skipped or missing test, duplicate or unexpected offline test, or failed cleanup produces a nonzero exit status. It never approves an upgrade. For just the smoke on one local engine, run `node adapters/codex/tests/agy-compat-smoke.mjs docker LOCAL_IMAGE EXPECTED_VERSION` or substitute `podman`.
 
 Only a managed rebuild can migrate a saved login within the same profile and engine. The host verifies the new image and saves a separately encrypted record bound to its image ID before switching the registration. Previous encrypted records and stopped containers remain on the host. An expired or revoked login still requires interactive sign-in. Never add credentials to the build context.
 

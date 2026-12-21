@@ -45,14 +45,16 @@ Run options:
   --keep-worktree         Retain the linked worktree of a native Codex review
   --allow-external        Authorize sending the task and approved context to external CLI vendors
   --external-access scoped  Acknowledge vendor tool-level isolation
+  --agy-worker-limits medium  Expand limits for agy container workers (run or worker-only batch).
   --agy-container <profile>  Opt in to Linux container reviews or workers (run/batch only).
-                             Shares a login, permits guest networking, no resume or writes.
-  --agy-engine <engine>      auto, docker or podman (default auto)
+                             Shares a login and permits guest networking. No session resume.
+  --agy-engine <engine>      auto, docker or podman (default auto). Medium batches require docker or podman.
 
 Manage a trusted local image and login outside the repository
   node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image> [--egress bridge|allowlist|none]
   --egress defaults to bridge. Use none for offline checks only.
-  node pstack.mjs agy-container login|status|start|stop|rebuild --profile <name> --engine docker|podman
+  node pstack.mjs agy-container login|status|start|stop|rebuild|jobs --profile <name> --engine docker|podman
+  node pstack.mjs agy-container reap --job <full-job-id> --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
   --exclude-provider <id>  Exclude an author CLI and vendor from judging (repeatable)
   --exclude-vendor <id>    Observed author model vendor: openai, anthropic, or google (repeatable)
@@ -65,7 +67,7 @@ const sharedOptions = {
   ...optionsFor('cwd', 'state-dir', 'external-access'),
   'allow-external': { type: 'boolean' },
 };
-const dispatchOptions = { ...sharedOptions, ...optionsFor('agy-container', 'agy-engine') };
+const dispatchOptions = { ...sharedOptions, ...optionsFor('agy-container', 'agy-engine', 'agy-worker-limits') };
 const runOptions = { ...dispatchOptions, ...optionsFor('kind', 'skill', 'task-file', 'base', 'model', 'effort',
   'timeout-seconds', 'provider', 'role', 'workflow', 'scope-file', 'panel-index', 'handoff-max-bytes'), signal,
   'allow-network': { type: 'boolean' }, 'keep-worktree': { type: 'boolean' }, 'exclude-provider': { type: 'string', multiple: true },
@@ -86,7 +88,7 @@ function requestOptions(values) {
   const names = { 'task-file': 'taskFile', 'state-dir': 'stateDir', 'scope-file': 'scopeFile',
     'allow-network': 'allowNetwork', 'keep-worktree': 'keepWorktree', 'allow-external': 'allowExternal', 'external-access': 'externalAccess',
     'timeout-seconds': 'timeoutSeconds', 'exclude-provider': 'excludeProviders', 'exclude-vendor': 'excludeVendors',
-    'agy-container': 'agyContainer', 'agy-engine': 'agyEngine', signal: 'signals',
+    'agy-container': 'agyContainer', 'agy-engine': 'agyEngine', 'agy-worker-limits': 'agyWorkerLimits', signal: 'signals',
     run: 'runDirectory', 'resume-batch': 'resumeBatch' };
   if (values['agy-engine'] !== undefined && values['agy-container'] === undefined) {
     throw new Error('--agy-engine requires --agy-container.');
@@ -128,7 +130,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     if (scope && kind === 'review' && scope.sourceHead !== sourceHead) {
       throw new AgentError('snapshot-mismatch', 'The source HEAD changed after capturing the review scope.');
     }
-    const scopedBaseline = scope ? seedScopeWorkspace(result.worktree, scope, kind) : null;
+    const scopedBaseline = scope ? await seedScopeWorkspace(result.worktree, scope, kind) : null;
     if (scope) {
       result.scope = scope.entries.map(({ path }) => path);
       result.snapshot = { id: scope.id };
@@ -255,7 +257,8 @@ async function main() {
   if (command === 'agy-container') {
     assertOrchestrator();
     const [action, ...rest] = args;
-    const { values, tokens } = parseArgs({ args: rest, tokens: true, options: optionsFor('profile', 'engine', 'image', 'egress') });
+    const { values, tokens } = parseArgs({ args: rest, tokens: true, options: optionsFor('profile', 'engine', 'image', 'egress', 'job') });
+    if (tokens.filter(token => token.name === 'job').length > 1) throw new Error('Specify --job only once.');
     if (tokens.filter(token => token.name === 'egress').length > 1) throw new Error('Specify --egress only once.');
     const { manageContainer } = await import('./agy-container.mjs');
     const target = readGlobalConfig().providers?.agy?.container;
