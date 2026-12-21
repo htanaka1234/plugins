@@ -1,7 +1,5 @@
 name: Check agy container update
 on:
-  push:
-    branches: [codex/agy-actions-check-20261221]
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -30,7 +28,7 @@ jobs:
           node-version: 24
       - name: Detect release and check candidate
         env:
-          FORCE: ${{ github.event_name == 'push' || inputs.force }}
+          FORCE: ${{ inputs.force }}
         run: |
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
