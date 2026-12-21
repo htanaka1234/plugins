@@ -1,5 +1,7 @@
-name: Check agy container update
+name: Simulate incompatible agy release (expected failure)
 on:
+  push:
+    branches: [codex/agy-actions-check-20261221]
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -26,6 +28,24 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Simulate previous baseline in test code only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for test in ['agy-update-check', 'agy-offline-suite', 'agy-compat-smoke']:
+              p = Path('adapters/codex/tests', test + '.mjs')
+              src = p.read_text()
+              key = 'import { approvedGuestVersion, '
+              assert src.count(key) == 1
+              p.write_text(src.replace(key, "const approvedGuestVersion = '1.6.0';\nimport { "))
+          check = 'checkGuestHelp(help);'
+          assert src.count(check) == 1 and p.name == 'agy-compat-smoke.mjs'
+          src = p.read_text()
+          p.write_text(src.replace(check, r"""const simulated = help.replace(/^[ \t]*--output-format\b[^\n]*/gm, '');
+          assert.notEqual(simulated, help, 'expected original output-format option');
+          console.log(engine, 'simulating missing --output-format');
+          checkGuestHelp(simulated);"""))
+          PY
       - name: Detect release and check candidate
         env:
           FORCE: ${{ inputs.force }}
@@ -33,6 +53,29 @@ jobs:
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
           node adapters/codex/tests/agy-update-check.mjs "${args[@]}"
+      - name: Label simulation and verify failure reports
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p, = Path('dist/agy-updates').glob('*/report.json')
+          r = json.loads(p.read_text())
+          r['simulation'] = 'baseline 1.6.0, missing --output-format in help'
+          p.write_text(json.dumps(r, indent=2) + '\n')
+          md = p.with_suffix('.md')
+          s = md.read_text()
+          md.write_text('> 模擬検証。比較基準 1.6.0、ヘルプの --output-format 欠落。\n\n' + s)
+          assert r['approved'] == '1.6.0' and r['force'] is False
+          assert r['decision'] == 'blocked' and r['stage'] == r['failure'] == 'suite'
+          assert r['exitCode'] == 1 and r['removed'] is True
+          assert 'blocked / suite' in s
+          for name in ['docker','podman']:
+              e = r['engines'][name]
+              assert e['smoke'] is False and e['offline'] is True
+              assert '| ' + name + ' | 失敗 | 合格 |' in s
+          PY
+          git diff --exit-code -- adapters/codex/runtime
       - name: Summarize release decision
         if: always()
         run: cat dist/agy-updates/*/report.md >> "$GITHUB_STEP_SUMMARY"
