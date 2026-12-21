@@ -4,6 +4,27 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { checkGuestHelp } from './agy-compat-help.mjs';
+import { checkOfflineResult } from './agy-compat-behavior.mjs';
+
+test('guest compatibility rejects unexpected activity before authentication', () => {
+  const usage = { input_tokens: 0, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 0 };
+  const record = changes => ({ code: 1, stderr: '', stdout: JSON.stringify({ event: 'result', result: {
+    status: 'ERROR', finished_reason: 'error', error: 'authentication failed or timed out',
+    conversation_id: '', response: '', num_turns: 0, usage, ...changes,
+  } }) + '\n' });
+  const valid = record();
+  checkOfflineResult(valid, false);
+  for (const change of [{ num_turns: 1 }, { conversation_id: 'new' }, { status: 'SUCCESS' },
+    { response: 'unexpected' }, { usage: { ...usage, input_tokens: 1 } }, { usage: {} }]) {
+    assert.throws(() => checkOfflineResult(record(change), false), /Expected/);
+  }
+  assert.throws(() => checkOfflineResult({ ...valid, code: 0 }, false), /exit/);
+  assert.throws(() => checkOfflineResult({ ...valid, stdout: valid.stdout.repeat(2) }, false), /one stream/);
+  assert.throws(() => checkOfflineResult({ ...valid, stdout: 'private diagnostic\n' }, false),
+    { message: 'Expected one stream-json result line' });
+  assert.throws(() => checkOfflineResult(valid, true), /settings/);
+  checkOfflineResult({ code: 1, stdout: '', stderr: 'Error: --settings must be a JSON object' }, true);
+});
 
 test('guest compatibility requires unambiguous choices for each CLI option', () => {
   const help = [
@@ -126,7 +147,12 @@ test('offline medium transfer pins the policy and rejects over-limit edits', { s
   const manifest = rows.map(([path]) => [path, null, false]);
   const invalid = /Invalid agy worker workspace/;
   guest(['run', job, '15', '--version']);
-  assert.throws(() => call('seed-work', rows), invalid);
+  // The guest reads at most MAX_PACKET + 1. Sending more can race a closed
+  // stdin pipe and mask the actual rejection with a host-side EPIPE.
+  const oversized = JSON.stringify([['a', null, false]]).padEnd(2 ** 20 + 1);
+  assert.throws(() => guest(['seed-work', job, '15'], oversized), invalid);
+  assert.throws(() => call('seed-work', manifest.slice(0, 65)), invalid);
+  assert.throws(() => call('seed-work', rows.slice(0, 1)), invalid);
   assert.throws(() => call('seed-work-medium-v1', [...manifest, ['extra', null, false]]), invalid);
   assert.throws(() => call('seed-work-medium-v1', [['a', Buffer.alloc(262145).toString('base64'), false]]), invalid);
   assert.throws(() => call('seed-work-medium-v1', [...rows.slice(0, 4), ['b', 'YQ==', false]]), invalid);
