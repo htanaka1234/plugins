@@ -1,5 +1,7 @@
-name: Check agy container update
+name: Simulate agy release (verification branch only)
 on:
+  push:
+    branches: [codex/agy-actions-check-20261221]
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -26,6 +28,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Simulate previous baseline in test code only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for test in ['agy-update-check', 'agy-offline-suite', 'agy-compat-smoke']:
+              p = Path('adapters/codex/tests', test + '.mjs')
+              src = p.read_text()
+              key = 'import { approvedGuestVersion, '
+              assert src.count(key) == 1
+              p.write_text(src.replace(key, "const approvedGuestVersion = '1.6.0';\nimport { "))
+          PY
       - name: Detect release and check candidate
         env:
           FORCE: ${{ inputs.force }}
@@ -33,6 +46,25 @@ jobs:
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
           node adapters/codex/tests/agy-update-check.mjs "${args[@]}"
+      - name: Label simulation and verify manual review
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p, = Path('dist/agy-updates').glob('*/report.json')
+          r = json.loads(p.read_text())
+          r['simulation'] = 'test-only previous baseline 1.6.0'
+          p.write_text(json.dumps(r, indent=2) + '\n')
+          md = p.with_suffix('.md')
+          md.write_text('> 新版公開の模擬検証。承認版 1.6.0 はテスト用の比較基準です。\n\n' + md.read_text())
+          assert r['approved'] == '1.6.0' and r['force'] is False
+          assert r['decision'] == 'review-required' and r['stage'] == 'complete'
+          assert r['exitCode'] == 2 and r['removed'] is True
+          for name in ['docker','podman']:
+              e = r['engines'][name]
+              assert e['smoke'] is True and e['offline'] is True
+          PY
+          git diff --exit-code -- adapters/codex/runtime
       - name: Summarize release decision
         if: always()
         run: cat dist/agy-updates/*/report.md >> "$GITHUB_STEP_SUMMARY"
