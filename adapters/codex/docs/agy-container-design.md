@@ -176,7 +176,7 @@ node --test --test-name-pattern "guest compatibility|container checks guest init
 | 環境 | 確認結果 | 未検証の項目 |
 | --- | --- | --- |
 | WSL2 Ubuntu x86_64 | Docker と rootless Podman 4.9.3 でゲスト試験と通信試験に合格。両方とも Landlock ABI 7 | ホストの Secret Service（`secret-tool` 未導入）、WSL 再起動後の復元 |
-| Linux ネイティブ | Ubuntu 24.04 の CI に Secret Service と rootless Podman の試験を追加 | CI の実行結果、ホスト再起動後の復元 |
+| Linux ネイティブ | [Ubuntu 24.04 の CI](https://github.com/htanaka1234/plugins/actions/runs/50850855825/job/156947204150) で Secret Service の鍵の保存・取得・削除と rootless Podman のゲスト試験・通信試験に合格。Landlock ABI 8 | ホスト再起動後の復元 |
 | macOS arm64 | CI に Keychain の保存・取得・削除と専用ランナーでの VM 再起動試験を追加 | Keychain、Docker Desktop と Podman VM の再起動後の復元はいずれも未実行 |
 
 WSL2 の[通信試験](../tests/agy-egress-integration.mjs)では公式 agy 1.6.1 を使用した。新規登録の既定値と旧登録の維持、許可先からの HTTPS 応答、直接接続・許可外ホスト・SNI 不一致の拒否、プロキシ停止時の遮断とコンテナ再起動後の復旧を確認した。Linux の CI では手動実行時にこの試験を rootless Podman で行う。
