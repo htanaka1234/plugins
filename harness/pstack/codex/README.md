@@ -386,17 +386,25 @@ New Windows installations store profiles under `%LOCALAPPDATA%\pstack-agy`. Othe
 
 #### Upgrade an existing guest
 
-Before using an older profile, check its status and let active jobs finish. The adapter checks for `exec-once-v1` before interactive login or credential restoration. If the check fails, use the manual rebuild below with the same profile and engine, even if the CLI version has not changed. You can still check status and stop the container.
+**A failed `agy-container start` can leave the container running.** When upgrading from 0.15.53 to 0.15.54, the engine can start the old guest before the adapter checks for `exec-once-v1`. If that check fails, the adapter refuses to restore credentials. Rebuild the guest even if the agy CLI version has not changed.
 
-On a cold start, pstack checks Google’s manifest for the engine architecture ([amd64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) or [arm64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_arm64.json)). It rebuilds the bundled Dockerfile when the version or recorded release checksum changes, or the image is missing. An already running container continues unchanged. Status and stop do not fetch updates. The build verifies the official archive’s SHA-512 and checks the binary version. Dispatch still requires the approved tool inventory. A failed release check blocks startup.
+From the updated plugin root, check the registered profile. Replace `personal` with your profile name and use the same engine throughout. For Podman, replace `docker` with `podman` in every command.
 
-For a manual rebuild, wait until all jobs finish, then run these commands with the configured profile and engine.
+```sh
+node runtime/pstack.mjs agy-container status --profile personal --engine docker
+```
+
+After this compatibility error, `running: true` with `seed: "empty"` means the container is up but has no login seed. The saved login can still be present on the host. Wait for all jobs to finish and check any interrupted work before stopping the container. **Run `stop` before `rebuild`** because a running guest cannot be rebuilt. Continue only after each command succeeds.
 
 ```sh
 node runtime/pstack.mjs agy-container stop --profile personal --engine docker
 node runtime/pstack.mjs agy-container rebuild --profile personal --engine docker
 node runtime/pstack.mjs agy-container status --profile personal --engine docker
 ```
+
+For a profile with a valid saved login, expect `running: true` and `seed: "ready"` after the rebuild. This confirms local restoration. An expired or revoked login still requires interactive sign-in.
+
+On a cold start, pstack checks Google’s manifest for the engine architecture ([amd64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json) or [arm64](https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_arm64.json)). It rebuilds the bundled Dockerfile when the version or recorded release checksum changes, or the image is missing. An already running container continues unchanged. Status and stop do not fetch updates. The build verifies the official archive’s SHA-512 and checks the binary version. Dispatch still requires the approved tool inventory. A failed release check blocks startup.
 
 The container runtime currently accepts agy 1.6.1. An unreviewed release blocks cold startup before a rebuild or login migration. A missing or mismatched explicitly requested model blocks prompt dispatch. An interruption after dispatch may consume quota even when the balance has not changed yet. Do not automatically resend the task.
 
