@@ -8,9 +8,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
-MAX_FILE = 128 * 1024
-MAX_TOTAL = 512 * 1024
-MAX_PACKET = 1024 * 1024
+MEDIUM = "-medium-v1"
+EXPANDED = sys.argv[1] in ("seed-work" + MEDIUM, "collect-work" + MEDIUM)
+MAX_PATHS = 128 if EXPANDED else 64
+MAX_FILE = (256 if EXPANDED else 128) * 1024
+MAX_TOTAL = 4 * MAX_FILE
+MAX_PACKET = 2 * MAX_TOTAL
 CONTROL = (".agents", "agents", "pstack-terminal.md")
 SCOPE = "worker-scope"
 OPEN_DIR = os.O_DIRECTORY | os.O_NOFOLLOW
@@ -26,7 +29,7 @@ def packet(raw, seed=False):
     if len(raw) > MAX_PACKET:
         raise ValueError
     rows = json.loads(raw)
-    if type(rows) is not list or len(rows) > 64:
+    if type(rows) is not list or len(rows) > MAX_PATHS:
         raise ValueError
     entries = {}
     seen = set()
@@ -137,8 +140,12 @@ def copy_work(job, work, operation):
                 raise ValueError
         return
 
-    seed = operation == "seed-work"
+    seed = operation in ("seed-work", "seed-work" + MEDIUM)
     entries = packet(sys.stdin.buffer.read(MAX_PACKET + 1), seed=seed)
+    manifest = [["/".join(parts), None, executable] for parts, (_, executable) in entries.items()]
+    saved = json.dumps(["medium-v1", manifest] if EXPANDED else manifest).encode("ascii")
+    if len(saved) > MAX_PACKET:
+        raise ValueError
     if seed:
         read_tree(work, {}, Path("/opt/pstack/pstack-terminal.md").read_bytes())
         for parts, (data, executable) in entries.items():
@@ -148,11 +155,9 @@ def copy_work(job, work, operation):
         with directory(work, CONTROL[:-1]) as parent:
             os.unlink(CONTROL[-1], dir_fd=parent)
             write_file(parent, CONTROL[-1], worker)
-        manifest = [["/".join(parts), None, executable] for parts, (_, executable) in entries.items()]
-        write_file(job, SCOPE, json.dumps(manifest).encode("ascii"))
+        write_file(job, SCOPE, saved)
     else:
-        manifest = packet(read_file(job, SCOPE, MAX_PACKET))
-        if list(entries.items()) != list(manifest.items()):
+        if read_file(job, SCOPE, MAX_PACKET) != saved:
             raise ValueError
         files = read_tree(work, entries, worker)
         print(json.dumps([base64.b64encode(files[parts]).decode("ascii") if parts in files else None

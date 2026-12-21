@@ -474,6 +474,7 @@ async function agyTurn(context) {
   let partial = '';
   let init;
   let result;
+  let guestToolFailed = false;
   let sent = false;
   function consume(line, send, close) {
     let record;
@@ -482,7 +483,7 @@ async function agyTurn(context) {
     }
     if (record?.event === 'init' && !init && !result) {
       const id = record.conversation_id;
-      if (!sessionIdPattern.test(id)) throw new AgentError('protocol', 'Antigravity initialization lacked a conversation ID.');
+      if (typeof id !== 'string' || !sessionIdPattern.test(id)) throw new AgentError('protocol', 'Antigravity initialization lacked a conversation ID.');
       if (sessionId && id.toLowerCase() !== sessionId.toLowerCase()) {
         throw new AgentError('session-mismatch', 'Antigravity initialized a different conversation. No task was sent.');
       }
@@ -500,6 +501,9 @@ async function agyTurn(context) {
         throw new AgentError('permission-unsupported', 'Antigravity did not report an initialization tool list.');
       }
       if (container) {
+        if (selection.model && record.init.model !== selection.model) {
+          throw new AgentError('model-unverified', 'Antigravity did not confirm the requested guest model. No task was sent.');
+        }
         if (mode !== 'request-review' || tools.length !== guestTools.length || tools.some(tool => typeof tool !== 'string')
             || createHash('sha256').update(JSON.stringify([...tools].sort())).digest('hex') !== guestToolsHash) {
           throw new AgentError('permission-unsupported', 'Unexpected Antigravity guest policy or tool inventory. No task was sent.');
@@ -515,7 +519,8 @@ async function agyTurn(context) {
       sent = true;
     } else if (record?.event === 'result' && !result) {
       result = record.result;
-      if (!result || (init && (!sessionIdPattern.test(result.conversation_id)
+      if (!result || typeof result !== 'object' || Array.isArray(result) ||
+          (init && (typeof result.conversation_id !== 'string' || !sessionIdPattern.test(result.conversation_id)
           || result.conversation_id.toLowerCase() !== init.conversation_id.toLowerCase()))) {
         throw new AgentError('session-mismatch', 'Antigravity final conversation differed from the initialized session.', sent);
       }
@@ -524,6 +529,15 @@ async function agyTurn(context) {
       throw new AgentError('protocol', 'Antigravity returned an unexpected stream event.', sent);
     } else if (record.step_update?.conversation_id && record.step_update.conversation_id !== init.conversation_id) {
       throw new AgentError('session-mismatch', 'Antigravity streamed a different conversation after dispatch.', sent);
+    } else if (container && record.step_update?.step_type === 'tool') {
+      const { tool_name: tool, state } = record.step_update;
+      // A command may be reported as DONE even when no command ran. Neither
+      // container role permits invoking it. Stop on the first observed event.
+      if (tool === 'run_command' || tool === 'send_command_input' || tool === 'command') {
+        throw new AgentError('permission-denied', 'Antigravity reported a prohibited guest command tool.', sent);
+      }
+      // agy 1.6.1 can finish SUCCESS without denied_actions after a rejected edit.
+      if (state === 'ERROR') guestToolFailed = true;
     }
   }
   const raw = await exchange(probe.command, args, {
@@ -537,11 +551,15 @@ async function agyTurn(context) {
   let failure;
   if (partial.trim() || !result || !init && result.status === 'SUCCESS') {
     failure = new AgentError('protocol', 'Antigravity returned an incomplete stream.', raw.sent);
+  } else if (container && 'denied_actions' in result && !Array.isArray(result.denied_actions)) {
+    failure = new AgentError('protocol', 'Antigravity returned an unrecognized denied_actions format.', raw.sent);
   } else if (Array.isArray(result.denied_actions) && result.denied_actions.length > 0) {
     failure = new AgentError('permission-denied', 'Antigravity denied at least one tool operation.', raw.sent);
   } else if (result.status !== 'SUCCESS' || typeof result.response !== 'string') {
     const category = categorize(`${raw.stderr}\n${result.error ?? ''}`);
     failure = new AgentError(category, `Antigravity returned a result error (${category}).`, raw.sent);
+  } else if (guestToolFailed) {
+    failure = new AgentError('provider-failed', 'Antigravity reported a failed guest tool operation.', raw.sent);
   }
   const initialized = actualModel(init?.init?.model);
   const reported = actualModel(result?.model);

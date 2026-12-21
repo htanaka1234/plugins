@@ -8,6 +8,14 @@ import { loadAuth, saveAuth } from './agy-vault.mjs';
 const manifests = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/';
 const context = fileURLToPath(new URL('./agy-guest', import.meta.url));
 
+// Only a reviewed change to this policy can authorize runtime use.
+export const approvedGuestVersion = '1.6.1';
+export function requireGuestVersion(version) {
+  if (version !== approvedGuestVersion) {
+    throw new AgentError('unsupported-version', 'Unreviewed agy guest version. Check the container compatibility smoke test before upgrading.');
+  }
+}
+
 export async function engineArch(cli) {
   const platform = await cli.run(cli.engine === 'docker'
     ? ['version', '--format', '{{.Server.Os}}/{{.Server.Arch}}']
@@ -25,29 +33,47 @@ export async function inspectImage(cli, id) {
   return image;
 }
 
-async function latestRelease(cli) {
-  const arch = await engineArch(cli);
+export async function discoverGuestRelease(arch) {
+  if (!['amd64', 'arm64'].includes(arch)) throw Error('Invalid agy release architecture');
   const manifest = manifests + 'linux_' + arch + '.json';
+  let release;
   try {
     const response = await fetch(manifest, { redirect: 'error', signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw Error();
     const { version, sha512 } = await response.json();
-    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version) ||
+    if (typeof version !== 'string' || !/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(version) ||
         typeof sha512 !== 'string' || !/^[a-f0-9]{128}$/.test(sha512)) throw Error();
-    return { arch, release: { version, sha512 } };
+    release = { version, sha512 };
   } catch {
     throw new AgentError('transport-unavailable', 'Cannot verify the official agy release. Check connectivity and retry.');
   }
+  return { arch, release };
 }
 
-async function imageVersion(cli, image) {
+async function latestRelease(cli) {
+  const target = await discoverGuestRelease(await engineArch(cli));
+  requireGuestVersion(target.release.version);
+  return target;
+}
+
+export async function imageVersion(cli, image) {
   return cli.run(['run', '--rm', '--pull=never', '--network=none', '--read-only', '--cap-drop=ALL',
     '--security-opt=no-new-privileges', '--user=10001:10001', '--entrypoint=/usr/local/bin/agy', image, '--version']);
 }
 
 export async function build(cli, dir, target) {
-  const tag = target ? ['--tag', 'localhost/pstack-agy:latest'] : [];
-  const { arch, release } = target ?? await latestRelease(cli);
+  const selected = target ?? await latestRelease(cli);
+  requireGuestVersion(selected.release.version);
+  return buildImage(cli, dir, selected, target ? ['--tag', 'localhost/pstack-agy:latest'] : []);
+}
+
+// The offline checker owns this unique tag. Never replace a managed image tag.
+export function buildGuestCandidate(cli, dir, target, tag) {
+  if (!/^localhost\/pstack-agy:candidate-[a-f0-9]{32}$/.test(tag)) throw Error('Invalid candidate tag');
+  return buildImage(cli, dir, target, ['--tag', tag]);
+}
+
+async function buildImage(cli, dir, { arch, release }, tag) {
   const iid = join(dir, randomUUID() + '.iid');
   try {
     await cli.run(['build', '--platform', 'linux/' + arch, '--iidfile', iid, '--build-arg', 'TARGETARCH=' + arch, '--build-arg',

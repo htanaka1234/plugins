@@ -50,7 +50,7 @@ test('Podman cold start verifies the arm64 release and rebuilds stale images', t
 async function coldStart(t, engine, arch, other) {
   const dir = mkdtempSync(join(tmpdir(), 'agy-release-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const release = { version: '2.0.0', sha512: 'c'.repeat(128) };
+  const release = { version: '1.6.1', sha512: 'c'.repeat(128) };
   t.mock.method(globalThis, 'fetch', async url => {
     assert.equal(new URL(url).pathname, '/manifests/linux_' + arch + '.json');
     return Response.json(release);
@@ -97,6 +97,8 @@ async function coldStart(t, engine, arch, other) {
   built = '1.8.0';
   installed = '1.9.0';
   await assert.rejects(refresh(), /build or verify/);
+  release.version = '99.0.0';
+  await assert.rejects(refresh(), { category: 'unsupported-version', mayHaveRun: false });
   release.sha512 = 'broken';
   await assert.rejects(refresh(), /official agy release/);
   assert.equal(builds, 6);
