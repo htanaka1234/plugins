@@ -22,7 +22,7 @@ export function writeSummary(dir, report) {
     '- 承認版 ' + report.approved + ' / 公式版 ' + (report.release?.version ?? '取得できず'),
     '- Linux ' + report.arch + ' / ' + report.started + ' ～ ' + report.finished,
     '- 公式アーカイブ SHA-512 `' + (report.release?.sha512 ?? '不明') + '`',
-    '', '| エンジン | スモーク | オフライン 19 件 | イメージ ID |',
+    '', '| エンジン | スモーク | オフライン 22 件 | イメージ ID |',
     '| --- | --- | --- | --- |',
   ];
   for (const engine of engines) {

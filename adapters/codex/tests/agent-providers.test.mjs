@@ -485,8 +485,11 @@ const faultImage = process.env.PSTACK_TEST_AGY_FAULT_IMAGE;
 const supervisionFaults = ['both', 'both-live', 'both-mismatch', 'both-no-launcher',
   'both-no-launcher-unmarked', 'both-no-launcher-mismatch', 'both-no-launcher-marker',
   'supervisor', 'guardian', 'supervisor-live'];
-for (const fault of [...supervisionFaults, 'orphan', 'before', 'after', 'timeout', 'exit']) {
-  test('offline parallel batch recovery: ' + fault, { skip: !faultImage }, async t => {
+const initFaults = ['init-event', 'init-mode', 'init-tools'];
+for (const fault of [...supervisionFaults, 'orphan', 'before', 'after', 'timeout', 'exit', ...initFaults]) {
+  const initFault = initFaults.includes(fault);
+  const group = initFault ? 'offline guest handshake: ' : 'offline parallel batch recovery: ';
+  test(group + fault, { skip: !faultImage }, async t => {
     const engine = process.env.PSTACK_TEST_AGY_ENGINE;
     assert.ok(['docker', 'podman'].includes(engine));
     const cli = (...args) => execFileSync(engine, args, { windowsHide: true, encoding: 'utf8', timeout: 30000 }).trim();
@@ -539,7 +542,8 @@ for (const fault of [...supervisionFaults, 'orphan', 'before', 'after', 'timeout
     `);
     const independent = fault === 'orphan' || supervisionFaults.includes(fault);
     const unmarked = fault.endsWith('-unmarked');
-    const ids = independent ? [unmarked ? 'unmarked' : 'orphan', 'survivor'] : fault === 'after' ? ['hold-a', 'hold-b', 'queued']
+    const ids = initFault ? [fault, 'peer-' + fault]
+      : independent ? [unmarked ? 'unmarked' : 'orphan', 'survivor'] : fault === 'after' ? ['hold-a', 'hold-b', 'queued']
       : [fault === 'timeout' ? 'hold-timeout' : fault, 'peer'];
     const tasks = ids.map(id => {
       writeFileSync(join(repo, id + '.txt'), 'original\n');
@@ -557,6 +561,23 @@ for (const fault of [...supervisionFaults, 'orphan', 'before', 'after', 'timeout
       { cwd: repo, env, windowsHide: true, timeout: 20000 })).stdout);
     const list = async () => (await manage('jobs')).jobs;
     const reap = job => manage('reap', '--job', job);
+    if (initFault) {
+      const { tasks: [rejected, peer] } = (await dispatchBatch(plan, { options })).result;
+      const receipts = received();
+      assert.equal(rejected.errorCategory, fault === 'init-event' ? 'protocol' : 'permission-unsupported');
+      assert.equal(rejected.dispatchPhase, 'before-send');
+      assert.equal(rejected.mayHaveRun, false);
+      assert.equal(rejected.artifacts.diff, null);
+      assert.ok(!receipts.includes(fault));
+      const detail = JSON.stringify({ fault, peer: peer.errorCategory, phase: peer.dispatchPhase,
+        mayHaveRun: peer.mayHaveRun, receipts });
+      assert.equal(peer.status, 'complete', detail);
+      assert.deepEqual(receipts, [ids[1]]);
+      assert.deepEqual(peer.changedFiles, [ids[1] + '.txt']);
+      git('apply', '--check', peer.artifacts.diff);
+      assert.deepEqual(await list(), []);
+      return;
+    }
     if (independent) {
       const children = [];
       const runs = tasks.map(task => {

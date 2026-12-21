@@ -1,5 +1,6 @@
 // Independent inventory: dropping a registration must also fail the upgrade check.
 const expected = [
+  ...['init-event', 'init-mode', 'init-tools'].map(fault => 'offline guest handshake: ' + fault),
   'offline real CLI keeps its marker through triple supervisor loss',
   'offline guest starts agy under Landlock and round-trips scoped files',
   'offline guest preserves a workspace on ownership mismatch or lost supervision',
