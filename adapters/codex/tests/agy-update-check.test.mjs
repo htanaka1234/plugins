@@ -44,7 +44,10 @@ function fixture(t, version) {
   return { calls, release, deps, async check(force = false) {
     const report = await checkUpdate(dir, force, deps);
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'report.json'), 'utf8')), report);
-    assert.ok(readFileSync(join(dir, 'report.md'), 'utf8').includes(report.decision));
+    const summary = readFileSync(join(dir, 'report.md'), 'utf8');
+    assert.ok(summary.includes(report.decision));
+    if (report.buildStage) assert.ok(summary.includes('イメージ準備の失敗箇所 ' + report.buildStage));
+    assert.ok(!summary.includes('private diagnostic'));
     return report;
   } };
 }
@@ -93,7 +96,36 @@ test('candidate build pins the archive and cannot target the managed tag', async
   assert.throws(() => buildGuestCandidate(cli, dir, target, 'localhost/pstack-agy:latest'), /candidate tag/);
   assert.equal(await buildGuestCandidate(cli, dir, target, tag), id);
   reported = '0.0.1';
-  await assert.rejects(buildGuestCandidate(cli, dir, target, tag), /build or verify/);
+  await assert.rejects(buildGuestCandidate(cli, dir, target, tag), { buildStage: 'guest-version' });
+});
+
+test('candidate build reports the original phase even when tag removal fails', async t => {
+  const f = fixture(t, '99.0.0');
+  f.deps.build = buildGuestCandidate;
+  const calls = [];
+  f.deps.connect = async engine => ({ engine, async run(args) {
+    if (args[0] === 'version' || args[0] === 'info') return 'linux/' + (process.arch === 'arm64' ? 'arm64' : 'amd64');
+    calls.push(args[0]);
+    throw Error('private diagnostic');
+  } });
+  const report = await f.check();
+  assert.deepEqual(calls, ['build', 'image']);
+  assert.equal(report.decision, 'blocked');
+  assert.equal(report.failure, 'transport-unavailable');
+  assert.equal(report.buildStage, 'build');
+  assert.equal(report.removed, false);
+  assert.ok(report.temporaryTag);
+  assert.ok(!JSON.stringify(report).includes('private diagnostic'));
+});
+
+test('an invalid iidfile blocks inspection without leaking its contents', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-iid-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = { async run(args) {
+    writeFileSync(args[args.indexOf('--iidfile') + 1], 'private diagnostic');
+  } };
+  await assert.rejects(buildGuestCandidate(cli, dir, { arch: 'amd64', release: { sha512: 'a'.repeat(128) } },
+    'localhost/pstack-agy:candidate-' + 'b'.repeat(32)), { buildStage: 'image-id', message: /stage: image-id/ });
 });
 
 for (const problem of ['rollback', 'digest', 'failed', 'missing', 'cleanup']) {

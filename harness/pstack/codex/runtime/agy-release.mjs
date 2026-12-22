@@ -75,17 +75,25 @@ export function buildGuestCandidate(cli, dir, target, tag) {
 
 async function buildImage(cli, dir, { arch, release }, tag) {
   const iid = join(dir, randomUUID() + '.iid');
+  let stage = 'build';
   try {
     await cli.run(['build', '--platform', 'linux/' + arch, '--iidfile', iid, '--build-arg', 'TARGETARCH=' + arch, '--build-arg',
       'EXPECTED_SHA512=' + release.sha512, ...tag, context], undefined, 600000);
+    stage = 'image-id';
     const id = readFileSync(iid, 'utf8').trim();
     if (!/^(sha256:)?[a-f0-9]{64}$/.test(id)) throw Error();
+    stage = 'image-inspect';
     const image = await inspectImage(cli, id);
-    if (image.Os !== 'linux' || image.Architecture !== arch ||
-        await imageVersion(cli, image.Id) !== release.version) throw Error();
+    if (image.Os !== 'linux' || image.Architecture !== arch) throw Error();
+    stage = 'guest-version';
+    if (await imageVersion(cli, image.Id) !== release.version) throw Error();
     return image.Id;
   } catch {
-    throw new AgentError('transport-unavailable', 'Could not build or verify the latest agy image. Previous registration retained.');
+    // Never forward engine output or command arguments into logs or reports.
+    const error = new AgentError('transport-unavailable',
+      `Could not build or verify the latest agy image (stage: ${stage}). Previous registration retained.`);
+    error.buildStage = stage;
+    throw error;
   } finally {
     rmSync(iid, { force: true });
   }

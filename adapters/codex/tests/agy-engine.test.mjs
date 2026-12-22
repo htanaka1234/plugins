@@ -92,11 +92,11 @@ async function coldStart(t, engine, arch, other) {
   installedArch = other;
   assert.equal((await refresh()).image, image);
   builtArch = other;
-  await assert.rejects(refresh(), /build or verify/);
+  await assert.rejects(refresh(), { buildStage: 'image-inspect', mayHaveRun: false });
   builtArch = installedArch = arch;
   built = '1.8.0';
   installed = '1.9.0';
-  await assert.rejects(refresh(), /build or verify/);
+  await assert.rejects(refresh(), { buildStage: 'guest-version', mayHaveRun: false });
   release.version = '99.0.0';
   await assert.rejects(refresh(), { category: 'unsupported-version', mayHaveRun: false });
   release.sha512 = 'broken';

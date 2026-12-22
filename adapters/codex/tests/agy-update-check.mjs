@@ -31,6 +31,7 @@ export function writeSummary(dir, report) {
     lines.push('| ' + [engine, status(item.smoke), status(item.offline), item.image ?? '—'].join(' | ') + ' |');
   }
   if (report.failure) lines.push('', '失敗箇所の確認が必要です。分類 ' + report.failure);
+  if (report.buildStage) lines.push('', 'イメージ準備の失敗箇所 ' + report.buildStage);
   if (report.temporaryTag) lines.push('', '一時タグの残存を確認してください。 `' + report.temporaryTag + '`');
   lines.push('', '認証後の初期化は模擬 CLI で検査します。実アカウントでの認証後の動作と外部推論は検証対象外です。',
     '登録、保存済み認証、承認版は変更していません。', '');
@@ -90,7 +91,8 @@ export async function checkUpdate(dir, force, { discover = discoverGuestRelease,
       } catch {
         report.removed = false;
         report.temporaryTag = tag;
-        throw Error('Check candidate tag');
+        // Preserve an earlier failure when the build never created a tag.
+        if (report.stage === 'cleanup') throw Error('Check candidate tag');
       }
     }
     report.decision = diff ? 'review-required' : 'verified-current';
@@ -98,6 +100,9 @@ export async function checkUpdate(dir, force, { discover = discoverGuestRelease,
   } catch (error) {
     // Do not persist CLI output, credentials or environment data.
     report.failure = error.category ?? report.stage;
+    if (report.stage === 'build' && ['build', 'image-id', 'image-inspect', 'guest-version'].includes(error.buildStage)) {
+      report.buildStage = error.buildStage;
+    }
   } finally {
     report.finished = new Date().toISOString();
     writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
