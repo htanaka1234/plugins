@@ -90,6 +90,8 @@ function fixture(t) {
       files[path] = createHash('sha256').update(data).digest('hex');
     };
     add('install.mjs', installer);
+    add('harness/pstack/antigravity/hooks/session-start.mjs',
+      readFileSync(new URL('../../adapters/antigravity/session-start.mjs', import.meta.url)));
     add(runtime, version);
     add('harness/pstack/codex/runtime/common.mjs', 'export const readGlobalConfig = () => ({});');
     add('harness/pstack/codex/runtime/agy-engine.mjs', `
@@ -138,6 +140,48 @@ test('install, same-version no-op, update, failed refresh and rollback preserve 
   assert.equal(run(['--rollback']).version, 'one');
   assert.equal(receipts().codex.version, 'one');
   assert.equal(receipts().agy.version, 'one');
+});
+
+test('managed Antigravity upgrades validate preferences even when another host is requested', t => {
+  const { dir, release, run } = fixture(t);
+  run(all);
+  const registered = () => JSON.parse(readFileSync(join(dir, 'cli.json'))).agy;
+  const preference = join(dirname(registered().path), '.pstack-session-hook.json');
+  rmSync(preference);
+  release('two');
+  const update = run(['--host', 'codex']);
+  assert.equal(update.agySessionHook, 'explicit');
+  assert.equal(JSON.parse(readFileSync(preference)), 'explicit');
+  put(preference, '"invalid"');
+  release('three');
+  run(all, /Invalid hook setting/);
+  assert.equal(registered().version, 'two');
+});
+
+test('Antigravity routing follows the install choice even outside the launcher', t => {
+  const { dir, release, run } = fixture(t);
+  const hook = (value) => {
+    const path = JSON.parse(readFileSync(join(dir, 'cli.json'))).agy.path;
+    const result = spawnSync(process.execPath, [join(path, 'hooks/session-start.mjs')], {
+      cwd: dir, env: { ...process.env, PSTACK_SESSION_HOOK: value }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const flag = '--agy-session-hook';
+  run(['--host', 'codex', flag, 'auto'], /--agy-session-hook/);
+  run([...all, flag, 'invalid'], /--agy-session-hook/);
+  assert.equal(run(all).agySessionHook, 'explicit');
+  assert.deepEqual(hook(), {});
+  assert.ok(hook('on').injectSteps);
+  assert.equal(run([...all, flag, 'auto']).status, 'configured');
+  assert.ok(hook().injectSteps);
+  assert.deepEqual(hook('off'), {});
+  release('two');
+  assert.equal(run(all).agySessionHook, 'auto');
+  assert.ok(hook().injectSteps);
+  assert.equal(run([...all, flag, 'explicit']).agySessionHook, 'explicit');
+  assert.deepEqual(hook(), {});
 });
 
 test('Claude launch uses the managed runtime without registering Codex', t => {

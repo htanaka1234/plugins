@@ -23,6 +23,16 @@ function reject(message) {
   return new AgentError('scope-rejected', message);
 }
 
+function oversized(message, limits, advice = 'Split the scope into smaller tasks.') {
+  const option = limits.policy ? '' : ' Eligible agy container workers can use --agy-worker-limits medium.';
+  return reject(`${message} ${advice}${option}`);
+}
+
+function oversizedFile(type, name, limits) {
+  return oversized(`Scoped ${type} ${JSON.stringify(name)} exceeds ${limits.fileBytes / 1024} KiB.`, limits,
+    'Exclude this file or reduce its size.');
+}
+
 function pathProblem(name) {
   if (typeof name !== 'string' || name.length > 240) return 'literal repository-relative path';
   const parts = name.split('/');
@@ -38,10 +48,11 @@ function pathProblem(name) {
 
 export function readScope(path, limits = defaults) {
   if (!path) throw reject('Specify an explicit --scope-file for shared source (use [] for a task without source files).');
-  if (lstatSync(path).size > 64 * 1024) throw reject('The scope manifest is too large.');
+  if (lstatSync(path).size > 64 * 1024) throw reject('The scope manifest is too large. Split it into manifests of at most 64 KiB each.');
   const names = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
-  if (!Array.isArray(names) || names.length > limits.paths) {
-    throw reject(`The scope must be a JSON array of at most ${limits.paths} paths.`);
+  if (!Array.isArray(names)) throw reject('The scope must be a JSON array of paths.');
+  if (names.length > limits.paths) {
+    throw oversized(`The scope must be a JSON array of at most ${limits.paths} paths.`, limits);
   }
   for (const [index, name] of names.entries()) {
     const problem = pathProblem(name);
@@ -80,7 +91,7 @@ function checkCredentials(content, name) {
 }
 
 function checkedText(bytes, name, limits) {
-  if (bytes.length > limits.fileBytes) throw reject(`Scoped file ${JSON.stringify(name)} exceeds ${limits.fileBytes / 1024} KiB.`);
+  if (bytes.length > limits.fileBytes) throw oversizedFile('file', name, limits);
   let content;
   try {
     content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -101,7 +112,7 @@ function gitBlob(repo, entry, name, limits = defaults) {
   }
   const env = { ...gitEnvironment(), GIT_NO_LAZY_FETCH: '1' };
   const length = Number(git(repo, ['cat-file', '-s', oid], { env }).trim());
-  if (length > limits.fileBytes) throw reject(`Scoped Git blob ${JSON.stringify(name)} exceeds ${limits.fileBytes / 1024} KiB.`);
+  if (length > limits.fileBytes) throw oversizedFile('Git blob', name, limits);
   return { mode, content: checkedText(git(repo, ['cat-file', 'blob', oid], { encoding: 'buffer', env }), name, limits) };
 }
 
@@ -122,9 +133,9 @@ function workerEntries(repo, base, paths, limits) {
     }
     const [, mode, oid, length, path] = match;
     const size = Number(length);
-    if (size > limits.fileBytes) throw reject(`Scoped Git blob ${JSON.stringify(path)} exceeds ${limits.fileBytes / 1024} KiB.`);
+    if (size > limits.fileBytes) throw oversizedFile('Git blob', path, limits);
     total += size;
-    if (total > limits.totalBytes) throw reject(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`);
+    if (total > limits.totalBytes) throw oversized(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`, limits);
     files.set(path, { mode, oid, size });
   }
   const input = paths.map(path => files.get(path)).filter(Boolean).map(file => file.oid + '\n').join('');
@@ -151,7 +162,7 @@ function workerEntries(repo, base, paths, limits) {
 function readWorkingFile(repo, path, expectedMode, limits = defaults) {
   const file = regularFile(repo, path);
   if (!file) return null;
-  if (file.size > limits.fileBytes) throw reject(`Scoped file ${JSON.stringify(path)} exceeds ${limits.fileBytes / 1024} KiB.`);
+  if (file.size > limits.fileBytes) throw oversizedFile('file', path, limits);
   const executable = process.platform === 'win32' ? expectedMode === '100755' : file.executable;
   return { mode: executable ? '100755' : '100644', content: checkedText(readFileSync(file.path), path, limits) };
 }
@@ -180,7 +191,7 @@ export function captureScope(repo, base, paths, kind, sourceHead = kind === 'rev
   });
   if (entries.reduce((size, entry) => size + ['base', 'head', 'index', 'current']
     .reduce((sum, key) => sum + Buffer.byteLength(entry[key]?.content ?? ''), 0), 0) > limits.totalBytes) {
-    throw reject(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`);
+    throw oversized(`The combined shared context exceeds ${limits.totalBytes / 1024} KiB.`, limits);
   }
   const id = hash({ base, sourceHead: headRef, entries, ...(limits.policy && { limits }) });
   return { id, sourceHead: headRef, entries, ...(kind === 'worker' && { scopeStart, scopeEnd: performance.now() }) };

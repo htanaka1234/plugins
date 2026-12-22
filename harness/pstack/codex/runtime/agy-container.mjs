@@ -143,7 +143,7 @@ export async function manageContainer(action, { profile, engine, image, egress, 
       return withEngine(profile, engine, target => manageJobs(target, profile, job), { action: 'status' });
     }
     if (action === 'setup') {
-      const pinned = await setupEngine(profile, engine, image, egress ?? 'bridge');
+      const pinned = await setupEngine(profile, engine, image, egress);
       return { profile, engine, image: pinned.image, egress: pinned.egress };
     }
     return withEngine(profile, engine, async target => {
@@ -228,7 +228,8 @@ export async function prepareContainer({ agyContainer: profile, agyEngine: engin
       guestCwd: '/home/tester/jobs/' + job + '/work', release,
       version, authentication: 'authenticated',
       ...(kind === 'worker' && { transfer }),
-      capabilities: { permission: 'agy-container', engine: target.engine, policy: kind === 'worker' ? 'worker-v1' : 'review-v1',
+      capabilities: { permission: 'agy-container', engine: target.engine, egress: target.egress,
+        policy: kind === 'worker' ? 'worker-v1' : 'review-v1',
         ...(owner && { guestJob: job }),
         model: true, effort: false, resume: false, osReadOnly: false },
     };

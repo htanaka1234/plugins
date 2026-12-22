@@ -214,12 +214,13 @@ export async function buildGuest(engine, dir) {
   return build(cli, dir);
 }
 
-export async function setupEngine(profile, engine, image, egress = 'bridge') {
-  if (!modes.includes(egress)) throw Error('Invalid egress mode');
+export async function setupEngine(profile, engine, image, requestedEgress) {
+  if (requestedEgress !== undefined && !modes.includes(requestedEgress)) throw Error('Invalid egress mode');
   validateImageName(image);
   return locked('engine', async () => {
     const dir = directory(profile, engine, true);
     const existing = read(dir);
+    const egress = requestedEgress ?? existing?.egress ?? 'allowlist';
     if (existing && existing.egress !== egress) {
       throw new AgentError('permission-unsupported', 'Egress is pinned. Use a new profile for a different mode.');
     }
@@ -258,6 +259,11 @@ export function verifyContainer(c, { id, image, gen, egress }, proxy = false) {
   const h = c.HostConfig;
   const config = c.Config;
   const empty = obj => !Object.keys(obj ?? {}).length;
+  // Podman 4 flattens Entrypoint. Check the executable and argument boundaries too.
+  const validEntrypoint = typeof config.Entrypoint === 'string'
+    ? !image.startsWith('sha256:') && config.Entrypoint === expected.entrypoint.join(' ') &&
+      c.Path === expected.entrypoint[0] && JSON.stringify(c.Args) === JSON.stringify([...expected.entrypoint.slice(1), ...expected.cmd])
+    : JSON.stringify(config.Entrypoint) === JSON.stringify(expected.entrypoint);
   // Podman expands ALL to the default capability set in inspect.
   const dropped = image.startsWith('sha256:') ? ['ALL'] : ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER',
     'CAP_FSETID', 'CAP_KILL', 'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
@@ -269,7 +275,7 @@ export function verifyContainer(c, { id, image, gen, egress }, proxy = false) {
     h.Binds[0].startsWith(expected.volume + ':' + socketDir + ':');
   if (!fullID.test(id) || c.Id !== id || c.Image !== image || c.Name.replace(/^\//, '') !== expected.name ||
       config.Labels?.['pstack.agy'] !== gen || config.User !== '10001:10001' || config.WorkingDir !== '/tmp' ||
-      JSON.stringify(config.Entrypoint) !== JSON.stringify(expected.entrypoint) ||
+      !validEntrypoint ||
       JSON.stringify(config.Cmd ?? []) !== JSON.stringify(expected.cmd) || !safeMount || !safeBinds ||
       !expected.env.every(item => config.Env?.includes(item)) ||
       !h.ReadonlyRootfs || h.Privileged !== false || h.PublishAllPorts || h.NetworkMode !== expected.network ||
@@ -317,16 +323,21 @@ export async function reapUnregistered(cli, dir, current, check = () => {}) {
     if (!gen || gen === current.gen || !current.id || !current.gen) continue;
     check();
     try {
-      const id = savedId(dir, gen);
-      if (!id || id === current.id || (intent && id !== intent[2])) continue;
       const marker = join(dir, file);
+      const cid = cidPath(dir, gen);
+      const missing = !lstatSync(cid, { throwIfNoEntry: false });
+      if (missing && (intent || smallFile(marker, 32) !== gen)) continue;
+      const id = missing
+        ? await cli.run(['ps', '-a', '--no-trunc', '--filter', 'label=pstack.agy=' + gen, '--format', '{{.ID}}'])
+        : savedId(dir, gen);
+      if (!fullID.test(id) || id === current.id || (intent && id !== intent[2])) continue;
       const pending = join(dir, gen + '.' + id + '.reaping');
       const done = join(dir, gen + '.' + id + '.reaped');
       const unchanged = path => {
         const registered = read(dir);
         return registered?.id === current.id && registered.gen === current.gen &&
           registered.image === current.image && registered.connection === current.connection &&
-          smallFile(path, 32) === gen && savedId(dir, gen) === id && !existsSync(done);
+          registered.egress === (current.egress ?? 'bridge') && smallFile(path, 32) === gen && !existsSync(done);
       };
       if (!unchanged(marker) || (!intent && existsSync(pending))) continue;
       const state = await inspect(cli, { ...current, id, gen });
@@ -335,13 +346,15 @@ export async function reapUnregistered(cli, dir, current, check = () => {}) {
             (state.StartedAt && !state.StartedAt.startsWith('0001-01-01'))) continue;
         check();
         if (!unchanged(marker)) continue;
+        if (missing) writeFileSync(cid, id, { flag: 'wx', mode: 0o600 });
+        if (savedId(dir, gen) !== id) continue;
         // Atomic rename binds this generation to the verified full ID before rm.
         if (!intent) renameSync(marker, pending);
-        if (!unchanged(pending)) continue;
+        if (!unchanged(pending) || savedId(dir, gen) !== id) continue;
         await cli.run(['rm', id]);
         if (await present(cli, id)) continue;
       } else if (!intent) continue;
-      if (unchanged(pending)) renameSync(pending, done);
+      if (unchanged(pending) && savedId(dir, gen) === id) renameSync(pending, done);
     } catch {
       // Keep ambiguous generations visible in status. Never retry by name or force.
       check();

@@ -11,7 +11,6 @@ import { readState, withRunLock, writeState } from './continuation-state.mjs';
 import { commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory } from './worktree.mjs';
 
 const host = { hostname: hostname(), platform: process.platform, distro: process.env.WSL_DISTRO_NAME ?? null };
-const fallbackErrors = new Set(['cli-unavailable', 'unsupported-version', 'authentication', 'model-unavailable']);
 const sessionIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -23,10 +22,9 @@ function workspaceIdentity(path) {
 export function runMetadata(request, selection) {
   return {
     taskId: request.id ?? null, panelIndex: request.panelIndex, parentRunId: request.parentRunId ?? null,
-    requestedProvider: request.requestedProvider ?? selection.provider, actualProvider: null,
-    requestedModel: request.originalSelection ? request.originalSelection.model : selection.model ?? null,
-    requestedReasoningEffort: request.originalSelection ? request.originalSelection.effort : selection.effort ?? null,
-    ...(request.originalSelection && { selectedModel: selection.model ?? null }),
+    requestedProvider: selection.provider, actualProvider: null,
+    requestedModel: selection.model ?? null, requestedReasoningEffort: selection.effort ?? null,
+    sandbox: null, egress: null, scopeCount: null,
     ...(request.excludeProviders && { excludeProviders: request.excludeProviders }),
     ...(request.excludeVendors && { excludeVendors: request.excludeVendors }),
     actualModel: null, modelSource: null, cliVersion: null, role: selection.role, workflow: selection.workflow,
@@ -46,7 +44,7 @@ export function timeoutSeconds(request, budget, fallback = budget.workerTimeoutS
 function blockedStatus(category) {
   if (category === 'interrupted') return 'interrupted';
   return ['external-consent-required', 'permission-unsupported', 'permission-denied', 'unsupported-version', 'provider-disabled',
-    'incompatible-provider', 'cli-unavailable', 'authentication', 'model-unavailable', 'rate-limit', 'budget', 'scope-rejected',
+    'incompatible-provider', 'cli-unavailable', 'authentication', 'model-unavailable', 'model-unverified', 'rate-limit', 'budget', 'scope-rejected',
     'session-unavailable', 'transport-unavailable'].includes(category) ? 'blocked' : 'failed';
 }
 
@@ -83,7 +81,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     id: basename(runDirectory), kind: request.kind, skill: request.skill, repo, worktree, host, base: null, sourceHead: null,
     ...runMetadata(request, selection), resumeOf: resume?.runId ?? null,
     scope: [], snapshot: null, baseline: null, dispatchPhase: 'before-send', mayHaveRun: false, attempts: [],
-    startedAt: new Date().toISOString(), permission: 'scoped', osReadOnly: false,
+    startedAt: new Date().toISOString(), osReadOnly: false,
     unverified: ['The parent must verify all agent claims, test results and proposed changes.'],
     artifacts: {
       result: join(runDirectory, 'result.json'), diagnostic: join(runDirectory, 'diagnostic.json'),
@@ -98,9 +96,10 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
   let release;
   const cwd = worktree;
   try {
+    result.permission = result.sandbox = container ? 'agy-container' : 'scoped';
+    if (!container) result.egress = 'host';
     assertExternalAuthorization(repo, request, providerSettings);
     if (container) {
-      result.permission = 'agy-container';
       if (selection.provider !== 'agy' || !['review', 'worker'].includes(request.kind) || resume
           || (selection.role === 'judge' && (!request.excludeProviders?.length || !request.excludeVendors?.length))
           || (request.kind !== 'review' && (selection.role === 'judge' || request.excludeProviders?.length || request.excludeVendors?.length))) {
@@ -113,6 +112,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     result.sourceHead = sourceHead;
     result.base = resume?.base ?? (request.base ? commitAt(repo, request.base) : sourceHead);
     result.scope = resume?.scope ?? approvedScope?.entries.map(entry => entry.path) ?? readScope(request.scopeFile, limits);
+    result.scopeCount = result.scope.length;
     if (request.kind === 'worker' && !result.scope.length) {
       throw new AgentError('scope-rejected', 'An editable task requires a nonempty approved source scope.');
     }
@@ -149,6 +149,7 @@ export async function runExternal(request, { repo, selection, plugin, budget, ca
     result.cliVersion = probe.version;
     result.authentication = probe.authentication;
     result.capabilities = probe.capabilities;
+    if (container) result.egress = probe.capabilities.egress ?? null;
     await checkExternalTransport(selection.provider, { deadline, abortSignal });
     for (let retry = 0; retry <= budget.maxRetries; retry++) {
       const timeLeft = deadline - performance.now();
@@ -254,17 +255,8 @@ export async function dispatchRun(request, { plugin, runCodex, deadline = Infini
     calls.reserve();
     return runCodex(request, { repo, selection: selected, deadline: workerDeadline, abortSignal, approvedScope });
   }
-  const result = await runExternal(request, { repo, selection: selected, plugin, budget, providerSettings: config.providers[selected.provider],
+  return runExternal(request, { repo, selection: selected, plugin, budget, providerSettings: config.providers[selected.provider],
     deadline: workerDeadline, abortSignal, callBudget: calls, approvedScope, inspectResult });
-  if (request.agyContainer !== undefined || config.fallback !== 'codex' || request.provider || request.parentRunId
-      || request.excludeProviders?.length || request.excludeVendors?.length
-      || !fallbackErrors.has(result.errorCategory) || result.mayHaveRun || config.providers?.codex?.enabled === false) return result;
-  const codex = resolveAgent(config, { ...request, provider: 'codex', model: undefined, effort: undefined });
-  calls.reserve();
-  return runCodex({ ...request, requestedProvider: selected.provider, fallbackFrom: result.id,
-    originalSelection: { model: result.requestedModel, effort: result.requestedReasoningEffort } }, {
-    repo, selection: codex, deadline: workerDeadline, abortSignal, approvedScope,
-  });
 }
 
 export async function resumeExternal(request, { plugin, assertSelection, inspectResult }) {

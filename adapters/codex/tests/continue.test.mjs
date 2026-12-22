@@ -66,7 +66,7 @@ if (args.includes('--help')) {
   const report = {status:blocked ? 'blocked' : 'complete', summary:blocked ? 'Need the confirmed input' : 'Step ' + step,
     verification:[{command:'test fixture',outcome:'passed',output:step}],findings:[]};
   event({ type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(report) } });
-  event({ type: 'turn.completed' });
+  event({ type: 'turn.completed', model: 'gpt-fixture' });
   // The crash case leaves a partial last-message file and a truncated trailing
   // event; the complete terminal event must still recover its checkpoint.
   const crash = mode === 'crash' && step === 'first';
@@ -162,6 +162,19 @@ function fixture(t, mode) {
     waitPoint: () => until(() => existsSync(join(directory, 'waiting')), 'in-flight step'),
   };
 }
+
+test('a different model stops the plan before the next step and persists evidence', async t => {
+  const f = fixture(t, 'mismatch');
+  mkdirSync(join(f.repo, '.codex'));
+  writeFileSync(join(f.repo, '.codex', 'pstack.json'), JSON.stringify({ model: 'gpt-requested' }));
+  const stopped = await f.start().done;
+  assert.equal(stopped.state?.status, 'needs-review', stopped.stderr);
+  const { state } = await f.status(f.runs());
+  assert.equal(f.launches().length, 1);
+  const [attempt] = state.attempts;
+  assert.deepEqual([attempt.requestedProvider, attempt.actualModel, attempt.modelSource, attempt.egress,
+    attempt.scopeCount, attempt.errorCategory], ['codex', 'gpt-fixture', 'exec-event', 'disabled', null, 'model-unverified']);
+});
 
 test('cleanup keeps a clean incomplete continuation and removes it after completion', async (t) => {
   const f = fixture(t, 'cleanup');

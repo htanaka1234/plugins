@@ -214,6 +214,11 @@ export async function codexTurnModel(id, cwd, home = codexHome()) {
   return null;
 }
 
+export async function codexModelEvidence({ model, sessionId }, cwd) {
+  const actualModel = model ?? await codexTurnModel(sessionId, cwd);
+  return { actualModel, modelSource: model ? 'exec-event' : actualModel ? 'turn_context' : null };
+}
+
 export async function readCodexEvents(path, { allowPartial = false } = {}) {
   let sessionId;
   let model;

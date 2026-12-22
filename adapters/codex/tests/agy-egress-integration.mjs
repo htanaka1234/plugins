@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stateDir, withEngine } from '../runtime/agy-engine.mjs';
@@ -19,7 +19,18 @@ for (const mode of ['bridge', 'allowlist', 'none']) {
     [cli, 'agy-container', action, '--profile', profile, '--engine', engine, ...options], { encoding: 'utf8' }));
   let client;
   try {
-    assert.equal(manage('setup', '--image', image, ...mode === 'bridge' ? [] : ['--egress', mode]).egress, mode);
+    const setup = (...options) => manage('setup', '--image', image, ...options);
+    const registered = mode === 'allowlist' ? setup() : setup('--egress', mode);
+    assert.equal(registered.egress, mode);
+    assert.equal(setup().egress, mode);
+    if (mode === 'bridge') {
+      const path = join(dir, 'engine.json');
+      const legacy = JSON.parse(readFileSync(path));
+      delete legacy.egress;
+      writeFileSync(path, JSON.stringify(legacy));
+      assert.equal(setup().egress, 'bridge');
+      assert.deepEqual(JSON.parse(readFileSync(path)), legacy);
+    }
     if (mode === 'none') assert.equal(manage('start').seed, 'empty');
     const target = client = await withEngine(profile, engine, target => target);
     assert.equal(manage('status').egress, mode);

@@ -110,7 +110,9 @@ node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner OWNER --r
 node "<pstack>/runtime/watch-pr.mjs" run --cwd "<checkout>" -- --owner OWNER --repo REPO --pr 123 --interval 60 --timeout 1800
 ```
 
-Name the PR's base repository explicitly, especially when the checkout is a fork. If you gave `setup` a custom `--state-dir`, give `run` the same directory before `--`. The default is `$CODEX_HOME/pstack/watch-pr` or `~/.codex/pstack/watch-pr`. Use `runtime/doctor.mjs` to check readiness, with `--watch-pr-state-dir` if you used a custom directory.
+Name the PR's base repository explicitly, especially when the checkout is a fork. The Codex watcher skips fork PRs during stack discovery and rejects them as direct targets. It strips control characters from review text. Treat the remaining text as untrusted input.
+
+If you gave `setup` a custom `--state-dir`, give `run` the same directory before `--`. The default is `$CODEX_HOME/pstack/watch-pr` or `~/.codex/pstack/watch-pr`. Use `runtime/doctor.mjs` to check readiness, with `--watch-pr-state-dir` if you used a custom directory.
 
 After preparing the current version, `setup` removes older idle caches and quarantined invalid entries. It preserves active caches and caches whose activity the launcher cannot verify, including caches prepared by versions that did not track watcher activity.
 
@@ -290,17 +292,17 @@ The default applies to agy reviews and workers in both standalone runs and batch
 
 Use this route for one-turn reviews and edits of material approved for sharing with Google. It runs the Linux amd64 or arm64 release of agy under Landlock in a reusable container. Each task has its own HOME, conversation and working directory. Only the prompt and approved snapshot cross stdin. The repository, host HOME and engine socket are never mounted.
 
-**Trust boundary.** Use a trusted local engine, image, DNS resolver and dedicated account. All jobs for a profile on one engine share a readable login seed. The CLI advertises 60 tools, including browser, command and delegation tools. The adapter checks the inventory and requests tool denials but cannot guarantee them. By default the guest has unrestricted outbound access. Even with filtering, allowed Google services can receive code and credentials. The proxy checks the CONNECT destination and TLS server name. It cannot inspect encrypted HTTP authorities, paths or content. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Fresh review judges require both author CLI and vendor exclusions. Session resume remains unavailable. A failed container task never retries on the host.
+**Trust boundary.** Use a trusted local engine, image, DNS resolver and dedicated account. All jobs for a profile on one engine share a readable login seed. The CLI advertises 60 tools, including browser, command and delegation tools. The adapter checks the inventory and requests tool denials but cannot guarantee them. Even with filtering, allowed Google services can receive code and credentials. The proxy checks the CONNECT destination and TLS server name. It cannot inspect encrypted HTTP authorities, paths or content. Avoid secrets, adversarial inputs, mutually untrusted tenants and tasks requiring strict read-only enforcement. The receipt records `permission: agy-container` and `osReadOnly: false`. Fresh review judges require both author CLI and vendor exclusions. Session resume remains unavailable. A failed container task never retries on the host.
 
-Choose guest egress once with `agy-container setup --egress <mode>`. Use a new profile to change it. The host still checks release manifests and the engine may download image dependencies during builds in all modes.
+`agy-container setup` defaults to `--egress allowlist` for new registrations. Existing registrations keep their mode. Older registrations without an `egress` field use `bridge`. Use a new profile to change the mode. The host still checks release manifests and the engine may download image dependencies during builds in all modes.
 
 | Mode | Guest access |
 | --- | --- |
-| `bridge` | Default for new and existing registrations. No destination filter. |
 | `allowlist` | Loopback only. The local HTTPS relay reaches a separate bridge proxy through a read-only volume containing a Unix socket. Only exact listed hosts on TCP 443 pass. A failed proxy check blocks login and tasks. There is no direct fallback. |
+| `bridge` | Unrestricted outbound access. No destination filter. |
 | `none` | Loopback only, without a proxy. Use start, status and stop to check isolation without credentials. Login and tasks are disabled. |
 
-The [proxy policy](runtime/agy-guest/egress.py) covers a subset of [Google's Antigravity endpoints](https://antigravity.google/docs/business/networking/) for global sign-in and inference. It includes `www.googleapis.com` for the CLI's eligibility check at `/oauth2/v2/userinfo`. All paths on that host are reachable. The policy excludes the update and storage hosts, regional endpoints and wildcard hosts.
+The [proxy policy](runtime/agy-guest/egress.py) covers a subset of [Google's Antigravity endpoints](https://antigravity.google/docs/business/networking/) for global sign-in and inference. It includes `www.googleapis.com` for the CLI's eligibility check at `/oauth2/v2/userinfo`. The proxy cannot filter encrypted paths, so all paths on that host are reachable. The policy excludes the update and storage hosts, regional endpoints and wildcard hosts.
 
 Filtered guests set `GODEBUG=tlsechgrease=0` so agy 1.6.1 can authenticate without sending a dummy encrypted ClientHello extension. The proxy still rejects that extension and fragmented ClientHello messages. Clients that ignore HTTPS proxy settings may fail. Use `status` to check the pinned mode and guest state. A running guest does not establish proxy or service availability. If the same profile has different modes across engines, select `--agy-engine` explicitly.
 
@@ -315,10 +317,9 @@ node runtime/pstack.mjs agy-container login --profile personal --engine docker
 node runtime/pstack.mjs agy-container status --profile personal --engine docker
 ```
 
-For filtered access, build the current image above and use a separate profile for setup, login and tasks. For an offline check, skip login.
+For an offline check, use a separate profile and skip login.
 
 ```sh
-node runtime/pstack.mjs agy-container setup --profile filtered --engine docker --image localhost/pstack-agy:latest --egress allowlist
 node runtime/pstack.mjs agy-container setup --profile offline --engine docker --image localhost/pstack-agy:latest --egress none
 node runtime/pstack.mjs agy-container start --profile offline --engine docker
 node runtime/pstack.mjs agy-container stop --profile offline --engine docker
@@ -426,7 +427,9 @@ Only a managed rebuild can migrate a saved login within the same profile and eng
 
 Use `agy-container stop` or `agy-container start` with the same profile and engine for maintenance. Stop interrupts active jobs and clears guest tmpfs. Stop after a hard interruption if cleanup could not be confirmed. If the login expires, run login again.
 
-If a creation crashes before its ID is available, the adapter keeps that generation unresolved and can create a new one. Subsequent tasks, start and login automatically remove a superseded container only after the old cidfile supplies a full ID and the engine confirms its generation, image, isolation settings and never-started state. The adapter records the ID before removal. After interruption it checks that same ID again and completes the record if the container is gone. An incomplete or conflicting record stays pending for inspection. Keep the state directory private and avoid concurrent manual engine changes. Never remove a container based on its name alone.
+If creation crashes before the engine returns an ID, the adapter records the unresolved generation and can create a new one. Subsequent tasks, start and login check superseded generations. If the cidfile is missing, the adapter looks for exactly one full ID with the matching `pstack.agy` generation label. A partial or conflicting cidfile blocks removal.
+
+The engine must confirm the full ID, name, generation label, image, isolation settings and never-started state. The adapter records the ID before removal. After interruption it checks that same ID again and completes the record if the container is gone. Running and previously started guests remain intact. Keep the state directory private and avoid concurrent manual engine changes.
 
 The [worked examples](examples/multi-provider.md) cover direct review, investigation, parallel review, Arena, implementation, and resume.
 
@@ -437,7 +440,7 @@ The [worked examples](examples/multi-provider.md) cover direct review, investiga
 | `roles.browser-relay` | Set the Codex model and reasoning effort of the Gemini Web Chrome controller. |
 | `workflows.<name>` | Select a workflow-wide provider, model, or effort. Set `roles.<role>` inside the workflow for a more specific selection. |
 | `external` | Set `false` to disable all external runs in the repository. Source sharing always requires separate authorization. |
-| `fallback` | `none` by default. `codex` permits a separate Codex run after an eligible pre-dispatch failure for an implicitly selected external provider in a standalone task. |
+| `fallback` | Legacy key. Both `none` and `codex` keep the original failure. To change providers, start a new run explicitly. |
 | `budget` | Set `concurrency`, `perProvider`, `maxCalls`, `maxRetries`, `timeoutSeconds`, and `workerTimeoutSeconds`. Defaults are 3 concurrent tasks, 2 per provider, 8 calls, 0 retries, 3,600 seconds per batch, and 1,800 seconds per task. |
 
 Selection starts with explicit flags or task fields, then checks an indexed panel entry, the workflow role, the workflow, a matching single role model, the repository role, and the provider defaults. Model and effort apply to the selected provider. Standalone and batch workers respect the smaller configured deadline. Deadlines cover model processes and external CLI probes. Synchronous Git preparation uses the existing worktree runner. Retries consume the call budget and apply only to transient failures before dispatch. Strict judging, explicit provider choices, and batches require the configured provider.
@@ -483,13 +486,13 @@ The run times out after 1,800 seconds by default. Set `--timeout-seconds` to cha
 
 The result identifies the run, task, parent, provider, requested and observed model, CLI version, session, timestamps, exit status, workspace, snapshot, and artifacts. External runs store bounded response text and a diagnostic summary. A missing observation is `null`. `dispatchPhase` and `mayHaveRun` show whether the CLI could have received the task. `verification` records available evidence and `unverified` identifies gaps. Worker patches and changed paths are candidate evidence until the parent verifies them. Inspect `unexportedPaths` in the retained worktree if a native patch could not include every path.
 
-The [run receipt schema](runtime/agent-result.schema.json) describes saved run metadata. The [Codex response schema](runtime/result.schema.json) describes the structured reply requested from Codex. A batch entry blocked before a worker starts contains the task status and error without a worker receipt.
+The [run receipt schema](runtime/agent-result.schema.json) describes saved run metadata. The [Codex response schema](runtime/result.schema.json) describes the structured reply requested from Codex. Each CLI receipt records `sandbox`, `egress` and `scopeCount`. A count of zero means an explicit empty scope. A null count means a full worktree or a scope that could not be established. Codex reports its sandbox network setting. Host CLIs report `scoped` and `host` because the adapter imposes no egress filter. Container runs report `agy-container` and the verified engine policy. Unknown values remain null. A batch entry blocked before a worker starts contains the task status and error without a worker receipt.
 
 Use the original run directory with `resume` to continue an external session. The adapter checks the host, checkout, workspace identity, provider, and session binding. A possibly submitted turn with an uncertain outcome blocks automatic continuation. An interrupted batch preserves each completed task and its work area.
 
 Run `batch --plan <original-plan> --resume-batch <batch-directory>` to recover queued tasks with the original remaining call and time budget. The plan, task text, scope manifests, configuration, and checkout identity must match the saved batch. The runtime keeps terminal outcomes and requires manual reconciliation for a task that may have received its prompt.
 
-`requireDistinctProviders` counts results from distinct CLIs with distinct reported model vendors. When exec events omit the model, the runner checks only the UUID-addressed local rollout for a matching session, workspace and completed turn. A container without a final model can supply a matching initialization model for the same successful conversation. The receipt distinguishes these sources in `modelSource`. Neither source proves the backend never rerouted the request. Host Antigravity initialization alone does not count. Panel tasks require the observed model to match the selection. [Codex CLI event definition](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec/src/exec_events.rs#L39-L53) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
+`requireDistinctProviders` counts results from distinct CLIs with distinct reported model vendors. When exec events omit the model, the runner checks only the UUID-addressed local rollout for a matching session, workspace and completed turn. A container without a final model can supply a matching initialization model for the same successful conversation. The receipt distinguishes these sources in `modelSource`. Neither source proves the backend never rerouted the request. Host Antigravity initialization alone does not count. Every pinned model must match the reported model. Use exact model IDs. Missing evidence blocks a pinned run. [Codex CLI event definition](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec/src/exec_events.rs#L39-L53) · [Issue #1](https://github.com/htanaka1234/plugins/issues/1)
 
 After saving the run record and snapshot artifacts, standalone native Codex reviews remove clean linked worktrees. Git worktrees with changes, untracked files, or ignored files stay in place, including reviews of a dirty snapshot. `result.json` records the outcome in `worktreeCleanup`. Use `--keep-worktree` to preserve a review checkout for inspection.
 

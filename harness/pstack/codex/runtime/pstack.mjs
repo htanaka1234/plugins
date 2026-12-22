@@ -3,7 +3,7 @@ import { lstatSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { codexTurnModel, executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
+import { codexModelEvidence, executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents,
   readPromptInstructions, startupDiagnostic, verifyCodexSession } from './codex-session.mjs';
 import { readConfig, readGlobalConfig, runCommand, stateDirectory } from './common.mjs';
 import { addWorktree, commitAt, git, gitEnvironment, listWorktrees, prepareStateDirectory, projectRoot, removeRunWorktree,
@@ -18,6 +18,8 @@ import { makeHandoff, validateMaxBytes } from './handoff.mjs';
 
 const runtimeDirectory = dirname(fileURLToPath(import.meta.url));
 const pluginDirectory = resolve(runtimeDirectory, '..');
+const allowlistNote = 'The allowlist permits all paths on www.googleapis.com for the /oauth2/v2/userinfo eligibility check. ' +
+  'The proxy cannot filter encrypted paths.';
 const usage = `Usage:
   node pstack.mjs role-models [--cwd <path> | --global] [--signal <name> ...]
   node pstack.mjs access [--cwd <path> | --global]
@@ -52,7 +54,9 @@ Run options:
 
 Manage a trusted local image and login outside the repository
   node pstack.mjs agy-container setup --profile <name> --engine docker|podman --image <local-image> [--egress bridge|allowlist|none]
-  --egress defaults to bridge. Use none for offline checks only.
+  --egress defaults to allowlist for new registrations. Existing registrations keep their mode.
+  ${allowlistNote}
+  Use bridge for unrestricted outbound access or none for offline checks only.
   node pstack.mjs agy-container login|status|start|stop|rebuild|jobs --profile <name> --engine docker|podman
   node pstack.mjs agy-container reap --job <full-job-id> --profile <name> --engine docker|podman
   --scope-file <json>      Approved literal project-relative files for sharing (JSON array)
@@ -104,7 +108,6 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
   }
   const plugin = realpathSync(pluginDirectory);
   const instructions = readPromptInstructions(plugin, skill);
-  const codex = verifyCodexSession(repo, selection);
   const sourceHead = commitAt(repo, 'HEAD');
   const base = request.base ? commitAt(repo, request.base) : sourceHead;
   const scope = approvedScope ?? (request.scopeFile
@@ -113,7 +116,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
   const runDirectory = mkdtempSync(join(state, `${kind}-`));
   const result = {
     id: runDirectory.slice(state.length + 1), kind, skill, plugin, repo, sourceHead, base,
-    ...runMetadata(request, selection), fallbackFrom: request.fallbackFrom ?? null,
+    ...runMetadata(request, selection), scopeCount: scope?.entries.length ?? null,
     worktree: join(runDirectory, 'worktree'),
     taskSha256: createHash('sha256').update(task).digest('hex'),
     networkAccessRequested: allowNetwork,
@@ -127,6 +130,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
   };
 
   try {
+    const codex = verifyCodexSession(repo, selection);
     if (scope && kind === 'review' && scope.sourceHead !== sourceHead) {
       throw new AgentError('snapshot-mismatch', 'The source HEAD changed after capturing the review scope.');
     }
@@ -144,6 +148,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     const context = prepareCodexSession({ repo, worktree: result.worktree, plugin, kind, selection, codex, allowNetwork });
     if (scope) context.prefix.push('--skip-git-repo-check');
     result.sandbox = context.sandbox;
+    result.egress = allowNetwork ? 'enabled' : 'disabled';
     result.osReadOnly = context.sandbox === 'read-only';
     result.actualProvider = 'codex';
     const version = runCommand(codex, ['--version'], { cwd: repo, timeout: 3000 });
@@ -168,8 +173,7 @@ async function runCodex(request, { repo, selection, deadline, abortSignal, appro
     if (!result.process.stopped) {
       const { sessionId, turn, model } = await readCodexEvents(result.artifacts.events);
       result.sessionId = sessionId ?? null;
-      result.actualModel = model ?? await codexTurnModel(sessionId, result.worktree);
-      result.modelSource = model ? 'exec-event' : result.actualModel ? 'turn_context' : null;
+      Object.assign(result, await codexModelEvidence({ model, sessionId }, result.worktree));
       if (result.process.code !== 0 || turn?.type !== 'turn.completed' || !sessionId) {
         const startup = !sessionId && result.process.code !== 0 && startupDiagnostic(result.artifacts.stderr);
         throw new Error(turn?.error?.message || startup || 'Codex did not complete a session. See the event and stderr logs.');
@@ -267,6 +271,7 @@ async function main() {
       values.profile = target.registration;
     }
     const result = await manageContainer(action, values);
+    if (action === 'setup' && result.egress === 'allowlist') result.egressNote = allowlistNote;
     if (target?.registration === result.profile && target.engine === result.engine) {
       result.registration = result.profile;
       result.profile = target.profile;
@@ -342,6 +347,7 @@ async function main() {
     result = await resumeExternal(request, { plugin, assertSelection: assertJudgeSelection, inspectResult: enforceJudgeResult });
   }
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  if (result.error) console.error(result.error);
   return exitStatus(result);
 }
 

@@ -83,16 +83,16 @@ export function assertJudgeSelection(request, selection) {
 export function enforceJudgeResult(request, result) {
   result.actualVendor = modelVendor(result.actualModel);
   const excluded = judgeExclusions(request);
-  if (result.status === 'complete' && (request.panelIndex !== undefined || (excluded.length && request.agyContainer))
+  if (result.status !== 'complete') return result;
+  if (excluded.length && (!result.actualVendor || excluded.includes(result.actualVendor))) {
+    result.status = 'blocked';
+    result.errorCategory = 'vendor-unverified';
+    result.error = 'The observed judge model could not be verified as a different vendor.';
+  } else if ((result.requestedModel || request.panelIndex !== undefined || (excluded.length && request.agyContainer))
       && (!result.actualModel || result.actualModel !== result.requestedModel)) {
     result.status = 'blocked';
     result.errorCategory = 'model-unverified';
     result.error = 'The reported model does not confirm the configured selection.';
-  }
-  if (excluded.length && result.status === 'complete' && (!result.actualVendor || excluded.includes(result.actualVendor))) {
-    result.status = 'blocked';
-    result.errorCategory = 'vendor-unverified';
-    result.error = 'The observed judge model could not be verified as a different vendor.';
   }
   return result;
 }
@@ -365,7 +365,10 @@ async function runBatchTasks(options, context, { plan, repo, config, budget, sta
           (previous?.status === 'interrupted' && previous.mayHaveRun === false &&
             !previous.guestWorkspace && !reserved.has(task.id));
         const terminal = previous && previous.status !== 'queued' && !retryable;
-        if (terminal && previous.status !== 'dispatching') continue;
+        if (terminal && previous.status !== 'dispatching') {
+          if (previous.status === 'complete') enforceJudgeResult(request, previous);
+          continue;
+        }
         if (previous?.status === 'dispatching') {
           outcomes.set(task.id, { ...previous, status: 'blocked', mayHaveRun: true,
             errorCategory: 'dispatch-uncertain', error: 'A prior attempt was dispatched and requires manual reconciliation.' });

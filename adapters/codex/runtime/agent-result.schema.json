@@ -4,7 +4,7 @@
   "type": "object",
   "required": [
     "id", "taskId", "parentRunId", "kind", "role", "repo", "worktree", "base",
-    "requestedProvider", "actualProvider", "requestedModel", "actualModel", "cliVersion",
+    "requestedProvider", "actualProvider", "requestedModel", "actualModel", "cliVersion", "sandbox", "egress", "scopeCount",
     "sessionId", "startedAt", "status", "exitCode", "response", "changedFiles", "verification",
     "artifacts", "errorCategory"
   ],
@@ -44,6 +44,9 @@
         "packetBytes": { "const": 2097152 }
       }
     },
+    "sandbox": { "enum": ["read-only", "workspace-write", "scoped", "agy-container", null] },
+    "egress": { "enum": ["enabled", "disabled", "host", "allowlist", "bridge", "none", null] },
+    "scopeCount": { "type": ["integer", "null"], "minimum": 0 },
     "permission": { "type": "string" },
     "osReadOnly": { "type": "boolean" },
     "requestedProvider": { "enum": ["codex", "claude", "agy"] },

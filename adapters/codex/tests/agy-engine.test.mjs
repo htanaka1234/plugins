@@ -143,6 +143,20 @@ test('same-name and same-label substitutes cannot receive credentials', () => {
   assert.throws(() => verifyContainer(c, record));
 });
 
+test('Podman 4 flattened entrypoints require matching executable and argument boundaries', () => {
+  const c = fixture();
+  c.Image = 'b'.repeat(64);
+  c.HostConfig.CapDrop = ['CAP_CHOWN', 'CAP_DAC_OVERRIDE', 'CAP_FOWNER', 'CAP_FSETID', 'CAP_KILL',
+    'CAP_NET_BIND_SERVICE', 'CAP_SETFCAP', 'CAP_SETGID', 'CAP_SETPCAP', 'CAP_SETUID', 'CAP_SYS_CHROOT'];
+  c.Config.Entrypoint = '/opt/pstack/guest boot';
+  c.Path = '/opt/pstack/guest';
+  c.Args = ['boot'];
+  const pinned = { ...record, image: c.Image };
+  verifyContainer(c, pinned);
+  assert.throws(() => verifyContainer({ ...c, Path: c.Config.Entrypoint, Args: [] }, pinned));
+  assert.throws(() => verifyContainer({ ...c, Args: ['boot', 'extra'] }, pinned));
+});
+
 test('offline guests reject unexpected networks and allowlist requires a generation-specific read-only socket', () => {
   const c = fixture();
   const offline = { ...record, egress: 'none' };
@@ -223,6 +237,7 @@ function recoveryFixture(t) {
       this.calls.push(args);
       if (args[0] === 'ps') {
         if (this.offline) throw Error('offline');
+        if (args.includes('label=pstack.agy=' + record.gen)) return this.candidates;
         return this.target?.Id === record.id ? record.id : '';
       }
       if (args[0] === 'container') {
@@ -240,6 +255,40 @@ function recoveryFixture(t) {
   return { active, engine, marker, pending, done, cid, registration,
     run: () => reapUnregistered(engine, dir, active), removals: () => engine.calls.filter(a => a[0] === 'rm') };
 }
+
+test('missing cidfile requires a unique generation match and verified never-started guest', async t => {
+  const f = recoveryFixture(t);
+  rmSync(f.cid);
+  const target = f.engine.target;
+  for (const candidates of ['', record.id.slice(0, 12), record.id + '\n' + f.active.id, f.active.id]) {
+    f.engine.candidates = candidates;
+    await f.run();
+  }
+  f.engine.candidates = record.id;
+  for (const candidate of [
+    { ...target, Config: { ...target.Config, Labels: {} } },
+    { ...target, State: { Running: true, Status: 'running' } },
+    { ...target, State: { Running: false, Status: 'exited' } },
+    { ...target, Name: '/other' },
+  ]) {
+    f.engine.target = candidate;
+    await f.run();
+  }
+  assert.deepEqual(f.removals(), []);
+  assert.ok(!existsSync(f.cid));
+  f.engine.target = target;
+  f.engine.onInspect = () => writeFileSync(f.cid, f.active.id);
+  await f.run();
+  assert.deepEqual(f.removals(), []);
+  assert.equal(readFileSync(f.cid, 'utf8'), f.active.id);
+  rmSync(f.cid);
+  f.engine.onInspect = undefined;
+  f.engine.failAfter = true;
+  await f.run();
+  await f.run();
+  assert.deepEqual(f.removals(), [['rm', record.id]]);
+  assert.ok(existsSync(f.done));
+});
 
 test('delayed full cidfile enables one removal and a lost response resumes without a second rm', async t => {
   const f = recoveryFixture(t);
