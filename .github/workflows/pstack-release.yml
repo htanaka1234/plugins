@@ -1,16 +1,25 @@
 name: Verify pstack release candidate
 on:
   workflow_dispatch:
+    inputs:
+      load_only:
+        description: Check CLI plugin loading without credentials, delegation or packaging
+        type: boolean
+        default: false
   schedule:
     - cron: '27 4 * * 1'
 permissions:
   contents: read
 jobs:
   live:
-    if: vars.PSTACK_LIVE == '1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: [self-hosted, pstack-live]
+    if: inputs.load_only || (vars.PSTACK_LIVE == '1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
-    concurrency: pstack-live
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [claude, agy]
+    concurrency: pstack-live-${{ matrix.host }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,12 +27,52 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify Claude Code and Antigravity loading and delegation
-        run: node scripts/pstack-live.mjs
+      - name: Load the candidate in Claude Code
+        if: matrix.host == 'claude'
+        run: |
+          npm install --global @anthropic-ai/claude-code@latest
+          claude --version
+          claude --plugin-dir "$PWD/harness/pstack/claude-code" plugin details pstack > "$RUNNER_TEMP/claude-plugin.txt"
+          grep -F 'in-your-own-words' "$RUNNER_TEMP/claude-plugin.txt"
+      - name: Load the candidate in Antigravity
+        if: matrix.host == 'agy'
+        run: |
+          manifest="$RUNNER_TEMP/agy.json"
+          curl -fsS --retry 2 https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json -o "$manifest"
+          url=$(jq -er .url "$manifest")
+          digest=$(jq -er .sha512 "$manifest")
+          [[ "$url" =~ ^https://storage\.googleapis\.com/antigravity-public/antigravity-cli/[[:alnum:]_.-]+/linux-x64/cli_linux_x64\.tar\.gz$ ]]
+          [[ "$digest" =~ ^[a-f0-9]{128}$ ]]
+          curl -fsS --retry 2 "$url" -o "$RUNNER_TEMP/agy.tar.gz"
+          echo "$digest  $RUNNER_TEMP/agy.tar.gz" | sha512sum -c -
+          mkdir "$RUNNER_TEMP/agy-bin"
+          binary=$(tar -tzf "$RUNNER_TEMP/agy.tar.gz" | grep -E '^(\./)?antigravity$')
+          tar -xOzf "$RUNNER_TEMP/agy.tar.gz" "$binary" > "$RUNNER_TEMP/agy-bin/agy"
+          chmod 755 "$RUNNER_TEMP/agy-bin/agy"
+          export PATH="$RUNNER_TEMP/agy-bin:$PATH"
+          echo "$RUNNER_TEMP/agy-bin" >> "$GITHUB_PATH"
+          agy --version
+          agy plugin install "$PWD/harness/pstack/antigravity"
+          agy plugin list --json | jq -e 'any(.[]; .name == "pstack" and .enabled and (tostring | contains("pstack-routing")))'
+      - name: Verify delegation
+        if: ${{ !inputs.load_only && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        env:
+          ANTHROPIC_API_KEY: ${{ matrix.host == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ matrix.host == 'agy' && secrets.GEMINI_API_KEY || '' }}
+        run: |
+          if [[ -z "$ANTHROPIC_API_KEY" && -z "$GEMINI_API_KEY" ]]; then
+            echo "::error::Plugin loaded. Delegation NOT VERIFIED. Configure the ${{ matrix.host }} API key in Actions secrets."
+            exit 1
+          fi
+          if [[ "${{ matrix.host }}" == agy ]]; then
+            mkdir -p "$HOME/.gemini/antigravity-cli"
+            echo '{"modelProvider":"gemini"}' > "$HOME/.gemini/antigravity-cli/settings.json"
+          fi
+          node scripts/pstack-live.mjs ${{ matrix.host }}
   candidate:
     needs: live
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.load_only &&
       (needs.live.result == 'success' || (vars.PSTACK_LIVE != '1' && needs.live.result == 'skipped'))
     runs-on: ubuntu-latest
     steps:
@@ -34,7 +83,7 @@ jobs:
         with:
           node-version: 22
       - if: needs.live.result == 'skipped'
-        run: echo '::warning::Offline candidate only. Set PSTACK_LIVE=1 and provision a pstack-live runner for live verification.'
+        run: echo '::warning::Offline candidate only. Set PSTACK_LIVE=1 and configure both Actions secrets for live verification.'
       - name: Check generated trees and release gates
         run: |
           node scripts/generate-pstack-harness-trees.mjs --check
