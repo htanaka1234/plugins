@@ -26,9 +26,15 @@ test("the release check requires both live tests to run and pass", t => {
         skip: scenario === "skip" || process.env.PSTACK_AGY_LIVE !== "1"
       }, () => { if (scenario === "fail") throw Error("failed"); });
     `);
-    const result = spawnSync(process.execPath, ["scripts/pstack-live.mjs"], { cwd, env, encoding: "utf8" });
+    const check = (...args) => spawnSync(process.execPath, ["scripts/pstack-live.mjs", ...args], { cwd, env, encoding: "utf8" });
+    const result = check();
     assert.equal(result.status, scenario === "pass" ? 0 : 1, scenario + " " + result.stderr);
     assert.match(result.stdout, /PASS Claude Code/);
+    if (scenario === "fail") {
+      assert.equal(check("claude").status, 0);
+      assert.equal(check("agy").status, 1);
+      assert.equal(check("unknown").status, 1);
+    }
     if (scenario !== "pass") assert.match(result.stderr, /NOT VERIFIED poteto-mode/);
   }
 });
