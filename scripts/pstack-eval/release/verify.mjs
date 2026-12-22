@@ -19,11 +19,11 @@ assert.equal(release.upstream, read("adapters/codex/upstream.lock.json").commit)
 assert.equal(release.version, manifest.versions.codex);
 assert.equal(payloadHash(manifest.files), release.payloadHash, "Package contents changed since generation");
 if (release.aligned) for (const version of Object.values(manifest.versions)) assert.equal(version, release.version);
-assert.equal(manifest.files["install.mjs"],"21d44a768bdc2e438afe95cda24988c153920454e03ba484f0d2cfc3edd2d5ea");
+assert.equal(manifest.files["install.mjs"],"8be212a8ecb835683c27b57574076ed0690e09b66e65c7268515b7aee1c9fa5a");
 const files = { ...manifest.files };
 const runtime = "harness/pstack/codex/runtime/";
 const reviewed = {
-  "pstack.mjs": "05efcda8a89ca9d38fb518289f49ace57294d9e86d30658f4dc56a97ac9e7e7e",
+  "pstack.mjs": "b26410a63cb56b38cd1e73325f5d737393eb13cb4a5a2a7f815c965ef5fee8e8",
   "handoff.mjs": "0fce1d6d5a2145cc78cb0360f2213f804aee50c76acf255cbd27b3ae1ca086a6",
   "repair.mjs": "8a2f42f7813ee6ce9cb26aee0b4886efeeee32362384fd92460f9c78bcd37e51"
 };

@@ -1,9 +1,30 @@
 name: Verify pstack release candidate
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * 1'
 permissions:
   contents: read
 jobs:
+  live:
+    if: vars.PSTACK_LIVE == '1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, pstack-live]
+    timeout-minutes: 15
+    concurrency: pstack-live
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Claude Code and Antigravity loading and delegation
+        run: node scripts/pstack-live.mjs
   candidate:
+    needs: live
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (needs.live.result == 'success' || (vars.PSTACK_LIVE != '1' && needs.live.result == 'skipped'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,12 +33,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - if: needs.live.result == 'skipped'
+        run: echo '::warning::Offline candidate only. Set PSTACK_LIVE=1 and provision a pstack-live runner for live verification.'
       - name: Check generated trees and release gates
         run: |
           node scripts/generate-pstack-harness-trees.mjs --check
           node scripts/generate-pstack-antigravity.mjs --check
           node scripts/generate-pstack-codex.mjs --check
-          node --test scripts/test/pstack-{package,install,eval,release,selection,autonomy,adaptive}.test.mjs
+          node --test scripts/test/pstack-{package,install,live,eval,release,selection,autonomy,adaptive}.test.mjs
           node --test adapters/codex/tests/{handoff,repair,runtime}.test.mjs
       - name: Reproduce and verify the reviewed full-text payload
         run: |

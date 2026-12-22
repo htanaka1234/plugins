@@ -161,7 +161,15 @@ function restore(prefix, current, journal) {
   unlinkSync(journal);
 }
 
-function install(prefix, requested, rollback) {
+function hookPreference(pluginPath, choice) {
+  const path = join(dirname(pluginPath), '.pstack-session-hook.json');
+  const saved = existsSync(path) ? json(path) : undefined;
+  if (saved !== undefined && !['explicit', 'auto'].includes(saved)) throw new Error('Invalid hook setting: ' + path);
+  const value = choice ?? saved ?? 'explicit';
+  return { path, value, changed: saved !== value };
+}
+
+function install(prefix, requested, rollback, hook) {
   const current = join(prefix, 'current');
   const state = join(prefix, 'state.json');
   const journal = join(prefix, 'pending.json');
@@ -175,10 +183,13 @@ function install(prefix, requested, rollback) {
   const hosts = [...new Set([...(old?.hosts ?? []), ...requested])];
   const before = old && verify(current, old.digest);
   checkRegistrations(current, hosts, old, before);
+  let preference = old?.paths.antigravity && hookPreference(old.paths.antigravity, hook);
   const from = rollback ? releasePath(prefix, old.previous.directory) : source;
   if (!rollback && old && hosts.length === old.hosts.length && hash(readFileSync(join(from, 'manifest.json'))) === old.digest) {
     verify(from, old.digest);
-    return { status: 'unchanged', version: old.version, digest: old.digest, hosts };
+    if (preference?.changed) save(preference.path, preference.value);
+    return { status: preference?.changed ? 'configured' : 'unchanged', version: old.version, digest: old.digest,
+      hosts, agySessionHook: preference?.value };
   }
   const stage = rollback ? from : mkdtempSync(join(prefix, 'stage-'));
   try {
@@ -198,6 +209,10 @@ function install(prefix, requested, rollback) {
         save(journal, pending);
         paths[host] = register(current, host, release);
       }
+      if (paths.antigravity) {
+        preference = hookPreference(paths.antigravity, hook);
+        if (preference.changed) save(preference.path, preference.value);
+      }
       const previous = old?.digest === digest ? old.previous : old && { directory: backup, digest: old.digest };
       save(state, { transaction, version, digest, hosts, paths, previous });
     } catch (error) {
@@ -206,7 +221,7 @@ function install(prefix, requested, rollback) {
       throw error;
     }
     unlinkSync(journal);
-    return { status: rollback ? 'restored' : 'installed', version, digest, hosts };
+    return { status: rollback ? 'restored' : 'installed', version, digest, hosts, agySessionHook: preference?.value };
   } finally {
     if (!rollback) rmSync(stage, { recursive: true, force: true });
   }
@@ -295,7 +310,7 @@ async function main() {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 22 or later required');
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     prefix: { type: 'string' }, host: { type: 'string' }, rollback: { type: 'boolean' }, run: { type: 'string' },
-    'agy-container': { type: 'string' }, engine: { type: 'string' },
+    'agy-container': { type: 'string' }, engine: { type: 'string' }, 'agy-session-hook': { type: 'string' },
   } });
   const profile = values['agy-container'];
   if (profile !== undefined || values.engine !== undefined) {
@@ -305,9 +320,13 @@ async function main() {
     }
   }
   const hosts = values.host?.split(',') ?? [];
+  const hook = values['agy-session-hook'];
+  if (hook !== undefined && (!hosts.includes('antigravity') || !['explicit', 'auto'].includes(hook))) {
+    throw new Error('Use --agy-session-hook explicit|auto with --host antigravity');
+  }
   if ([values.host, values.run, values.rollback].filter(Boolean).length !== 1 ||
       (!values.run && positionals.length) || hosts.some(h => !Object.hasOwn(names, h))) {
-    throw new Error('Usage: node install.mjs [--prefix PATH] (--host codex,claude-code,antigravity | --rollback | --run HOST -- [args])');
+    throw new Error('Usage: node install.mjs [--prefix PATH] (--host codex,claude-code,antigravity [--agy-session-hook explicit|auto] | --rollback | --run HOST -- [args])');
   }
   const prefix = resolve(values.prefix ?? (values.run ? dirname(source) : join(homedir(), '.pstack-cli')));
   const current = join(prefix, 'current');
@@ -325,7 +344,7 @@ async function main() {
   mkdirSync(prefix, { recursive: true, mode: 0o700 });
   acquire(lock);
   try {
-    const result = install(prefix, hosts, values.rollback);
+    const result = install(prefix, hosts, values.rollback, hook);
     if (profile) result.container = await prepareGuest(prefix, current, profile, values.engine);
     console.log(JSON.stringify({ ...result, launcher: join(current, 'install.mjs') }));
   } finally {

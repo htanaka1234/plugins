@@ -81,7 +81,7 @@ function prepare(repo, state, options) {
   const result = {
     id: basename(runDirectory), kind: 'review', repo, runDirectory, base, sourceHead, snapshot: { id: scope.id }, scope: paths,
     requestedProvider: provider, actualProvider: null, actualModel: null,
-    controller: { model, reasoningEffort: effort }, permission: 'scoped',
+    controller: { model, reasoningEffort: effort }, permission: 'scoped', sandbox: 'browser', egress: 'host', scopeCount: paths.length,
     destination: `${origin}/app`, control: null, pageUrl: null, response: null, errorCategory: null, promptSha256: hash(prompt),
     startedAt: new Date(now).toISOString(), deadlineAt: new Date(now + seconds * 1000).toISOString(),
     status: 'prepared', dispatchPhase: 'before-send', mayHaveRun: false,

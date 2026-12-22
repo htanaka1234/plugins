@@ -46,7 +46,7 @@ for (const [name, limits, count, size] of [['default', undefined, 64, 131072], [
     writeFileSync(scope, JSON.stringify(names).padEnd(65537));
     assert.throws(() => readScope(scope, limits), /manifest is too large/);
     writeFileSync(scope, JSON.stringify([...names, 'extra']));
-    assert.throws(() => readScope(scope, limits), /at most/);
+    assert.throws(() => readScope(scope, limits), limits ? /at most 128.*Split/ : /at most 64.*Split.*--agy-worker-limits medium/);
 
     git(repo, ['init', '--quiet', '--template=']);
     const text = 'a'.repeat(size);
@@ -58,8 +58,8 @@ for (const [name, limits, count, size] of [['default', undefined, 64, 131072], [
     git(repo, ['-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit', '--no-gpg-sign', '-m', 'limits']);
     const capture = paths => captureScope(repo, 'HEAD', paths, 'worker', 'HEAD', limits);
     assert.equal(capture(paths).entries.length, 4);
-    assert.throws(() => capture(['large']), /exceeds/);
-    assert.throws(() => capture([...paths, 'extra']), /combined/);
+    assert.throws(() => capture(['large']), /exceeds.*Exclude/);
+    assert.throws(() => capture([...paths, 'extra']), /combined.*Split/);
 
     const encoded = Buffer.alloc(size, 98).toString('base64');
     const entries = names.map(path => ({ path }));

@@ -472,6 +472,7 @@ test('two concurrent workers each start from HEAD and keep changes in their own 
     start('worker', 'worker B', ['--allow-network', '--model', 'provider/active-model', '--effort', 'max']),
   ])).map(({ stdout }) => JSON.parse(stdout));
   assert.equal(a.sandbox, 'workspace-write');
+  assert.deepEqual([a.egress, b.egress, a.scopeCount], ['disabled', 'enabled', null]);
   assert.equal(a.requestedModel, 'fixture-model');
   assert.equal(a.requestedReasoningEffort, 'low');
   assert.equal(b.requestedModel, 'provider/active-model');

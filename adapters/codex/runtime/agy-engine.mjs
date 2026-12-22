@@ -323,16 +323,21 @@ export async function reapUnregistered(cli, dir, current, check = () => {}) {
     if (!gen || gen === current.gen || !current.id || !current.gen) continue;
     check();
     try {
-      const id = savedId(dir, gen);
-      if (!id || id === current.id || (intent && id !== intent[2])) continue;
       const marker = join(dir, file);
+      const cid = cidPath(dir, gen);
+      const missing = !lstatSync(cid, { throwIfNoEntry: false });
+      if (missing && (intent || smallFile(marker, 32) !== gen)) continue;
+      const id = missing
+        ? await cli.run(['ps', '-a', '--no-trunc', '--filter', 'label=pstack.agy=' + gen, '--format', '{{.ID}}'])
+        : savedId(dir, gen);
+      if (!fullID.test(id) || id === current.id || (intent && id !== intent[2])) continue;
       const pending = join(dir, gen + '.' + id + '.reaping');
       const done = join(dir, gen + '.' + id + '.reaped');
       const unchanged = path => {
         const registered = read(dir);
         return registered?.id === current.id && registered.gen === current.gen &&
           registered.image === current.image && registered.connection === current.connection &&
-          smallFile(path, 32) === gen && savedId(dir, gen) === id && !existsSync(done);
+          registered.egress === (current.egress ?? 'bridge') && smallFile(path, 32) === gen && !existsSync(done);
       };
       if (!unchanged(marker) || (!intent && existsSync(pending))) continue;
       const state = await inspect(cli, { ...current, id, gen });
@@ -341,13 +346,15 @@ export async function reapUnregistered(cli, dir, current, check = () => {}) {
             (state.StartedAt && !state.StartedAt.startsWith('0001-01-01'))) continue;
         check();
         if (!unchanged(marker)) continue;
+        if (missing) writeFileSync(cid, id, { flag: 'wx', mode: 0o600 });
+        if (savedId(dir, gen) !== id) continue;
         // Atomic rename binds this generation to the verified full ID before rm.
         if (!intent) renameSync(marker, pending);
-        if (!unchanged(pending)) continue;
+        if (!unchanged(pending) || savedId(dir, gen) !== id) continue;
         await cli.run(['rm', id]);
         if (await present(cli, id)) continue;
       } else if (!intent) continue;
-      if (unchanged(pending)) renameSync(pending, done);
+      if (unchanged(pending) && savedId(dir, gen) === id) renameSync(pending, done);
     } catch {
       // Keep ambiguous generations visible in status. Never retry by name or force.
       check();

@@ -6,7 +6,7 @@ import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { assertOrchestrator } from './agent-config.mjs';
-import { executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, startupDiagnostic, validateAgentReport } from './codex-session.mjs';
+import { codexModelEvidence, executeCodexTurn, makePrompt, markdown, prepareCodexSession, readAgentReport, readCodexEvents, startupDiagnostic, validateAgentReport } from './codex-session.mjs';
 import { readConfig } from './common.mjs';
 import { pidIsAlive, readState, withRunLock, writeState } from './continuation-state.mjs';
 import { addReviewWorktree, addWorktree, commitAt, prepareStateDirectory, projectRoot, resolveStateDirectory, worktreeStatus } from './worktree.mjs';
@@ -215,14 +215,19 @@ function captureWorktree(state, attempt) {
   }
 }
 
-function recordTurn(state, step, attempt, turn) {
+async function recordTurn(state, step, attempt, turn) {
+  Object.assign(attempt, await codexModelEvidence(turn, state.worktree));
   attempt.sessionId = turn.sessionId ?? attempt.sessionId;
   attempt.finishedAt = new Date().toISOString();
   captureWorktree(state, attempt);
   if (turn.report) {
     attempt.report = turn.report;
     attempt.status = turn.report.status;
-    if (turn.report.status === 'complete') {
+    if (turn.report.status === 'complete' && state.requestedModel && attempt.actualModel !== state.requestedModel) {
+      attempt.status = 'needs-review';
+      attempt.errorCategory = 'model-unverified';
+      attempt.error = 'The reported model does not confirm the configured selection.';
+    } else if (turn.report.status === 'complete') {
       step.status = 'complete';
       step.completedBy = attempt.number;
     }
@@ -258,7 +263,7 @@ async function reconcileInterruptedLaunch(directory, state, step, attempt, { ret
     attempt.evidenceError = error.message;
   }
   if (turn.report?.status === 'complete') {
-    recordTurn(state, step, attempt, turn);
+    await recordTurn(state, step, attempt, turn);
     attempt.recovered = true;
     save(directory, state);
     return null;
@@ -269,7 +274,7 @@ async function reconcileInterruptedLaunch(directory, state, step, attempt, { ret
   if (!retryIncomplete && (stopUnconfirmed || attempt.evidenceError)) {
     return `The prior launch could not be reconciled. Inspect attempt ${attempt.number} and confirm that its processes have stopped before using --retry-incomplete.`;
   }
-  recordTurn(state, step, attempt, turn);
+  await recordTurn(state, step, attempt, turn);
   if (!turn.report) attempt.status = 'interrupted';
   save(directory, state);
   return null;
@@ -291,7 +296,7 @@ async function finalizeAttempt(directory, state, step, attempt) {
     const startup = !stopped && code !== 0 && !turn.sessionId ? startupDiagnostic(attemptFiles(directory, attempt.number).stderr) : undefined;
     attempt.error = attempt.evidenceError ?? turn.turn?.error?.message ?? startup ?? 'Codex did not produce a completed structured report.';
   }
-  recordTurn(state, step, attempt, ['needs-review', 'failed'].includes(attempt.status) ? { ...turn, report: null } : turn);
+  await recordTurn(state, step, attempt, ['needs-review', 'failed'].includes(attempt.status) ? { ...turn, report: null } : turn);
 }
 
 async function launch(directory, state, step, context, previous, isInterrupted) {
@@ -311,6 +316,8 @@ async function launch(directory, state, step, context, previous, isInterrupted) 
   const files = attemptFiles(directory, number);
   const attempt = {
     number, stepId: step.id, pid: null, sessionId: sessionId ?? null,
+    requestedProvider: 'codex', actualProvider: null, requestedModel: state.requestedModel, actualModel: null,
+    modelSource: null, egress: state.allowNetwork ? 'enabled' : 'disabled', scopeCount: null,
     status: 'running', startedAt: new Date().toISOString(), sandbox: context.sandbox, artifacts: files,
     ...(step.messages?.length && { messageFiles: step.messages.map(({ file, sha256 }) => ({ file, sha256 })) }),
   };
@@ -346,7 +353,7 @@ async function launch(directory, state, step, context, previous, isInterrupted) 
   try {
     attempt.process = await executeCodexTurn({
       context, prompt, artifacts: files, timeoutMs: remainingMs, sessionId,
-      onSpawn(pid) { attempt.pid = pid; save(directory, state); },
+      onSpawn(pid) { attempt.pid = pid; attempt.actualProvider = 'codex'; save(directory, state); },
     });
     // Record the process outcome before inspecting the report so a restart
     // cannot lose a failure to confirm that a Windows process tree stopped.

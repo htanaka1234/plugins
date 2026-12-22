@@ -14,6 +14,10 @@ node install.mjs --host codex,claude-code,antigravity
 
 You can select a subset, for example `--host claude-code`. Codex registers a local marketplace, Antigravity installs its plugin and Claude Code loads the plugin at launch. The shared runtime ships with every release, even when the Codex CLI is absent. The installer stops on a conflicting registration or modified managed file. Review the reported path before changing an existing setup.
 
+For Antigravity, the recommended default is `--agy-session-hook explicit`. Invoke poteto-mode yourself. To route engineering tasks automatically at session start, run `node install.mjs --host antigravity --agy-session-hook auto`. Repeat with `explicit` to turn routing off. The receipt reports `agySessionHook`. A settings-only change returns `configured`.
+
+The installer saves this choice in `.pstack-session-hook.json` beside the registered plugin directory. It applies even when you start `agy` directly. Omitting the flag keeps the saved choice. The first managed install or upgrade without a saved choice uses `explicit`. For one session, set `PSTACK_SESSION_HOOK=off` or `PSTACK_SESSION_HOOK=on` to override the setting.
+
 Keep the installation directory. The default is `~/.pstack-cli`. To choose another location, pass `--prefix <directory>` on every install and rollback. Use the same archive on each machine. Keep absolute paths, login state and installer receipts local to each machine.
 
 From the target repository, launch the host through the `launcher` path in the JSON receipt. These examples use the default directory. Arguments after `--` go to the CLI.

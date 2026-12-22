@@ -85,7 +85,8 @@ if (args.includes('--version')) {
     }
     const reportedCwd = scenario.wrongCwd ? join(cwd, 'wrong') : cwd;
     json({ event: 'init', conversation_id: scenario.preMismatch ? alternate : normal,
-      init: { cwd: reportedCwd, tools: scenario.tools ?? [], permission_mode: scenario.permissionMode ?? 'request-review',
+      init: { cwd: reportedCwd, tools: scenario.tools ?? (option('--mode') === 'plan'
+        ? ['send_message'] : ['send_message', 'read_file', 'list_directory', 'find_by_name', 'grep_search', 'write_file', 'edit_file']), permission_mode: scenario.permissionMode ?? 'request-review',
         agent: scenario.agent ?? option('--agent'), model } });
     const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
     for await (const line of lines) {
@@ -125,7 +126,7 @@ if (args.includes('--version')) {
       const selectedId = option('--resume') ?? option('--session-id') ?? normal;
       if (scenario.stderr) console.error(scenario.stderr);
       json({ type: 'result', subtype: 'success', is_error: false, session_id: selectedId,
-        result: scenario.response ?? '検証済みの応答', duration_ms: 17, usage: { input_tokens: 42 }, modelUsage: { [model]: { inputTokens: 42 } } });
+        result: scenario.response ?? '検証済みの応答', model: scenario.reportedModel, duration_ms: 17, usage: { input_tokens: 42 }, modelUsage: { [scenario.usageModel ?? model]: { inputTokens: 42 } } });
     }
     record({ finished: Date.now() });
   } else if (program === 'codex' && args.includes('exec')) {
@@ -134,7 +135,7 @@ if (args.includes('--version')) {
     const report = { status: 'complete', summary: '検証済みの応答', verification: [], findings: [] };
     writeFileSync(option('--output-last-message'), JSON.stringify(report));
     json({ type: 'thread.started', thread_id: normal });
-    json({ type: 'turn.completed' });
+    json({ type: 'turn.completed', model: option('--model') });
   } else {
     throw new Error('Unexpected fixture binary');
   }
@@ -383,7 +384,7 @@ function mockContainer(file) {
       if (timeline) timeline.lockAcquired = performance.now();
       assert.equal(profile, 'test');
       assert.equal(engine, 'docker');
-      return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, id:'a'.repeat(64),
+      return fn({ command: process.execPath, args:[${JSON.stringify(helper)}], env:process.env, engine, egress:'allowlist', id:'a'.repeat(64),
         async run(args, input) {
           const encode = text => Buffer.from(text).toString('base64');
           if(args.includes('exec-policy')) return process.env.GUEST_TEST === 'legacy-exec' ? '' : 'exec-once-v1';
@@ -436,6 +437,7 @@ test('container checks guest init, isolates worker edits and issues no resume ti
   }
   const result = assertComplete(await run('agy', { options }));
   assert.equal(result.permission, 'agy-container');
+  assert.deepEqual([result.sandbox, result.egress, result.scopeCount], ['agy-container', 'allowlist', 3]);
   assert.equal(result.capabilities.toolsSha256, '87c25834bedc27f810079b457e6425c7b4c54e3fc0bacd74ccead610fd82c997');
   assert.equal(result.capabilities.resume, false);
   assert.equal(existsSync(join(runDirectory(result), 'session.json')), false);
@@ -1210,6 +1212,42 @@ test('a scope path escaping the repository is rejected before launch', async (t)
   assert.ok(![execution.stdout, execution.stderr].some((value) => value.includes(privateValue)));
 });
 
+test('contradictory Claude model evidence blocks a pinned task', async t => {
+  const { run } = fixture(t, { scenario: { claude: { reportedModel: 'claude-test', usageModel: 'claude-other' } } });
+  assertFailure(await run('claude', { options: ['--model', 'claude-test'] }), 'model-unverified', true);
+});
+
+test('a recovered batch rechecks model evidence without sending the task again', async t => {
+  const { batchPlan, dispatchBatch, receipts } = fixture(t);
+  const plan = batchPlan('interrogate', [{ id: 'prior', provider: 'claude', model: 'claude-test' }]);
+  const saved = assertComplete(await dispatchBatch(plan));
+  saved.tasks[0].actualModel = 'claude-other';
+  writeFileSync(saved.result, JSON.stringify(saved));
+  const resumed = await dispatchBatch(plan, { resumeBatch: dirname(saved.result) });
+  assert.equal(resumed.result.tasks[0].errorCategory, 'model-unverified');
+  assert.equal(resumed.result.status, 'blocked');
+  assert.equal(receipts().length, 1);
+});
+
+test('implicit Claude auth failure preserves the receipt even with legacy fallback', async t => {
+  const { run, receipts } = fixture(t, { config: { fallback: 'codex', roles: { reviewer: { provider: 'claude' } } },
+    scenario: { claude: { unauthenticated: true } } });
+  const result = assertFailure(await run(), 'authentication', false);
+  const saved = JSON.parse(readFileSync(result.artifacts.result, 'utf8'));
+  assert.deepEqual([saved.requestedProvider, saved.actualProvider, saved.actualModel, saved.sandbox, saved.egress, saved.scopeCount],
+    ['claude', null, null, 'scoped', 'host', 2]);
+  assert.deepEqual(receipts(), []);
+});
+
+test('host agy blocks missing tools before sending and changed models after sending', async t => {
+  const missing = fixture(t, { scenario: { agy: { tools: [] } } });
+  assertFailure(await missing.run('agy'), 'permission-unsupported', false);
+  assert.equal(missing.receipts()[0].prompt, undefined);
+  const changed = fixture(t, { scenario: { agy: { reportedModel: 'other' } } });
+  const result = assertFailure(await changed.run('agy', { options: ['--model', 'gemini-test'] }), 'model-unverified', true);
+  assert.equal(result.actualModel, 'other');
+});
+
 test('Claude authentication failure never submits the task', async (t) => {
   const { receipts, run } = fixture(t, { scenario: { claude: { unauthenticated: true } } });
   assertFailure(await run('claude'), 'authentication', false);
@@ -1381,7 +1419,7 @@ test('Antigravity does not receive a task if initialization names another agent'
 test('Antigravity advertising a subagent tool cannot receive the task', async (t) => {
   const { receipts, run } = fixture(t, { scenario: { agy: { tools: ['send_message', 'invoke_subagent'] } } });
   const result = assertFailure(await run('agy'), 'permission-unsupported', false);
-  assert.match(result.error, /tools outside the review allowlist/);
+  assert.match(result.error, /tools that differ from the review allowlist/);
   assert.equal(receipts().length, 1);
   assert.equal(receipts()[0].prompt, undefined);
 });
@@ -1612,7 +1650,7 @@ test('two available CLIs do not satisfy cross-vendor review when both report Ant
   const { batch } = fixture(t, { scenario: { agy: { reportedModel: 'claude-haiku-fixture' } } });
   const execution = await batch('interrogate', [
     { id: 'one', provider: 'claude', model: 'claude-sonnet-fixture' },
-    { id: 'two', provider: 'agy', model: 'gemini-fixture' },
+    { id: 'two', provider: 'agy', model: 'claude-haiku-fixture' },
   ], { requireDistinctProviders: 2 });
   assert.notEqual(execution.code, 0, execution.stdout);
   assert.ok(execution.result.tasks.every(({ status }) => status === 'complete'));
@@ -1627,13 +1665,14 @@ test('an Antigravity initialization model alone cannot satisfy cross-vendor revi
     { id: 'second', provider: 'agy', model: 'gemini-fixture' },
   ], { requireDistinctProviders: 2 });
   const { tasks: [, agy], crossVendor, status } = execution.result;
-  assert.equal(agy.status, 'complete');
+  assert.equal(agy.status, 'blocked');
+  assert.equal(agy.errorCategory, 'model-unverified');
   assert.equal(agy.requestedModel, 'gemini-fixture');
   assert.equal(agy.actualModel, null);
   assert.equal(agy.actualVendor, null);
   assert.notEqual(execution.code, 0, execution.stdout);
   assert.equal(status, 'blocked');
-  assert.deepEqual(crossVendor, { required: 2, observedProviders: 2, observedVendors: 1, fulfilled: false });
+  assert.deepEqual(crossVendor, { required: 2, observedProviders: 1, observedVendors: 1, fulfilled: false });
 });
 
 test('an approved review can confirm distinct Anthropic and Google model families', async (t) => {
@@ -1653,7 +1692,7 @@ test('a strict batch matches each counted vendor to a different CLI provider', a
     { id: 'agy-google', provider: 'agy', model: 'gemini-fixture' },
   ];
   const blocked = await batch('interrogate', [
-    ...agyTasks, { id: 'codex-unknown', provider: 'codex', model: 'gpt-fixture' },
+    ...agyTasks, { id: 'codex-unknown', provider: 'codex' },
   ], { requireDistinctProviders: 2 });
   assert.ok(blocked.result.tasks.every(({ status }) => status === 'complete'));
   assert.equal(blocked.result.status, 'blocked');
@@ -1668,7 +1707,7 @@ test('a strict batch matches each counted vendor to a different CLI provider', a
 test('Arena compares the same scope across all three CLIs and leaves missing vendor evidence open', async (t) => {
   const { batch } = fixture(t);
   const { result } = await batch('arena', [
-    { id: 'first', provider: 'codex', model: 'gpt-fixture' },
+    { id: 'first', provider: 'codex' },
     { id: 'second', provider: 'claude', model: 'claude-sonnet-fixture' },
     { id: 'third', provider: 'agy', model: 'gemini-fixture' },
   ], { requireDistinctProviders: 3 });

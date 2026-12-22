@@ -1,6 +1,6 @@
 # pstack in Antigravity
 
-Copy the generated `harness/pstack/antigravity/` directory to `~/.gemini/config/plugins/pstack/`. Use a clean destination so older agent definitions cannot survive an upgrade. Restart `agy` and run `agy plugin list --json` to check for the skills and the `pstack-routing` hook. Node.js runs the SessionStart hook. Set `PSTACK_SESSION_HOOK=off` to skip automatic routing.
+Copy the generated `harness/pstack/antigravity/` directory to `~/.gemini/config/plugins/pstack/`. Use a clean destination so older agent definitions cannot survive an upgrade. Restart `agy` and run `agy plugin list --json` to check for the skills and the `pstack-routing` hook. Node.js runs the SessionStart hook. Manual copies route automatically unless you saved a preference with the installer. The installer defaults to explicit invocation. Use `--agy-session-hook auto` to enable automatic routing. Set `PSTACK_SESSION_HOOK=off` to skip routing for one session or `PSTACK_SESSION_HOOK=on` to enable it.
 
 ## Parent session
 

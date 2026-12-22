@@ -32,7 +32,7 @@ function run(cwd, prompt, { sessionHook = false, mode = "plan" } = {}) {
   const env = { ...process.env };
   if (sessionHook) {
     assert.doesNotMatch(prompt, /poteto-mode/i, "SessionStart must route without a skill hint");
-    delete env.PSTACK_SESSION_HOOK;
+    env.PSTACK_SESSION_HOOK = "on";
   } else {
     env.PSTACK_SESSION_HOOK = "off";
   }

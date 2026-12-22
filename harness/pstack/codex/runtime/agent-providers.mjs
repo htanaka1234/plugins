@@ -413,6 +413,9 @@ async function claudeTurn(context) {
     failure = new AgentError('session-mismatch', 'Claude Code reported a different session after dispatch.', raw.sent);
   }
   const models = Object.keys(result?.modelUsage ?? {});
+  if (!failure && result.model && models.length && !models.includes(result.model)) {
+    failure = new AgentError('model-unverified', 'Claude Code reported conflicting result and usage models.', raw.sent);
+  }
   if (context.companion && !failure && (result.is_error !== false || !models.includes(selection.model))) {
     failure = new AgentError('protocol', 'Claude companion did not confirm the requested model and success.', raw.sent);
   }
@@ -500,18 +503,18 @@ async function agyTurn(context) {
       if (!Array.isArray(tools)) {
         throw new AgentError('permission-unsupported', 'Antigravity did not report an initialization tool list.');
       }
+      if (selection.model && record.init.model !== selection.model) {
+        throw new AgentError('model-unverified', 'Antigravity did not confirm the requested model. No task was sent.');
+      }
       if (container) {
-        if (selection.model && record.init.model !== selection.model) {
-          throw new AgentError('model-unverified', 'Antigravity did not confirm the requested guest model. No task was sent.');
-        }
         if (mode !== 'request-review' || tools.length !== guestTools.length || tools.some(tool => typeof tool !== 'string')
             || createHash('sha256').update(JSON.stringify([...tools].sort())).digest('hex') !== guestToolsHash) {
           throw new AgentError('permission-unsupported', 'Unexpected Antigravity guest policy or tool inventory. No task was sent.');
         }
         probe.capabilities.toolsSha256 = guestToolsHash;
-      } else if (tools.some((tool) => !agyTools[kind].includes(tool))) {
+      } else if (tools.length !== agyTools[kind].length || !agyTools[kind].every(tool => tools.includes(tool))) {
         throw new AgentError('permission-unsupported',
-          `Antigravity advertised tools outside the ${kind} allowlist. No task was sent.`);
+          `Antigravity reported tools that differ from the ${kind} allowlist. No task was sent.`);
       }
       init = record;
       const content = workerRoot ? `Workspace root: ${workerRoot}. Resolve all listed paths under this directory.\n${prompt}` : prompt;
