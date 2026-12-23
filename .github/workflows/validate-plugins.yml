@@ -6,8 +6,8 @@ on:
       macos_image:
         description: GitHub-hosted Apple Silicon image for the Keychain check
         type: choice
-        options: [macos-26, macos-15]
-        default: macos-26
+        options: [macos-15, macos-26]
+        default: macos-15
       restart_macos_vm:
         description: Restart engines on disposable Apple Silicon runners
         type: boolean
@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ${{ inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26' }}
+          - ${{ inputs.macos_image == 'macos-26' && 'macos-26' || 'macos-15' }}
           - ubuntu-24.04
     concurrency:
       group: agy-host-${{ matrix.os }}-${{ startsWith(matrix.os, 'macos-') && github.event.pull_request.number || github.run_id }}
