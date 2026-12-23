@@ -39,9 +39,9 @@ jobs:
     concurrency:
       group: agy-host-${{ matrix.os }}-${{ startsWith(matrix.os, 'macos-') && github.event.pull_request.number || github.run_id }}
       cancel-in-progress: ${{ startsWith(matrix.os, 'macos-') && github.event_name == 'pull_request' }}
-    # Hosted arm64 jobs have expired before assignment at 15 minutes.
-    # Keep the Linux budget and bound the actual macOS steps separately.
-    timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 60 || 15 }}
+    # GitHub can stop allocation after 15 minutes even with a longer timeout.
+    # retry-macos.yml handles confirmed hosted allocation failures.
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
