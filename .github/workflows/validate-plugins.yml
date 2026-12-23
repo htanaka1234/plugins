@@ -3,6 +3,11 @@ name: Validate plugins
 on:
   workflow_dispatch:
     inputs:
+      macos_image:
+        description: GitHub-hosted Apple Silicon image for the Keychain check
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
       restart_macos_vm:
         description: Restart engines on disposable Apple Silicon runners
         type: boolean
@@ -28,21 +33,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-24.04]
+        os:
+          - ${{ inputs.macos_image == 'macos-15' && 'macos-15' || 'macos-26' }}
+          - ubuntu-24.04
+    concurrency:
+      group: agy-host-${{ matrix.os }}-${{ startsWith(matrix.os, 'macos-') && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ startsWith(matrix.os, 'macos-') && github.event_name == 'pull_request' }}
+    # GitHub can stop allocation after 15 minutes even with a longer timeout.
+    # retry-macos.yml handles confirmed hosted allocation failures.
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
+        timeout-minutes: 5
         with:
           node-version: 22
       - name: Check Apple Silicon and Keychain
-        if: runner.os == 'macOS'
+        if: startsWith(matrix.os, 'macos-')
+        timeout-minutes: 2
         run: |
+          sw_vers
+          uname -m
+          test "$(uname -s)" = Darwin
           test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
           node --input-type=module -e "import { probeCredentialStore } from './adapters/codex/runtime/agy-vault.mjs'; console.log(probeCredentialStore())"
       - name: Check Secret Service and rootless Podman
         if: runner.os == 'Linux'
