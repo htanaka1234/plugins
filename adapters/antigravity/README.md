@@ -40,4 +40,6 @@ Run `node scripts/pstack-live.mjs` from a trusted checkout with Node.js 22 or la
 
 The [candidate workflow](../../.github/workflows/pstack-release.yml) runs on separate GitHub-hosted Ubuntu runners. Set the repository variable `PSTACK_LIVE=1` and add dedicated Actions secrets `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`. Each CLI receives only its own key for the delegation step. Antigravity uses the Gemini API provider. These calls can incur API charges.
 
-Every Monday at 04:27 UTC and on manual candidate runs, the default branch checks the latest CLIs. A missing key fails the delegation step and blocks packaging. Select `load_only` for a manual plugin check without credentials, model calls or packaging. When `PSTACK_LIVE` is disabled, normal manual builds warn that they are offline only.
+Every Monday at 04:27 UTC the default branch checks both plugins. Each CLI automatically runs delegation when its key is present. A missing key produces a warning and a load-only result for that CLI in the job summary. Plugin load errors, authentication failures and failed or skipped delegation tests with a configured key fail the check.
+
+Select `weekly_check` on the default branch to repeat this check without packaging. Select `load_only` to skip all credentials and model calls even if both options are selected. Normal manual candidate runs with `PSTACK_LIVE=1` require both keys and successful delegation before packaging. When `PSTACK_LIVE` is disabled, normal manual builds warn that they are offline only.
