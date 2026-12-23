@@ -6,6 +6,10 @@ on:
         description: Check CLI plugin loading without credentials, delegation or packaging
         type: boolean
         default: false
+      weekly_check:
+        description: Run the weekly check on the default branch with available keys and no packaging
+        type: boolean
+        default: false
   schedule:
     - cron: '27 4 * * 1'
 permissions:
@@ -54,16 +58,29 @@ jobs:
           agy --version
           agy plugin install "$PWD/harness/pstack/antigravity"
           agy plugin list --json | jq -e 'any(.[]; .name == "pstack" and .enabled and (tostring | contains("pstack-routing")))'
-      - name: Verify delegation
+      - name: Check delegation credentials
+        id: credentials
         if: ${{ !inputs.load_only && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        env:
+          HAS_KEY: ${{ (matrix.host == 'claude' && secrets.ANTHROPIC_API_KEY != '') || (matrix.host == 'agy' && secrets.GEMINI_API_KEY != '') }}
+          WEEKLY: ${{ github.event_name == 'schedule' || inputs.weekly_check }}
+        run: |
+          if [[ "$HAS_KEY" == true ]]; then
+            echo "delegate=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$WEEKLY" == true ]]; then
+            message="${{ matrix.host }} plugin loaded. Delegation NOT VERIFIED. API key missing."
+            echo "::warning::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::Plugin loaded. Delegation NOT VERIFIED. Configure the ${{ matrix.host }} API key in Actions secrets."
+            exit 1
+          fi
+      - name: Verify delegation
+        if: steps.credentials.outputs.delegate == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ matrix.host == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
           GEMINI_API_KEY: ${{ matrix.host == 'agy' && secrets.GEMINI_API_KEY || '' }}
         run: |
-          if [[ -z "$ANTHROPIC_API_KEY" && -z "$GEMINI_API_KEY" ]]; then
-            echo "::error::Plugin loaded. Delegation NOT VERIFIED. Configure the ${{ matrix.host }} API key in Actions secrets."
-            exit 1
-          fi
           if [[ "${{ matrix.host }}" == agy ]]; then
             mkdir -p "$HOME/.gemini/antigravity-cli"
             echo '{"modelProvider":"gemini"}' > "$HOME/.gemini/antigravity-cli/settings.json"
@@ -72,7 +89,7 @@ jobs:
   candidate:
     needs: live
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.load_only &&
+      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.load_only && !inputs.weekly_check &&
       (needs.live.result == 'success' || (vars.PSTACK_LIVE != '1' && needs.live.result == 'skipped'))
     runs-on: ubuntu-latest
     steps:
