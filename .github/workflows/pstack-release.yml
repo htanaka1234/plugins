@@ -104,7 +104,6 @@ jobs:
       - name: Check generated trees and release gates
         run: |
           node scripts/generate-pstack-harness-trees.mjs --check
-          node scripts/generate-pstack-antigravity.mjs --check
           node scripts/generate-pstack-codex.mjs --check
           node --test scripts/test/pstack-{package,install,live,eval,release,selection,autonomy,adaptive}.test.mjs
           node --test adapters/codex/tests/{handoff,repair,runtime}.test.mjs

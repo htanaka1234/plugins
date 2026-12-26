@@ -161,11 +161,8 @@ jobs:
         timeout-minutes: 10
         run: node --test adapters/codex/tests/agy-guest-integration.mjs
 
-      - name: Check generated Claude Code harness
+      - name: Check generated Claude Code and Antigravity harnesses
         run: node scripts/generate-pstack-harness-trees.mjs --check
-
-      - name: Check generated Antigravity harness
-        run: node scripts/generate-pstack-antigravity.mjs --check
 
       - name: Check generated Codex harness before packaging
         run: node scripts/generate-pstack-codex.mjs --check

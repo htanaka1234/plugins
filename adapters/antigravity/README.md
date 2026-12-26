@@ -5,7 +5,7 @@ Run these tests from the repository root with Node.js 22 or later and a signed-i
 Check the generated harness first. If it has drifted, run the generator without `--check` and review the changes.
 
 ```sh
-node scripts/generate-pstack-antigravity.mjs --check
+node scripts/generate-pstack-harness-trees.mjs --check
 ```
 
 The SessionStart tests need the generated plugin installed and enabled at `~/.gemini/config/plugins/pstack/`. For a fresh install, run `agy plugin install ./harness/pstack/antigravity`. Check `agy plugin list --json` for `pstack-routing`. The tests compare the installed hook and routing files with the generated copies before sending prompts.

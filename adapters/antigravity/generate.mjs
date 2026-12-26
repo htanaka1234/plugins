@@ -31,7 +31,6 @@ export function renderAntigravity(root) {
     files.set(name, file(join(source, name)));
   }
   files.set("skills/delegate/SKILL.md", file(join(root, "adapters/cli/skills/delegate/SKILL.md")));
-  files.set("docs/harness/cli-delegation.md", file(join(root, "adapters/cli/README.md")));
   files.set(guide, file(join(adapter, "antigravity.md")));
   files.set("hooks.json", file(join(adapter, "hooks.json")));
   files.set("hooks/session-start.mjs", file(join(adapter, "session-start.mjs")));

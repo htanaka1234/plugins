@@ -86,7 +86,6 @@ jobs:
         shell: bash
         run: |
           node scripts/generate-pstack-harness-trees.mjs --check
-          node scripts/generate-pstack-antigravity.mjs --check
           node scripts/generate-pstack-codex.mjs --check
       - name: Check the standalone archive with native tar
         run: node scripts/pstack-eval/release/verify.mjs dist/sync/pstack.tar.gz

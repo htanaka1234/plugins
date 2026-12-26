@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderAntigravity } from "../adapters/antigravity/generate.mjs";
 import { file, relativePath, releaseVersion, textFile, walk } from "./lib/pstack-harness-files.mjs";
 import { syncHarnessTree } from "./lib/pstack-harness-output.mjs";
 import { cursorTerms } from "./lib/pstack-harness-terms.mjs";
@@ -28,7 +29,7 @@ Cursor uses \`pstack/\` directly. Claude Code installs \`${CLAUDE_TREE}/\` and C
 
 Antigravity installs [antigravity/](antigravity/docs/harness/antigravity.md) for the full skill set and session routing.
 
-From the repository root, run \`${COMMAND}\` for Claude Code, \`node scripts/generate-pstack-codex.mjs\` for Codex or \`node scripts/generate-pstack-antigravity.mjs\` for Antigravity. Add \`--check\` to detect drift without writing files. Commit the generated changes.
+From the repository root, run \`${COMMAND}\` for Claude Code and Antigravity together. Run \`node scripts/generate-pstack-codex.mjs\` for Codex. Add \`--check\` to detect drift without writing files. Commit the generated changes.
 `;
 const ROUTE_KEY = "Run another pstack skill";
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -103,7 +104,6 @@ function renderClaudeCode() {
     if (wrap) files.get(path).bytes = Buffer.from(text.replace(/^(# .*)\n+/m, `$1\n\n${line}\n\n`));
   }
   files.set("skills/delegate/SKILL.md", file(join(CLI_ADAPTER, "skills", "delegate", "SKILL.md")));
-  files.set("docs/harness/cli-delegation.md", file(join(CLI_ADAPTER, "README.md")));
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
   const descriptor = file(join(PSTACK, "plugin.json"));
   const plugin = JSON.parse(descriptor.bytes);
@@ -123,9 +123,13 @@ function renderClaudeCode() {
   return files;
 }
 
+const files = renderClaudeCode();
+const antigravity = renderAntigravity(ROOT);
+const guideEntry = file(join(CLI_ADAPTER, "README.md"));
+for (const tree of [files, antigravity]) tree.set("docs/harness/cli-delegation.md", guideEntry);
+
 // Claude Code installs only the tree, so a relative link that works from pstack/ has to work inside the tree too.
 // Links to pstack files that the tree leaves out already point at GitHub, so a failure here is a link that leaves pstack/.
-const files = renderClaudeCode();
 const dangling = [];
 for (const [path, entry] of files) {
   if (!path.endsWith(".md")) continue;
@@ -143,9 +147,12 @@ if ((option && option !== "--check") || extra.length) {
   process.exit(1);
 }
 
-const check = option === "--check";
-if (!syncHarnessTree(OUT, CLAUDE_TREE, files, { check, command: COMMAND, readme: README })) process.exit(1);
-if (!check) {
+const options = { check: option === "--check", command: COMMAND };
+const claudeOK = syncHarnessTree(OUT, CLAUDE_TREE, files, { ...options, readme: README });
+const agyOK = syncHarnessTree(OUT, "antigravity", antigravity, { ...options, absentDirs: ["agents"] });
+if (!claudeOK || !agyOK) process.exit(1);
+if (!options.check) {
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
   console.log(`${skills.length + 1} Claude Code skills (${wrapped} with the adapter line)`);
+  console.log("Updated the Antigravity harness.");
 }

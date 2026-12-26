@@ -6,4 +6,4 @@ Cursor uses `pstack/` directly. Claude Code installs `claude-code/` and Codex in
 
 Antigravity installs [antigravity/](antigravity/docs/harness/antigravity.md) for the full skill set and session routing.
 
-From the repository root, run `node scripts/generate-pstack-harness-trees.mjs` for Claude Code, `node scripts/generate-pstack-codex.mjs` for Codex or `node scripts/generate-pstack-antigravity.mjs` for Antigravity. Add `--check` to detect drift without writing files. Commit the generated changes.
+From the repository root, run `node scripts/generate-pstack-harness-trees.mjs` for Claude Code and Antigravity together. Run `node scripts/generate-pstack-codex.mjs` for Codex. Add `--check` to detect drift without writing files. Commit the generated changes.

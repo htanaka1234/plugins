@@ -13,7 +13,8 @@ const read = path => JSON.parse(readFileSync(path));
 const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
 const git = (...args) => execFileSync("git", args, {encoding:"utf8", maxBuffer:32*1024*1024}).trim();
 const run = (...args) => execFileSync(process.execPath, args, {stdio:"inherit"});
-const generators = ["harness-trees","antigravity","codex"].map(h=> "scripts/generate-pstack-"+h+".mjs");
+const codexGenerator = "scripts/generate-pstack-codex.mjs";
+const generators = ["scripts/generate-pstack-harness-trees.mjs", codexGenerator];
 
 export function nextVersion(current, upstream) {
   const parse = v => {
@@ -93,7 +94,7 @@ export function sync(base, revision) {
   const version = nextVersion(before.version,source.version);
   const release = {version,upstream:revision,aligned:true};
   save(state,release);
-  run(generators[2],"--update-codex-lock",revision);
+  run(codexGenerator,"--update-codex-lock",revision);
   for (const [name,pkg] of Object.entries(read(lock).packages)) assert.equal(pkg.license,prior.packages[name].license);
   for(const script of generators) run(script);
   updateInventory(revision,inputs);

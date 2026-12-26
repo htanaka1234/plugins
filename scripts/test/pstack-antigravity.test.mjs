@@ -47,17 +47,37 @@ test("Antigravity ships all skills and routes through built-ins without register
   assert.deepEqual(start("off"), {});
 });
 
-test("generation preserves long instructions and --check reports drift without repairing it", (t) => {
+function harnessFixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "pstack-agy-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const path of ["pstack", "adapters/cli", "adapters/antigravity", "scripts"]) {
     cpSync(join(root, path), join(cwd, path), { recursive: true });
   }
   const run = (args, status) => {
-    const result = spawnSync(process.execPath, ["scripts/generate-pstack-antigravity.mjs", ...args], { cwd, encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["scripts/generate-pstack-harness-trees.mjs", ...args], { cwd, encoding: "utf8" });
     assert.equal(result.status, status, result.stderr + result.stdout);
     return result.stdout;
   };
+  return { cwd, run };
+}
+
+test("one generation updates both delegation guides and checks each copy independently", t => {
+  const { cwd, run } = harnessFixture(t);
+  const source = join(cwd, "adapters/cli/README.md");
+  const guides = ["claude-code", "antigravity"].map(host => `harness/pstack/${host}/docs/harness/cli-delegation.md`);
+  run([], 0);
+  appendFileSync(source, "\nStop a running guest before rebuilding it.\n");
+  const drift = run(["--check"], 1);
+  for (const path of guides) assert.ok(drift.includes(path), drift);
+  run([], 0);
+  for (const path of guides) {
+    assert.equal(readFileSync(join(cwd, path), "utf8"), readFileSync(source, "utf8").replaceAll("\r\n", "\n"));
+  }
+  run(["--check"], 0);
+});
+
+test("generation preserves long instructions and --check reports drift without repairing it", (t) => {
+  const { cwd, run } = harnessFixture(t);
   const source = join(cwd, "pstack", skill);
   appendFileSync(source, `\n${"字".repeat(9000)}\nEnd of long instructions.\n`);
   const before = readFileSync(source);
