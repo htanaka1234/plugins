@@ -163,9 +163,9 @@ test("Codex rewrites skill invocations at a sentence period", () => {
   assert.match(generated("skills/poteto-mode/playbooks/authoring-a-skill.md"), /Use `\$skill-creator` when available/);
 });
 
-test("generation rejects oversized multibyte skill instructions and pinned models in adapter skills", (t) => {
+function generatorFixture(t) {
   const temp = realpathSync(tmpdir());
-  const prefix = "pstack-skill-budget-test-";
+  const prefix = "pstack-generator-test-";
   const fixture = mkdtempSync(join(temp, prefix));
   t.after(() => {
     const target = realpathSync(fixture);
@@ -176,6 +176,27 @@ test("generation rejects oversized multibyte skill instructions and pinned model
   for (const source of ["adapters", "cursor-team-kit", "pstack", "scripts"]) {
     copyFixtureTree(join(root, source), join(fixture, source));
   }
+  return fixture;
+}
+
+test("Codex refuses to generate a runtime file missing from the capability matrix", (t) => {
+  const fixture = generatorFixture(t);
+  const path = "adapters/codex/docs/capability-matrix.json";
+  const matrix = JSON.parse(readFileSync(join(fixture, path)));
+  const missing = "adapters/codex/runtime/agy-guest/egress.py";
+  const group = matrix.groups.find(group => group.paths.includes(missing));
+  group.paths = group.paths.filter(source => source !== missing);
+  writeFileSync(join(fixture, path), JSON.stringify(matrix));
+  const result = spawnSync(process.execPath, ["scripts/generate-pstack-codex.mjs"], {
+    cwd: fixture, encoding: "utf8",
+  });
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.ok(result.stderr.includes(missing) && result.stderr.includes(path), result.stderr);
+  assert.equal(existsSync(join(fixture, "harness")), false);
+});
+
+test("generation rejects oversized multibyte skill instructions and pinned models in adapter skills", (t) => {
+  const fixture = generatorFixture(t);
   const overrides = join(fixture, "adapters/codex/workflow-overrides.mjs");
   const source = readFileSync(overrides, "utf8");
   const needle = "const notes = new Map([";
@@ -210,18 +231,7 @@ test("the adapter guide uses the same valid README targets in source and package
 });
 
 test("Claude Code generation is independent of the Codex upstream lock", (t) => {
-  const temp = realpathSync(tmpdir());
-  const prefix = "pstack-generator-test-";
-  const fixture = mkdtempSync(join(temp, prefix));
-  t.after(() => {
-    const target = realpathSync(fixture);
-    assert.equal(dirname(target), temp);
-    assert.ok(relative(temp, target).startsWith(prefix));
-    rmSync(target, { recursive: true });
-  });
-  for (const source of ["adapters", "cursor-team-kit", "pstack", "scripts"]) {
-    copyFixtureTree(join(root, source), join(fixture, source));
-  }
+  const fixture = generatorFixture(t);
   const generate = (script, ...args) => spawnSync(process.execPath, [`scripts/generate-pstack-${script}.mjs`, ...args], {
     cwd: fixture, encoding: "utf8",
   });

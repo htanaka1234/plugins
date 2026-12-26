@@ -174,6 +174,26 @@ function extractSkillReferences(path, text, files) {
   return text;
 }
 
+function runtimeCopies(root) {
+  const matrix = `${ADAPTER}/docs/capability-matrix.json`;
+  const { groups } = JSON.parse(textFile(join(root, matrix)));
+  const remaining = new Set(walk(join(root, ADAPTER, "runtime")).map(path => relativePath(root, path)));
+  const copies = {};
+  for (const group of groups) {
+    if (group.kind !== "runtime") continue;
+    for (const source of group.paths) {
+      if (!remaining.delete(source)) {
+        throw new Error(`Remove the missing or duplicate runtime path ${source} from ${matrix}.`);
+      }
+      copies[source] = source.slice(ADAPTER.length + 1);
+    }
+  }
+  if (remaining.size) {
+    throw new Error(`Classify each new runtime file in a runtime group in ${matrix}:\n${[...remaining].join("\n")}`);
+  }
+  return copies;
+}
+
 export function renderCodex(root) {
   const lockText = textFile(join(root, LOCK));
   const lock = JSON.parse(lockText);
@@ -193,7 +213,7 @@ export function renderCodex(root) {
     "pstack/README.md": "upstream-readme.md",
     [`${ADAPTER}/README.md`]: "README.md",
     [`${ADAPTER}/examples`]: "examples",
-    [`${ADAPTER}/runtime`]: "runtime",
+    ...runtimeCopies(root),
     [`${ADAPTER}/skills`]: "skills",
     [`${ADAPTER}/dependencies.json`]: "dependencies.json",
     [LOCK]: "upstream.lock.json",
