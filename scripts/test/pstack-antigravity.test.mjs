@@ -76,6 +76,16 @@ test("one generation updates both delegation guides and checks each copy indepen
   run(["--check"], 0);
 });
 
+test("the shared guide rejects checkout-only and single-host links before writing", t => {
+  const { cwd, run } = harnessFixture(t);
+  const source = "adapters/cli/README.md";
+  const links = ["../codex/README.md#upgrade-an-existing-guest", "../../agents/poteto-agent.md"];
+  for (const href of links) appendFileSync(join(cwd, source), `\n[Read more](${href})\n`);
+  const errors = run([], 1);
+  for (const href of links) assert.ok(errors.includes(`${source} links to ${href}`), errors);
+  assert.equal(existsSync(join(cwd, "harness")), false);
+});
+
 test("generation preserves long instructions and --check reports drift without repairing it", (t) => {
   const { cwd, run } = harnessFixture(t);
   const source = join(cwd, "pstack", skill);

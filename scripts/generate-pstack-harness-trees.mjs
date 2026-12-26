@@ -73,12 +73,15 @@ for (const [key, using] of users) {
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
 
-// The pstack-relative path that a relative link in `from` points at, if that path exists.
-function resolve(from, href) {
+function relativeTarget(from, href) {
   const target = href.replace(/[#?].*/, "");
   if (!target || /^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
-  const path = posix.join(posix.dirname(from), target).replace(/\/$/, "");
-  return existsSync(join(PSTACK, path)) ? path : undefined;
+  return posix.join(posix.dirname(from), target).replace(/\/$/, "");
+}
+
+function upstreamTarget(from, href) {
+  const path = relativeTarget(from, href);
+  return path && existsSync(join(PSTACK, path)) ? path : undefined;
 }
 
 function has(files, path) {
@@ -113,7 +116,7 @@ function renderClaudeCode() {
   for (const [path, entry] of files) {
     if (!path.endsWith(".md")) continue;
     const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {
-      const target = resolve(path, href);
+      const target = upstreamTarget(path, href);
       if (!target || target.split("/")[0] === ".." || has(files, target)) return link;
       const kind = statSync(join(PSTACK, target)).isDirectory() ? "tree" : "blob";
       return `](${GITHUB}/${kind}/main/pstack/${target}${href.slice(href.search(/[#?]|$/))})`;
@@ -125,8 +128,9 @@ function renderClaudeCode() {
 
 const files = renderClaudeCode();
 const antigravity = renderAntigravity(ROOT);
+const delegationGuide = "docs/harness/cli-delegation.md";
 const guideEntry = file(join(CLI_ADAPTER, "README.md"));
-for (const tree of [files, antigravity]) tree.set("docs/harness/cli-delegation.md", guideEntry);
+for (const tree of [files, antigravity]) tree.set(delegationGuide, guideEntry);
 
 // Claude Code installs only the tree, so a relative link that works from pstack/ has to work inside the tree too.
 // Links to pstack files that the tree leaves out already point at GitHub, so a failure here is a link that leaves pstack/.
@@ -134,7 +138,15 @@ const dangling = [];
 for (const [path, entry] of files) {
   if (!path.endsWith(".md")) continue;
   for (const [, href] of entry.bytes.toString("utf8").matchAll(LINK)) {
-    const target = resolve(path, href);
+    // The shared guide lives outside pstack/ and is installed under a different directory.
+    if (path === delegationGuide) {
+      const target = relativeTarget(path, href);
+      if (target && (!has(files, target) || !has(antigravity, target))) {
+        dangling.push(`adapters/cli/README.md links to ${href}. Use an absolute URL or a path shipped in both harnesses.`);
+      }
+      continue;
+    }
+    const target = upstreamTarget(path, href);
     if (target && !has(files, target)) dangling.push(`harness/pstack/${CLAUDE_TREE}/${path} links to ${href}, which is not in the tree`);
   }
 }
