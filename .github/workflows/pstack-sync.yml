@@ -135,3 +135,12 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           UPSTREAM: ${{ needs.prepare.outputs.upstream }}
         run: node scripts/pstack-eval/release/publish.mjs publish
+
+  macos:
+    needs: [prepare, publish]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/pstack-macos.yml
+    with:
+      tag: pstack-v${{ needs.prepare.outputs.version }}

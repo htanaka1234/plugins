@@ -28,3 +28,11 @@ Only the publication job can write. It runs code from the trusted base commit, c
 - If GitHub failed **after** pushing main and the tag, use **Re-run failed jobs** on the same run while its artifact is available (14 days). This uses the original commit and draft, verifies the tag and assets, and never replaces published assets. A fresh run with no upstream change will skip the update.
 - When a new skill needs an adapter change, update the generator or reviewed mapping in a separate fork commit. Check each generated tree before enabling publication. Changes to the installer or reviewed P0 modules also require refreshing the pinned hashes in `verify.mjs` following review.
 - Disable the workflow in Actions to pause automatic publication. Use the previous release's assets or [installer rollback](../../../adapters/cli/README.md) to restore a local installation.
+
+## Publish macOS after Windows and Linux
+
+Publish the verified portable archive and checksum for Windows and Linux first. Include the `## Platform availability` paragraph from `publish.mjs` in manual release notes. The sync workflow calls [Publish pstack for macOS](../../../.github/workflows/pstack-macos.yml) after publication. A manually published GitHub release also starts this check.
+
+The macOS job tests Apple Silicon and Keychain on the tagged commit. A successful main push validation with the same commit and macOS job can also complete the release. The uploader checks the tag, manifest, archive and GitHub asset digests before adding `pstack-macos.tar.gz` and its checksum. The archive bytes match the first download. The uploader updates the original release notes after both assets pass verification.
+
+If a runner is unavailable, the Windows and Linux downloads stay published. Run the macOS workflow on main with the existing tag to retry. Matching assets are reused. A digest conflict stops the upload.

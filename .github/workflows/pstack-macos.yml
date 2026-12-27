@@ -1,0 +1,110 @@
+name: Publish pstack for macOS
+on:
+  workflow_run:
+    workflows: [Validate plugins]
+    types: [completed]
+    branches: [main]
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published pstack tag to check and complete
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: >-
+      github.repository == 'htanaka1234/plugins' &&
+      ((github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'pstack-v') &&
+        !github.event.release.prerelease) ||
+       (inputs.tag != '' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      sha: ${{ steps.target.outputs.sha }}
+      checked: ${{ steps.target.outputs.checked }}
+    steps:
+      - id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          checked=false
+          if [[ -n "$RUN_ID" ]]; then
+            gh api --paginate "$repo/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name=="agy-host (macos-26)" and .conclusion=="success") | .id' > passed
+            test -s passed || exit 0
+            TAG=$(gh api "$repo/git/matching-refs/tags/pstack-v" |
+              jq -r --arg sha "$RUN_SHA" '.[] | select(.object.sha==$sha) | .ref | sub("^refs/tags/";"")')
+            [[ -n "$TAG" ]] || exit 0
+            checked=true
+          fi
+          [[ "$TAG" =~ ^pstack-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "$repo/git/ref/tags/$TAG" --jq 'select(.object.type=="commit") | .object.sha')
+          [[ "$sha" =~ ^[a-f0-9]{40}$ && ( -z "$RUN_SHA" || "$sha" == "$RUN_SHA" ) ]]
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "checked=$checked" >> "$GITHUB_OUTPUT"
+
+  keychain:
+    needs: resolve
+    if: needs.resolve.outputs.tag != '' && needs.resolve.outputs.checked != 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Check Apple Silicon and Keychain on the released commit
+        timeout-minutes: 2
+        run: |
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
+          node --input-type=module -e "import { probeCredentialStore } from './adapters/codex/runtime/agy-vault.mjs'; console.log(probeCredentialStore())"
+
+  attach:
+    needs: [resolve, keychain]
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.tag != '' &&
+      (needs.resolve.outputs.checked == 'true' || needs.keychain.result == 'success')
+    runs-on: ubuntu-latest
+    concurrency: pstack-macos-${{ needs.resolve.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Attach verified archive to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: node scripts/pstack-eval/release/macos.mjs "$TAG" "$SHA"

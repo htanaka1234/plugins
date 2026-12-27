@@ -77,6 +77,8 @@ function publish(head,version,upstream,digest) {
   };
   const notes=[
     "Standalone plugins for Codex, Claude Code and Antigravity. Conditional P0 is the default repair policy.",
+    "## Platform availability",
+    "Windows and Linux are available now. Wait for the macOS archive while the Apple Silicon Keychain check runs.",
     "Download **pstack.tar.gz** and **pstack.tar.gz.sha256** from Assets. Verify the checksum before extracting into a new directory.",
     "SHA-256: "+digest,
     "Use Node.js 22 or later. Run `node install.mjs --host codex,claude-code,antigravity` with the hosts you use.",
