@@ -2,7 +2,7 @@
   "host": "codex",
   "model": "gpt-6.3-astra",
   "base": {
-    "docs/harness/codex.md": "441f6e481be7932ea61824455bdd223b9bb4a15fb48ef27121b8a830459ffbda",
+    "docs/harness/codex.md": "c9b82008186c3198cdc2d32b18ca52222b7b6862d46b98fe5208397505f831fa",
     "skills/poteto-mode/playbooks/investigation.md": "aa0fa77f4bce8b43caaa7897bc9d4b677b25e039ef206f5e89bcc1be18b0bb92",
     "skills/unslop/SKILL.md": "4c26834dfeb0a92e99a0a44d3a9e7dad7ad28aae12ef09a86ac0061370e692c6"
   },
