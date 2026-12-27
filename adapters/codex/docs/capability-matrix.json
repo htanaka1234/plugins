@@ -764,6 +764,7 @@
         "adapters/codex/runtime/agent-batch.mjs",
         "adapters/codex/runtime/agent-config.mjs",
         "adapters/codex/runtime/agent-providers.mjs",
+        "adapters/codex/runtime/claude-acp.mjs",
         "adapters/codex/runtime/agent-result.schema.json",
         "adapters/codex/runtime/agent-run.mjs",
         "adapters/codex/runtime/agent-scope.mjs"

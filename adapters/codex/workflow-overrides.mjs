@@ -32,7 +32,7 @@ Proceed with reversible work within scope. Ask about consequential choices. Get 
 
 ## Subagents
 
-Use native Codex delegation or follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for an authorized independent review, design, or implementation. Pass the playbook and role to use configured routing. Codex owns verification and integration.
+Use native subagents only for Codex models. Follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for authorized external tasks. Route every Claude task through pstack's ACP adapter. If \`parallelCompanion\` matches, send the whole group in one scoped \`batch\`. Pass the playbook and role to use configured routing. Codex owns verification and integration.
 
 `],
     [/## Writing the reply\n[\s\S]*?(?=## Playbooks)/, "## Writing the reply\n\nLead with what changes. Write short statements without long dashes or colons as connectors. Give each claim evidence or mark it as an inference or guess. Run available checks yourself.\n\n"],
@@ -45,7 +45,7 @@ Use native Codex delegation or follow the [provider routing instructions](../../
     ["Run `/deslop` from `cursor-team-kit` over the diff before commit.", "Run the bundled `$deslop` skill over the diff before commit."],
   ]],
   [`${POTETO}/worker.md`, [
-    [/^You are working for the operator[^\n]+/, "Follow the current repository and task instructions. Use the absolute package path and worktree in the kickoff. The parent owns scope, authorization, and integration."],
+    [/^You are working for the operator[^\n]+/, "Follow the current repository and task instructions. Use the absolute package path and worktree in the kickoff. The parent owns scope, authorization, and integration.\n\n- Route every authorized Claude task through pstack's ACP adapter. Follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers). Never call the Claude CLI directly for a task."],
     [/^- Never call a tool[^\n]+/m, "- Resolve reversible choices within scope and report them. Tell the parent when an operation requires user authorization or a decision."],
     [/^- Open every PR[^\n]+/m, "- For an authorized PR, follow the requested draft or review-ready state."],
   ]],

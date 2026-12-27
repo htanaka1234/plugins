@@ -4,6 +4,7 @@ import https from 'node:https';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, relative } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { fileURLToPath } from 'node:url';
 import { AgentError } from './agent-config.mjs';
 import { runManagedProcess } from './process.mjs';
 
@@ -11,7 +12,7 @@ const sessionIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const safeEnvironment = /^(?:PATH|PATHEXT|HOME|USER|USERNAME|LOGNAME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|XDG_(?:CONFIG|DATA|STATE|CACHE|RUNTIME)_HOME|XDG_RUNTIME_DIR|SYSTEMROOT|SYSTEMDRIVE|WINDIR|TEMP|TMP|TMPDIR|LANG|LC_[A-Z_]+|COMSPEC|WSL_DISTRO_NAME|DBUS_SESSION_BUS_ADDRESS)$/i;
 const requiredFlags = {
   claude: ['--print', '--output-format', '--permission-mode', '--permission-prompts', '--restricted', '--safe-mode',
-    '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--tools', '--resume', '--agent',
+    '--strict-mcp-config', '--disable-slash-commands', '--no-chrome', '--tools', '--resume', '--session-id', '--agent',
     '--disallowed-tools', '--settings'],
   agy: ['--print', '--output-format', '--input-format', '--conversation', '--mode', '--sandbox', '--settings', '--disable-slash-commands', '--agent'],
 };
@@ -108,7 +109,7 @@ function safeError(error) {
   return new AgentError(category, `Could not start the official CLI (${category}).`);
 }
 
-async function exchange(command, args, { cwd, timeoutMs, abortSignal, onStart, input, onChunk, onDispatch } = {}) {
+async function exchange(command, args, { cwd, timeoutMs, abortSignal, onStart, input, onChunk, onDispatch, onOpen } = {}) {
   let stdout = '';
   let stderr = '';
   let sent = false;
@@ -150,6 +151,7 @@ async function exchange(command, args, { cwd, timeoutMs, abortSignal, onStart, i
         child.stderr.setEncoding('utf8');
         child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-64 * 1024); });
         onStart?.(pid);
+        onOpen?.((frame) => child.stdin.write(frame, 'utf8'));
         if (input !== undefined) send(input);
         else if (!onChunk) child.stdin.end();
       },
@@ -389,27 +391,75 @@ function normalize(raw, result, failure, id, metadata = {}) {
   };
 }
 
-async function claudeTurn(context) {
-  const { probe, kind, sessionId, selection, prompt } = context;
-  const args = ['--print', '--output-format', 'json', '--restricted', '--safe-mode', '--strict-mcp-config',
-    '--disable-slash-commands', '--no-chrome', '--permission-prompts', 'none', '--agent', 'general-purpose',
-    '--permission-mode', kind === 'review' || context.companion ? 'plan' : 'acceptEdits', '--disallowed-tools', 'mcp__*',
-    '--settings', JSON.stringify({ disableAllHooks: true }),
-    '--tools', kind === 'review' || context.companion ? '' : 'Read,Glob,Grep,Edit,Write'];
-  if (context.companion) args.push('--no-session-persistence');
-  if (sessionId) args.push('--resume', sessionId);
-  args.push(...modelArgs(selection));
-  const raw = await exchange(probe.command, args, { ...context, input: prompt });
+async function claudeAcp(context) {
+  const { probe, kind, companion, selection: { model, effort }, cwd, sessionId, prompt } = context;
+  const adapter = fileURLToPath(new URL('./claude-acp.mjs', import.meta.url));
+  const config = JSON.stringify({ command: probe.command, kind, companion, selection: { model, effort } });
+  const frame = (id, method, params) => JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
+  let write;
+  let pending = '';
+  let expected = 1;
+  let session;
+  let response;
   let result;
-  try { result = JSON.parse(raw.stdout); } catch {}
+  function invalid() {
+    throw new AgentError('protocol', 'Invalid Claude ACP response at request ' + expected + '.', expected > 2);
+  }
+  function receive(line, send) {
+    let message;
+    try { message = JSON.parse(line); } catch { invalid(); }
+    if (message?.jsonrpc !== '2.0' || message.error || expected > 3) invalid();
+    if (message.method === 'session/update' && message.id === undefined) {
+      const update = message.params?.update;
+      if (expected !== 3 || message.params?.sessionId !== session || update?.sessionUpdate !== 'agent_message_chunk' ||
+          update.content?.type !== 'text' || typeof update.content.text !== 'string') invalid();
+      response = (response ?? '') + update.content.text;
+      return;
+    }
+    const data = message.result;
+    if (message.id !== expected || message.method !== undefined || !data || typeof data !== 'object' || Array.isArray(data)) invalid();
+    if (expected === 1) {
+      if (data.protocolVersion !== 1 || (sessionId && !data.agentCapabilities?.sessionCapabilities?.resume)) invalid();
+      probe.capabilities.transport = 'acp';
+      write(frame(2, sessionId ? 'session/resume' : 'session/new', { cwd, mcpServers: [], sessionId }));
+    } else if (expected === 2) {
+      session = sessionId ?? data.sessionId;
+      if (typeof session !== 'string' || !sessionIdPattern.test(session) ||
+          (data.sessionId !== undefined && data.sessionId !== session)) invalid();
+      send(frame(3, 'session/prompt', { sessionId: session, prompt: [{ type: 'text', text: prompt }] }));
+    } else {
+      if (data.stopReason !== 'end_turn' || !data._meta?.claude) invalid();
+      result = { ...data._meta.claude, result: response };
+    }
+    expected++;
+  }
+  const raw = await exchange(spec(adapter), [config], {
+    ...context,
+    onOpen(sendControl) {
+      write = sendControl;
+      write(frame(1, 'initialize', { protocolVersion: 1, clientCapabilities: {} }));
+    },
+    onChunk(chunk, send) {
+      const lines = (pending + chunk).split('\n');
+      pending = lines.pop();
+      for (const line of lines) receive(line, send);
+    },
+  });
+  if (pending || raw.fault) result = undefined;
+  return { raw, result, session };
+}
+
+async function claudeTurn(context) {
+  const { selection } = context;
+  const { raw, result, session } = await claudeAcp(context);
   let failure;
   if (result?.is_error || result?.type === 'result' && result.subtype !== 'success') {
-    const category = categorize(`${raw.stderr}\n${raw.stdout}`);
+    const category = categorize(`${raw.stderr}\n${JSON.stringify(result)}`);
     failure = new AgentError(category, `Claude Code returned a result error (${category}).`, raw.sent);
   } else if (result?.type !== 'result' || typeof result.result !== 'string' || !sessionIdPattern.test(result.session_id)) {
     const category = raw.process.code ? categorize(raw.stderr) : 'protocol';
     failure = new AgentError(category, 'Claude Code did not return a valid result envelope.', raw.sent);
-  } else if (sessionId && result.session_id.toLowerCase() !== sessionId.toLowerCase()) {
+  } else if (result.session_id.toLowerCase() !== session.toLowerCase()) {
     failure = new AgentError('session-mismatch', 'Claude Code reported a different session after dispatch.', raw.sent);
   }
   const models = Object.keys(result?.modelUsage ?? {});

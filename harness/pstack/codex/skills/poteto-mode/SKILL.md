@@ -39,7 +39,7 @@ Proceed with reversible work within scope. Ask about consequential choices. Get 
 
 ## Subagents
 
-Use native Codex delegation or follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for an authorized independent review, design, or implementation. Pass the playbook and role to use configured routing. Codex owns verification and integration.
+Use native subagents only for Codex models. Follow the [provider routing instructions](../../docs/harness/codex.md#delegate-across-providers) for authorized external tasks. Route every Claude task through pstack's ACP adapter. If `parallelCompanion` matches, send the whole group in one scoped `batch`. Pass the playbook and role to use configured routing. Codex owns verification and integration.
 
 ## Writing the reply
 

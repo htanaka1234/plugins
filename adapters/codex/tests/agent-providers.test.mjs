@@ -1037,6 +1037,20 @@ function fakeClaudeTransport(file, mode) {
   `);
 }
 
+test('Claude rejects an incompatible ACP handshake before dispatch without a CLI fallback', async (t) => {
+  const { file, receipts, run } = fixture(t);
+  file('配布 plugin/runtime/claude-acp.mjs', `
+    import { createInterface } from 'node:readline';
+    for await (const line of createInterface({ input: process.stdin })) {
+      const { id, method } = JSON.parse(line);
+      if (method !== 'initialize') process.exit(1);
+      console.log(JSON.stringify({ jsonrpc: '2.0', id, result: { protocolVersion: 0 } }));
+    }
+  `);
+  assertFailure(await run('claude'), 'protocol', false);
+  assert.deepEqual(receipts(), []);
+});
+
 test('Claude receives a long UTF-8 task and only the scoped review evidence', async (t) => {
   const { git, receipts, repo, run } = fixture(t);
   const brief = '日本語と $(literal) & | %PATH% 🥔\n'.repeat(4_000);
@@ -1054,6 +1068,8 @@ test('Claude receives a long UTF-8 task and only the scoped review evidence', as
   assert.equal(receipt.effort, 'high');
   assert.notEqual(receipt.cwd, repo);
   assert.equal(result.response, '検証済みの応答');
+  assert.equal(result.capabilities.transport, 'acp');
+  assert.equal(receipt.args[receipt.args.indexOf('--session-id') + 1], result.sessionId);
   assert.equal(typeof result.sessionId, 'string');
   assert.ok(result.snapshot.id);
   assert.equal(git('status', '--porcelain=v1', '-z'), before);
@@ -1353,6 +1369,7 @@ test('Claude resumes the prior session in the original workspace', async (t) => 
   const original = assertComplete(await run('claude'));
   const continued = assertComplete(await resume(runDirectory(original)));
   assert.equal(continued.sessionId, original.sessionId);
+  assert.equal(continued.capabilities.transport, 'acp');
   const requests = receipts();
   const first = requests.find(({ resumeId }) => !resumeId);
   const next = requests.find(({ resumeId }) => resumeId);
@@ -1453,14 +1470,16 @@ test('external response and stderr cannot persist recognized credential strings 
   }
 });
 
-test('a timed-out task records ambiguous execution and stops its CLI process', async (t) => {
-  const { receipts, run } = fixture(t, { scenario: { agy: { delay: 20_000 } } });
-  assertFailure(await run('agy', { options: ['--timeout-seconds', '5'] }), 'timeout', true);
-  const [receipt] = receipts();
-  assert.ok(receipt.prompt);
-  assert.equal(receipt.finished, undefined);
-  assert.throws(() => process.kill(receipt.pid, 0), { code: 'ESRCH' });
-});
+for (const provider of ['agy', 'claude']) {
+  test(`a timed-out ${provider} task records ambiguous execution and stops its CLI process`, async (t) => {
+    const { receipts, run } = fixture(t, { scenario: { [provider]: { delay: 20_000 } } });
+    assertFailure(await run(provider, { options: ['--timeout-seconds', '5'] }), 'timeout', true);
+    const [receipt] = receipts();
+    assert.ok(receipt.prompt);
+    assert.equal(receipt.finished, undefined);
+    assert.throws(() => process.kill(receipt.pid, 0), { code: 'ESRCH' });
+  });
+}
 
 test('role panels dispatch through Claude and agy using model defaults, signals and explicit effort', async (t) => {
   const { batch, run, receipts, env } = fixture(t, { config: { roleModels: {
@@ -1515,6 +1534,7 @@ test('parallel companion joins a matched pair once with no tools or persistent s
   assert.ok(calls[0].args.includes('--no-session-persistence'));
   assert.equal(calls[0].args[calls[0].args.indexOf('--tools') + 1], '');
   assert.equal(result.tasks[2].sessionId, null);
+  assert.equal(result.tasks[2].capabilities.transport, 'acp');
   const existing = assertComplete(await batch('interrogate', [
     { id: 'a', model: 'gpt-one' }, { id: 'b', model: 'gpt-two' },
     { id: 'c', provider: 'claude', model: 'claude-test' },
@@ -1558,6 +1578,7 @@ test('heterogeneous implementation workers write to disjoint Git worktrees', asy
   const completed = execution.result?.tasks ?? execution.result?.results;
   assert.ok(Array.isArray(completed), execution.stdout);
   const [claude, agy] = completed.map((entry) => entry.result ?? entry);
+  assert.equal(claude.capabilities.transport, 'acp');
   const visits = receipts();
   assert.equal(visits.length, 2);
   assert.notEqual(visits[0].cwd, visits[1].cwd);
